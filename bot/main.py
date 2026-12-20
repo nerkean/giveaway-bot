@@ -1,0 +1,82 @@
+"""Точка входа: python -m bot.main"""
+import asyncio
+import logging
+import sys
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import BotCommand, ErrorEvent
+
+from bot.config import settings
+from bot.database.engine import dispose_db, init_db, session_maker
+from bot.handlers import get_routers
+from bot.middlewares import DbSessionMiddleware
+from bot.services.giveaway_post import counter_updater
+from bot.services.scheduler import restore_jobs, scheduler
+
+logger = logging.getLogger("bot")
+
+
+def setup_logging() -> None:
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+        stream=sys.stdout,
+    )
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
+    logging.getLogger("aiosqlite").setLevel(logging.WARNING)
+
+
+async def on_error(event: ErrorEvent) -> bool:
+    logger.exception("Unhandled error while processing update %s", event.update.update_id, exc_info=event.exception)
+    return True
+
+
+async def main() -> None:
+    setup_logging()
+    await init_db()
+
+    session = AiohttpSession(proxy=settings.proxy_url) if settings.proxy_url else None
+    bot = Bot(
+        token=settings.bot_token.get_secret_value(),
+        session=session,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
+    )
+    dp = Dispatcher(storage=MemoryStorage())
+    dp.update.middleware(DbSessionMiddleware(session_maker))
+    dp.errors.register(on_error)
+    dp.include_routers(*get_routers())
+
+    me = await bot.me()
+    logger.info("Starting bot @%s (id=%s), admins: %s", me.username, me.id, settings.admin_ids)
+
+    await bot.set_my_commands([
+        BotCommand(command="start", description="Главное меню"),
+        BotCommand(command="new", description="Создать розыгрыш"),
+        BotCommand(command="my", description="Мои розыгрыши"),
+        BotCommand(command="channels", description="Мои каналы"),
+        BotCommand(command="cancel", description="Отменить действие"),
+    ])
+
+    # Планировщик стартует внутри работающего event loop, затем восстанавливаем задачи из БД.
+    scheduler.start()
+    await restore_jobs(bot)
+
+    try:
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        logger.info("Shutting down…")
+        scheduler.shutdown(wait=False)
+        await counter_updater.close()
+        await bot.session.close()
+        await dispose_db()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, SystemExit):
+        logger.info("Bot stopped")

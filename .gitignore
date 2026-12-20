@@ -1,0 +1,10 @@
+.env
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.pid
+__pycache__/
+.venv/
+.mypy_cache/
+.ruff_cache/

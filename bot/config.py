@@ -1,0 +1,39 @@
+"""Настройки приложения из переменных окружения / файла .env."""
+from typing import Annotated, Any
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    bot_token: SecretStr
+    database_url: str = "sqlite+aiosqlite:///./bot.db"
+    # NoDecode: принимаем "1,2,3" вместо JSON-списка.
+    admin_ids: Annotated[list[int], NoDecode] = []
+
+    free_required_channels_limit: int = 2
+    max_winners: int = 100
+    # Минимальный интервал (сек) между обновлениями счётчика на кнопке одного поста.
+    counter_update_interval: float = 3.0
+    broadcast_delay: float = 0.05
+    log_level: str = "INFO"
+    # Необязательно: HTTP(S)-прокси для запросов к Telegram, например http://user:pass@host:port
+    proxy_url: str | None = None
+    # Публичный HTTPS-адрес Mini App (например, GitHub Pages). Пусто — создание только в чате.
+    webapp_url: str | None = None
+
+    @field_validator("admin_ids", mode="before")
+    @classmethod
+    def _parse_admin_ids(cls, value: Any) -> Any:
+        if value is None or value == "":
+            return []
+        if isinstance(value, int):
+            return [value]
+        if isinstance(value, str):
+            return [int(part) for part in value.replace(";", ",").split(",") if part.strip()]
+        return value
+
+
+settings = Settings()  # type: ignore[call-arg]
