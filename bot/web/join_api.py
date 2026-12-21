@@ -7,6 +7,7 @@ from aiogram import Bot
 from aiogram.types import User
 from aiohttp import web
 
+from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus
@@ -160,7 +161,10 @@ async def join_submit(request: web.Request) -> web.Response:
             return _fail(429, "locked", t(lang, "join.too_many"))
         if not challenges.check(giveaway.id, user.id, body.get("challenge"), body.get("answer")):
             return _fail(400, "challenge", t(lang, "join.wrong_cat"))
-        ip = client_ip(request.remote, request.headers.get("X-Forwarded-For"))
+        if settings.client_ip_header:
+            ip = client_ip(request.headers.get(settings.client_ip_header), None)
+        else:
+            ip = client_ip(request.remote, request.headers.get("X-Forwarded-For"))
         signals = make_signals(giveaway.id, token, fingerprint, ip)
 
     async with giveaway_lock(giveaway.id), session_maker() as session:

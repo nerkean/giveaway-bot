@@ -1,7 +1,7 @@
 """Настройки приложения из переменных окружения / файла .env."""
 from typing import Annotated, Any
 
-from pydantic import SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -25,11 +25,26 @@ class Settings(BaseSettings):
     webapp_url: str | None = None
     # Встроенный веб-сервер: страницы Mini App (/app/) и API для них (/api/). WEB_PORT=0 — выключить.
     web_host: str = "0.0.0.0"
-    web_port: int = 8080
+    # PORT и RENDER_EXTERNAL_URL хостинг Render задаёт сам.
+    web_port: int = Field(8080, validation_alias=AliasChoices("WEB_PORT", "PORT"))
     # Публичный HTTPS-адрес этого веб-сервера (ngrok, домен хостинга). Включает полноценный Mini App.
-    public_url: str | None = None
+    public_url: str | None = Field(None, validation_alias=AliasChoices("PUBLIC_URL", "RENDER_EXTERNAL_URL"))
+    # Получать сообщения через вебхук на PUBLIC_URL вместо опроса Telegram. Нужен хостингам, которые
+    # усыпляют сервис без входящих запросов: сообщение Telegram его разбудит.
+    use_webhook: bool = False
+    # Заголовок с IP посетителя, если его ставит сам хостинг (Render за Cloudflare — CF-Connecting-IP).
+    client_ip_header: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.
     webapp_auth_ttl: int = 86400
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver(cls, value: str) -> str:
+        """Хостинги выдают адрес вида postgres://… — дописываем асинхронный драйвер."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+asyncpg://" + value.removeprefix(prefix)
+        return value
 
     @field_validator("admin_ids", mode="before")
     @classmethod
@@ -41,7 +56,6 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [int(part) for part in value.replace(";", ",").split(",") if part.strip()]
         return value
-
 
     @property
     def mini_app_url(self) -> str | None:

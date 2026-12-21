@@ -1,6 +1,8 @@
 """Точка входа: python -m bot.main"""
 import asyncio
+import contextlib
 import logging
+import signal
 import sys
 
 from aiogram import Bot, Dispatcher
@@ -23,7 +25,7 @@ from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
 from bot.services.giveaway_post import counter_updater
 from bot.services.scheduler import restore_jobs, scheduler
-from bot.web.server import start_web
+from bot.web.server import WEBHOOK_PATH, start_web, webhook_secret
 
 logger = logging.getLogger("bot")
 
@@ -63,6 +65,23 @@ def create_dispatcher() -> Dispatcher:
     return dp
 
 
+async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
+    """Регистрирует вебхук и ждёт остановки. При выходе вебхук не снимаем: он разбудит бота на хостинге."""
+    assert settings.public_url
+    await bot.set_webhook(
+        settings.public_url.rstrip("/") + WEBHOOK_PATH,
+        secret_token=webhook_secret(),
+        allowed_updates=dp.resolve_used_update_types(),
+    )
+    logger.info("Webhook is set, waiting for updates")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):  # Windows
+            loop.add_signal_handler(sig, stop.set)
+    await stop.wait()
+
+
 async def main() -> None:
     setup_logging()
     await init_db()
@@ -95,11 +114,17 @@ async def main() -> None:
     scheduler.start()
     await restore_jobs(bot)
 
-    web_runner = await start_web(bot)
+    if settings.use_webhook and not (settings.public_url and settings.web_port):
+        raise SystemExit("USE_WEBHOOK=true requires PUBLIC_URL and WEB_PORT")
+    web_runner = await start_web(bot, dp if settings.use_webhook else None)
     await setup_menu_button(bot)
 
     try:
-        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+        if settings.use_webhook:
+            await run_webhook(bot, dp)
+        else:
+            await bot.delete_webhook()  # остался от хостинга — иначе опрос не заработает
+            await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         if web_runner:
             await web_runner.cleanup()
