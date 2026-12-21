@@ -23,7 +23,8 @@ from bot.services.giveaway_post import (
     show_results,
 )
 from bot.services.subscription import check_subscriptions
-from bot.utils.telegram import user_mention
+from bot.utils import mascot
+from bot.utils.telegram import CAPTION_MAX_LEN, user_mention, visible_len
 from bot.utils.time import fmt_dt, utcnow
 
 logger = logging.getLogger(__name__)
@@ -123,9 +124,12 @@ async def _pick_eligible(
     return winners, disqualified
 
 
-async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str) -> None:
+async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str, mood: str) -> None:
     try:
-        await bot.send_message(owner_tg_id, text, reply_markup=manage_link_kb(lang, giveaway_id))
+        if visible_len(text) <= CAPTION_MAX_LEN:
+            await mascot.send(bot, owner_tg_id, mood, text, manage_link_kb(lang, giveaway_id))
+        else:
+            await bot.send_message(owner_tg_id, text, reply_markup=manage_link_kb(lang, giveaway_id))
     except TelegramAPIError as error:
         logger.warning("Cannot notify owner %s: %s", owner_tg_id, error)
 
@@ -170,7 +174,7 @@ async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
         )
         if not post_updated:
             summary += t(lang, "finish.post_not_updated")
-        await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id, lang)
+        await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id, lang, "win" if winners else "sad")
 
         return FinishResult(giveaway, len(participants), winners, disqualified, post_updated)
     except Exception:

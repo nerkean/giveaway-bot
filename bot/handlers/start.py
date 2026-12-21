@@ -1,5 +1,5 @@
 """/start, /help, /cancel и главное меню."""
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -12,6 +12,7 @@ from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
 from bot.keyboards.inline import app_url, join_app_kb, main_menu_kb
 from bot.services.antifraud import parse_giveaway_code
+from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
 
 router = Router(name="start")
@@ -24,7 +25,7 @@ def _is_admin(user_id: int) -> bool:
 
 @router.message(CommandStart())
 async def cmd_start(
-    message: Message, command: CommandObject, session: AsyncSession, state: FSMContext, lang: str
+    message: Message, command: CommandObject, session: AsyncSession, state: FSMContext, bot: Bot, lang: str
 ) -> None:
     await state.clear()
     user = message.from_user
@@ -37,18 +38,19 @@ async def cmd_start(
         code = command.args.removeprefix("j_")
         url = app_url(f"?p=j_{code}")
         if url and parse_giveaway_code(code) is not None:
-            await message.answer(t(lang, "join.open_app"), reply_markup=join_app_kb(lang, url))
+            await mascot.send(bot, user.id, "wave", t(lang, "join.open_app"), join_app_kb(lang, url))
         else:
-            await message.answer(t(lang, "join.unavailable"))
+            await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
         return
 
-    await message.answer(t(lang, "start.welcome"), reply_markup=main_menu_kb(lang, _is_admin(user.id)))
+    await mascot.send(bot, user.id, "wave", t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(user.id)))
 
 
 @router.message(Command("help"))
-async def cmd_help(message: Message, lang: str) -> None:
-    user_id = message.from_user.id if message.from_user else 0
-    await message.answer(t(lang, "start.welcome"), reply_markup=main_menu_kb(lang, _is_admin(user_id)))
+async def cmd_help(message: Message, bot: Bot, lang: str) -> None:
+    await mascot.send(
+        bot, message.chat.id, "wave", t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(message.chat.id))
+    )
 
 
 @router.message(Command("cancel"))
@@ -62,7 +64,7 @@ async def cmd_cancel(message: Message, state: FSMContext, lang: str) -> None:
 @router.callback_query(MenuCb.filter(F.action == "main"))
 async def cb_main_menu(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     await state.clear()
-    await edit_or_send(callback, t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(callback.from_user.id)))
+    await edit_or_send(callback, t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(callback.from_user.id)), "wave")
     await callback.answer()
 
 

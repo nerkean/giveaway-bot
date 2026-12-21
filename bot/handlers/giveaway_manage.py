@@ -27,6 +27,11 @@ logger = logging.getLogger(__name__)
 router = Router(name="giveaway_manage")
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
+MOODS = {
+    GiveawayStatus.ACTIVE: "hero",
+    GiveawayStatus.FINISHED: "win",
+    GiveawayStatus.CANCELLED: "sad",
+}
 STATUS_KEYS = {
     GiveawayStatus.ACTIVE: "manage.status_active",
     GiveawayStatus.FINISHED: "manage.status_finished",
@@ -87,7 +92,7 @@ async def cmd_my(message: Message, session: AsyncSession, lang: str) -> None:
 @router.callback_query(ManageCb.filter(F.action == "list"))
 async def cb_list(callback: CallbackQuery, session: AsyncSession, lang: str) -> None:
     text, kb = await _list_view(session, callback.from_user.id, lang)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, "hero")
     await callback.answer()
 
 
@@ -97,7 +102,7 @@ async def cb_view(callback: CallbackQuery, callback_data: ManageCb, session: Asy
     if giveaway is None:
         return
     text, kb = await _details_view(session, giveaway, lang)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, MOODS[GiveawayStatus(giveaway.status)])
     await callback.answer()
 
 
@@ -111,7 +116,8 @@ async def cb_confirm(callback: CallbackQuery, callback_data: ManageCb, session: 
     else:
         question, action = t(lang, "manage.ask_cancel"), "cancel"
     await edit_or_send(
-        callback, t(lang, "manage.ask", id=giveaway.id, question=question), confirm_action_kb(lang, giveaway.id, action)
+        callback, t(lang, "manage.ask", id=giveaway.id, question=question), confirm_action_kb(lang, giveaway.id, action),
+        "check",
     )
     await callback.answer()
 
@@ -128,7 +134,7 @@ async def cb_finish(callback: CallbackQuery, callback_data: ManageCb, session: A
     giveaway = await crud.get_giveaway(session, giveaway.id)
     if giveaway:
         text, kb = await _details_view(session, giveaway, lang)
-        await edit_or_send(callback, text, kb)
+        await edit_or_send(callback, text, kb, MOODS[GiveawayStatus(giveaway.status)])
 
 
 @router.callback_query(ManageCb.filter(F.action == "cancel"))
@@ -141,7 +147,7 @@ async def cb_cancel(callback: CallbackQuery, callback_data: ManageCb, session: A
     giveaway = await crud.get_giveaway(session, giveaway.id)
     if giveaway:
         text, kb = await _details_view(session, giveaway, lang)
-        await edit_or_send(callback, text, kb)
+        await edit_or_send(callback, text, kb, MOODS[GiveawayStatus(giveaway.status)])
 
 
 @router.callback_query(ManageCb.filter(F.action == "reroll_menu"))
@@ -150,7 +156,7 @@ async def cb_reroll_menu(callback: CallbackQuery, callback_data: ManageCb, sessi
     if giveaway is None:
         return
     winners = await crud.list_winners(session, giveaway.id)
-    await edit_or_send(callback, t(lang, "manage.reroll_ask"), reroll_kb(lang, giveaway.id, winners))
+    await edit_or_send(callback, t(lang, "manage.reroll_ask"), reroll_kb(lang, giveaway.id, winners), "check")
     await callback.answer()
 
 
@@ -173,4 +179,4 @@ async def cb_reroll(callback: CallbackQuery, callback_data: ManageCb, session: A
             t(lang, "manage.rerolled", winner=user_mention(new_winner.user_tg_id, new_winner.username, lang))
         )
     text, kb = await _details_view(session, giveaway, lang)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, MOODS[GiveawayStatus(giveaway.status)])

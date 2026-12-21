@@ -35,7 +35,14 @@
     ru: {
       brand: "Клякса", channels: "Каналы", back: "Назад",
       hello: (n) => `Привет${n ? ", " + n : ""}!`,
-      hello_active: (k) => k ? `У тебя ${k} ${plural(k, "активный розыгрыш", "активных розыгрыша", "активных розыгрышей")}.` : "Активных розыгрышей пока нет — давай запустим?",
+      hello_active: (k) => k ? `${k} ${plural(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")}, я слежу` : "Тихо тут. Запустим розыгрыш?",
+      next_up: "Ближайшие итоги", others: "Ещё идут", done_title: "Завершённые", people_total: "Участников всего",
+      steps: ["Пост", "Условия", "Итоги", "Проверка"], next: "Дальше",
+      say_step: ["Что разыгрываем?", "Кто сможет участвовать?", "Сколько победителей и когда итоги?", "Всё верно? Тогда публикую!"],
+      say_step_legacy: "Всё верно? Тогда отправляй!", say_ok: "Отлично, идём дальше!", say_fix: "Ой, тут кое-чего не хватает",
+      t_overview: "Обзор", t_guard: "Защита", a_post: "Пост", finished_title: "Итоги подведены", cancelled_title: "Розыгрыш отменён",
+      show_all: "Показать полностью", ch_say: (n) => n ? `${n} ${plural(n, "канал", "канала", "каналов")} под моей лапой` : "Куда будем публиковать?",
+      ch_add: "Подключить", ch_new: "Есть новый канал!",
       stat_active: "Активных", stat_people: "Участников", stat_done: "Завершено", stat_winners: "Победителей", stat_channels: "Каналов",
       tab_active: "Активные", tab_done: "Завершённые",
       empty_active: "Здесь появятся идущие розыгрыши.", empty_done: "Завершённых пока нет.",
@@ -80,7 +87,7 @@
       nobody_found: "Никого не нашлось.", winner: "победитель",
       edit_title: "Изменить розыгрыш", save: "Сохранить", saved: "Сохранено, пост обновлён",
       finished_toast: "Итоги подведены!", cancelled_toast: "Розыгрыш отменён", rerolled_toast: "Победитель переигран",
-      say_gw: { active: "Слежу за участниками 👀", win: "Победители выбраны!", sad: "Этот розыгрыш не состоялся." },
+      say_gw: { active: "Слежу за участниками", win: "Тянула честно, лапой клянусь!", sad: "Этот розыгрыш не состоялся." },
       // каналы
       ch_sub: "Каналы, где можно проводить розыгрыши и требовать подписку.",
       connect: "⚡ Подключить канал в одно касание",
@@ -112,7 +119,14 @@
     en: {
       brand: "Klyaksa", channels: "Channels", back: "Back",
       hello: (n) => `Hi${n ? ", " + n : ""}!`,
-      hello_active: (k) => k ? `You have ${k} active giveaway${k === 1 ? "" : "s"}.` : "No active giveaways yet — shall we start one?",
+      hello_active: (k) => k ? `${k} giveaway${k === 1 ? "" : "s"} running, I'm watching` : "It's quiet here. Shall we start a giveaway?",
+      next_up: "Ending next", others: "Also running", done_title: "Finished", people_total: "Total participants",
+      steps: ["Post", "Conditions", "Draw", "Review"], next: "Next",
+      say_step: ["What's the prize?", "Who can join?", "How many winners, and when?", "All good? Then I'll publish!"],
+      say_step_legacy: "All good? Send it over!", say_ok: "Great, let's move on!", say_fix: "Oops, something's missing here",
+      t_overview: "Overview", t_guard: "Protection", a_post: "Post", finished_title: "Winners picked", cancelled_title: "Giveaway cancelled",
+      show_all: "Show all", ch_say: (n) => n ? `${n} channel${n === 1 ? "" : "s"} under my paw` : "Where shall we post?",
+      ch_add: "Connect", ch_new: "A new channel!",
       stat_active: "Active", stat_people: "Participants", stat_done: "Finished", stat_winners: "Winners", stat_channels: "Channels",
       tab_active: "Active", tab_done: "Finished",
       empty_active: "Running giveaways will show up here.", empty_done: "Nothing finished yet.",
@@ -155,7 +169,7 @@
       nobody_found: "No one found.", winner: "winner",
       edit_title: "Edit giveaway", save: "Save", saved: "Saved, the post is updated",
       finished_toast: "Winners picked!", cancelled_toast: "Giveaway cancelled", rerolled_toast: "Winner rerolled",
-      say_gw: { active: "Watching the participants 👀", win: "Winners are picked!", sad: "This giveaway didn't happen." },
+      say_gw: { active: "Watching the participants", win: "Drawn fairly, paw on heart!", sad: "This giveaway didn't happen." },
       ch_sub: "Channels where you can run giveaways and require subscriptions.",
       connect: "⚡ Connect a channel in one tap",
       connect_hint: "Telegram will ask you to pick a channel and grant me rights. I'll connect it and message you.",
@@ -242,7 +256,14 @@
     s = s.replace(/&lt;a href=&quot;((?:https?|tg):\/\/[^&"\s]+)&quot;&gt;/g, '<a href="$1" target="_blank" rel="noopener">').replace(/&lt;\/a&gt;/g, "</a>");
     return s;
   }
+  const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
+    open: svgIcon('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    edit: svgIcon('<path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/>'),
+    flag: svgIcon('<path d="M5 21V4M5 4h13l-3 4.5L18 13H5"/>'),
+    close: svgIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
+    plus: svgIcon('<path d="M12 5v14M5 12h14"/>'),
+    arrow: svgIcon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     chan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   };
@@ -291,16 +312,21 @@
     const btn = $("#fallbackMain"); if (btn) btn.hidden = true;
   }
   if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
-  function goBack() { if (history.length > 1 && sessionStorage.getItem("kl_nav")) history.back(); else navigate("#/"); }
+  let backHandler = null; // экран может перехватить «Назад» (шаги создания)
+  function goBack() {
+    if (backHandler && backHandler()) return;
+    if (history.length > 1 && sessionStorage.getItem("kl_nav")) history.back(); else navigate("#/"); }
   function navigate(hash, replace) {
     sessionStorage.setItem("kl_nav", "1");
     if (replace) location.replace(hash); else location.hash = hash;
   }
 
   // ---------------------------------------------------------------- Клякса
-  function klyaksa(small) {
+  // Сцена вверху экрана: слева слова, справа Клякса сидит на нижнем крае.
+  const sceneHtml = (kick = "", extra = "") => `<header class="scene"><div class="scene-txt"><div class="scene-kick" id="kick">${kick}</div>${extra}<div class="scene-say" id="say" aria-live="polite"></div></div><div id="cat"></div></header>`;
+  function klyaksa() {
     const disc = document.createElement("div");
-    disc.className = "disc" + (small ? " sm" : "");
+    disc.className = "perch";
     disc.setAttribute("role", "img"); disc.setAttribute("aria-label", L.brand);
     disc.innerHTML = Object.entries(window.KLYAKSA || {}).map(([m, svg]) => `<div class="pose" data-mood="${m}">${svg}</div>`).join("");
     let current = null;
@@ -310,7 +336,7 @@
         disc.querySelectorAll(".pose").forEach((p) => p.classList.toggle("on", p.dataset.mood === mood));
       }
       if (sayEl && text !== undefined && sayEl.dataset.text !== text) {
-        sayEl.dataset.text = text;
+        sayEl.dataset.text = text; sayEl.classList.toggle("long", text.length > 60);
         sayEl.classList.add("swap");
         setTimeout(() => { sayEl.textContent = text; sayEl.classList.remove("swap"); }, 160);
       }
@@ -324,7 +350,7 @@
   const every = (ms, fn) => { const id = setInterval(fn, ms); onLeave(() => clearInterval(id)); };
   function route() {
     cleanups.forEach((fn) => { try { fn(); } catch (e) {} }); cleanups = [];
-    hideMain();
+    hideMain(); backHandler = null;
     const h = location.hash.replace(/^#\/?/, "");
     const [path, query] = h.split("?");
     const params = new URLSearchParams(query || "");
@@ -351,61 +377,48 @@
 
   // ================================================================ ГЛАВНАЯ
   async function pageHome() {
-    const page = mount(`
-      <div class="topbar"><div class="brand"><span class="dot"></span>${esc(L.brand)}</div>
-        <a class="icon-btn" href="#/channels">${ICON.chan}<span>${esc(L.channels)}</span></a></div>
-      <div class="hello"><div id="cat"></div><div class="say" id="say"></div></div>
-      <div id="setup"></div>
-      <div class="stats" id="stats">${'<div class="stat"><b>·</b><span>&nbsp;</span></div>'.repeat(3)}</div>
-      <div class="tabs" role="tablist">
-        <button class="tab on" data-tab="active" role="tab">${esc(L.tab_active)}<span class="mono" id="nA"></span></button>
-        <button class="tab" data-tab="done" role="tab">${esc(L.tab_done)}<span class="mono" id="nD"></span></button>
-      </div>
-      <div class="glist" id="list"><div class="skel"></div><div class="skel"></div></div>`);
-    const cat = klyaksa(true); $("#cat", page).appendChild(cat);
     const firstName = (API.me.user && API.me.user.first_name) || "";
-    cat.setMood("wave", $("#say", page), L.hello(firstName));
+    const page = mount(`${sceneHtml(esc(L.hello(firstName)))}<div id="setup"></div><div id="feature"><div class="skel"></div></div>
+      <div class="duo"><a class="tile" href="#/channels"><span class="tile-ico">${ICON.chan}</span><b id="nCh">·</b><span>${esc(L.channels)}</span></a>
+        <div class="tile"><b id="nPeople">·</b><span>${esc(L.people_total)}</span></div></div>
+      <div id="others"></div><div id="done"></div>`);
+    const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("wave");
     setMain(L.create_btn, () => navigate("#/new"));
-    let tab = "active", items = [];
-    page.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-      tab = b.dataset.tab; haptic("select");
-      page.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b)); draw();
-    }));
+    let items = [], showAll = false;
+    const progress = (g) => Math.min(100, Math.max(0, (Date.now() - new Date(g.created_at)) / (new Date(g.end_at) - new Date(g.created_at)) * 100));
 
-    function card(g) {
-      const end = new Date(g.end_at), created = new Date(g.created_at);
-      const pill = g.status === "active" ? `<span class="pill live">${esc(L.st_active)}</span>`
-        : `<span class="pill ${g.status === "cancelled" ? "off" : ""}">${esc(g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span>`;
-      const progress = g.status === "active" ? Math.min(100, Math.max(0, (Date.now() - created) / (end - created) * 100)) : 100;
-      return `<a class="gcard" href="#/g/${g.id}">
-        <div class="top"><span class="chan">${esc(g.channel.title)}</span>${pill}</div>
-        <div class="text">${esc(g.preview) || "—"}</div>
-        <div class="meta"><span><b>${g.participants}</b> ${esc(L.people)}</span>
-          ${g.status === "active" ? `<span><b data-end="${esc(g.end_at)}">${fmtLeft(end - Date.now())}</b> ${esc(L.left)}</span>` : `<span>${esc(fmtShort(end))}</span>`}</div>
-        ${g.status === "active" ? `<div class="timebar"><i data-from="${esc(g.created_at)}" data-to="${esc(g.end_at)}" style="width:${progress}%"></i></div>` : ""}
-      </a>`;
-    }
+    const feature = (g) => `<a class="feature" href="#/g/${g.id}">
+        <div class="feature-top"><span>${esc(L.next_up)}</span><span>${esc(g.channel.title)}</span></div>
+        <div class="feature-time mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</div>
+        <div class="feature-text">${esc(g.preview) || "—"}</div>
+        <div class="feature-foot"><span><b class="mono">${g.participants}</b> ${esc(L.people)}</span>${ICON.arrow}</div>
+        <i class="feature-bar" style="width:${progress(g)}%"></i></a>`;
+    const line = (g) => `<a class="line" href="#/g/${g.id}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${esc(g.channel.title)} · ${g.participants} ${esc(L.people)}</small></span>
+        ${g.status === "active" ? `<span class="mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</span>`
+          : g.status === "cancelled" ? `<span class="pill off">${esc(L.st_cancelled)}</span>` : `<span class="line-date">${esc(fmtShort(new Date(g.end_at)))}</span>`}</a>`;
+    const block = (title, list, more) => list.length ? `<div class="section"><div class="section-title">${esc(title)}<span class="rule"></span><span class="aside">${list.length}</span></div>
+        <div class="card">${(more ? list.slice(0, 4) : list).map(line).join("")}${more ? `<button class="more" id="moreDone">${esc(L.load_more)}</button>` : ""}</div></div>` : "";
+
     function draw() {
-      const act = items.filter((g) => g.status === "active"), done = items.filter((g) => g.status !== "active");
-      $("#nA", page).textContent = act.length ? " " + act.length : "";
-      $("#nD", page).textContent = done.length ? " " + done.length : "";
-      const list = tab === "active" ? act : done;
-      $("#list", page).innerHTML = list.length ? list.map(card).join("")
-        : `<div class="card empty">${esc(tab === "active" ? L.empty_active : L.empty_done)}</div>`;
+      const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
+      const done = items.filter((g) => g.status !== "active");
+      $("#feature", page).innerHTML = act.length ? feature(act[0]) : "";
+      $("#others", page).innerHTML = block(L.others, act.slice(1), false);
+      $("#done", page).innerHTML = block(L.done_title, done, !showAll && done.length > 4);
+      const more = $("#moreDone", page);
+      if (more) more.addEventListener("click", () => { showAll = true; draw(); });
+      cat.setMood(act.length ? "hero" : "wave", $("#say", page), L.hello_active(act.length));
     }
     async function load() {
       try {
         const [gs, chans] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels")]);
         items = gs;
-        const act = gs.filter((g) => g.status === "active");
-        $("#stats", page).innerHTML = [
-          [act.length, L.stat_active], [gs.reduce((s, g) => s + g.participants, 0), L.stat_people], [gs.length - act.length, L.stat_done],
-        ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join("");
+        $("#nCh", page).textContent = chans.length;
+        $("#nPeople", page).textContent = gs.reduce((sum, g) => sum + g.participants, 0);
         $("#setup", page).innerHTML = chans.length ? "" : `<div class="card pad section"><b>${esc(L.no_channels_title)}</b>
           <p class="hint" style="margin:4px 0 12px">${esc(L.no_channels_text)}</p><a class="btn block" href="#/channels">${esc(L.connect)}</a></div>`;
-        cat.setMood(act.length ? "hero" : "wave", $("#say", page), `${L.hello(firstName)} ${L.hello_active(act.length)}`);
         draw();
-      } catch (e) { $("#list", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; }
+      } catch (e) { if (!items.length) { $("#feature", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); } }
     }
     await load();
     every(1000, () => page.querySelectorAll("[data-end]").forEach((el) => { el.textContent = fmtLeft(new Date(el.dataset.end) - Date.now()); }));
@@ -426,13 +439,13 @@
     }
     const guardOn = online && !!me.protection;
     const limit = me.limit || 0, maxWinners = me.max_winners || 100;
-    const page = mount(`
-      <header class="stage"><div id="cat"></div><div class="say" id="say" aria-live="polite"></div>
-        <h1>${esc(L.new_giveaway)}</h1><p class="sub">${esc(L.sub)}</p></header>
+    const label = (text, aside = "") => `<div class="section-title">${esc(text)}<span class="rule"></span>${aside}</div>`;
+    const page = mount(`${sceneHtml(esc(L.new_giveaway))}
+      <nav class="steps">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i></i><span>${esc(n)}</span></button>`).join("")}</nav>
       ${!inTelegram ? `<div class="hint" style="margin:0 0 18px;text-align:center">${esc(L.demo)}</div>` : ""}
-      <div class="section"><div class="section-title"><span class="num">01</span>${esc(L.sec_channel)}<span class="rule"></span></div><div class="card" id="channels"></div></div>
-      <div class="section"><div class="section-title"><span class="num">02</span>${esc(L.sec_text)}<span class="rule"></span></div>
-        <div class="card">
+      <div class="step" data-panel="0">
+        <div class="section">${label(L.sec_channel)}<div class="chanpick" id="channels" role="radiogroup"></div></div>
+        <div class="section">${label(L.sec_text)}<div class="card">
           <div class="toolbar">
             <button type="button" data-tag="b"><b>${L.tb_b}</b></button><button type="button" data-tag="i"><i>${L.tb_i}</i></button>
             <button type="button" data-tag="u"><u>${L.tb_u}</u></button><button type="button" data-tag="s"><s>${L.tb_s}</s></button>
@@ -446,30 +459,33 @@
           ${online ? `<label class="photo"><span class="thumb" id="thumb">＋</span><span class="info"><b id="photoTitle">${esc(L.photo_add)}</b><span id="photoHint">${esc(L.photo_hint)}</span></span>
             <button type="button" class="btn sm ghost" id="photoRemove" hidden>${esc(L.photo_remove)}</button>
             <input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden></label>` : ""}
-        </div></div>
-      <div class="section"><div class="section-title"><span class="num">03</span>${esc(L.sec_required)}<span class="rule"></span><span class="aside" id="limitNote"></span></div><div class="card" id="required"></div></div>
-      <div class="section"><div class="section-title"><span class="num">04</span>${esc(L.sec_winners)}<span class="rule"></span></div>
-        <div class="card"><div class="stepper"><span>${esc(L.count)}</span><div class="controls">
-          <button type="button" id="minus" aria-label="−">−</button><span class="value" id="winners">1</span><button type="button" id="plus" aria-label="+">+</button></div></div></div></div>
-      <div class="section"><div class="section-title"><span class="num">05</span>${esc(L.sec_end)}<span class="rule"></span></div>
-        <div class="card"><div class="chips" id="quick"></div><div class="pad"><input class="field" type="datetime-local" id="endAt"></div><div class="utc" id="utc"></div></div>
-        <p class="hint">${esc(L.tz_hint)}</p></div>
-      ${guardOn ? `<div class="section"><div class="section-title"><span class="num">06</span>${esc(L.sec_guard)}<span class="rule"></span></div>
-        <div class="card"><div class="chips" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="chip" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
-          <div class="utc" id="guardHint" style="padding-top:10px"></div></div></div>` : ""}
-      <div class="section"><div class="section-title"><span class="num">${guardOn ? "07" : "06"}</span>${esc(L.sec_preview)}<span class="rule"></span></div>
-        <div class="card preview-wrap"><div class="post"><div class="post-head" id="previewHead"></div>
-          <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn">${esc(L.join_btn)}</div></div></div></div>
+        </div></div></div>
+      <div class="step" data-panel="1" hidden>
+        <div class="section">${label(L.sec_required, '<span class="aside" id="limitNote"></span>')}<div class="card" id="required"></div></div>
+        ${guardOn ? `<div class="section">${label(L.sec_guard)}<div class="tabs" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="tab" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
+          <p class="hint" id="guardHint"></p></div>` : ""}</div>
+      <div class="step" data-panel="2" hidden>
+        <div class="section">${label(L.sec_winners)}<div class="dial">
+          <button type="button" id="minus" aria-label="−">−</button><span class="value" id="winners">1</span><button type="button" id="plus" aria-label="+">+</button></div></div>
+        <div class="section">${label(L.sec_end)}<div class="quick" id="quick"></div>
+          <input class="field" type="datetime-local" id="endAt"><p class="hint" id="utc"></p></div></div>
+      <div class="step" data-panel="3" hidden>
+        <div class="card preview-wrap section"><div class="post"><div class="post-head" id="previewHead"></div>
+          <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn">${esc(L.join_btn)}</div></div></div>
+        <div class="recap" id="recap"></div></div>
       <div class="errors" id="errors" hidden></div>
       <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>`);
-    const cat = klyaksa(false); $("#cat", page).appendChild(cat);
+    const cat = klyaksa(); $("#cat", page).appendChild(cat);
     const say = $("#say", page), ta = $("#text", page);
     const state = {
       channel: channels.length ? channels[0].id : null,
       required: new Set(channels.length ? [channels[0].id] : []),
       winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, guard: "standard",
     };
-    let lastAct = 0, tried = false, sending = false, moodTimer = null, prevWinners = 1;
+    const LAST = 3;
+    let step = 0;
+    const triedStep = [false, false, false, false];
+    let lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
     const textLimit = () => (state.photo ? me.caption_limit : me.text_limit) || 3796;
 
     const avatar = (c, fill) => `<div class="avatar${fill ? " fill" : ""}">${initial(c.title)}</div>`;
@@ -482,8 +498,10 @@
           ${avatar(c)}<div class="title">${esc(c.title)}</div>${c.username ? `<span class="meta">@${esc(c.username)}</span>` : ""}<div class="mark${isReq ? " square" : ""}"></div></div>`;
       }).join("");
     }
+    const channelPick = () => channels.length ? channels.map((c) => { const on = state.channel === c.id;
+        return `<button type="button" class="chan ${on ? "on" : ""}" data-id="${c.id}" role="radio" aria-checked="${on}">${avatar(c, on)}<span>${esc(c.title)}</span></button>`; }).join("") : rowsHtml(false);
     function bindRows(box, isReq) {
-      box.querySelectorAll(".row").forEach((row) => {
+      box.querySelectorAll("[data-id]").forEach((row) => {
         const act = () => {
           const id = Number(row.dataset.id);
           if (isReq) {
@@ -497,7 +515,7 @@
           haptic("select"); render();
         };
         row.addEventListener("click", act);
-        row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+        if (isReq) row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
       });
     }
 
@@ -555,31 +573,57 @@
       if (guardOn) data.p = state.guard;
       return data;
     }
-    function validate() {
+    // Ошибки по шагам: каждый шаг проверяется, когда с него уходят.
+    function stepErrors(i) {
       const errs = [], text = ta.value.trim();
-      if (!channels.length) errs.push(L.err_channel);
-      if (!text) errs.push(L.err_text);
-      if (visibleLength(text) > textLimit()) errs.push(L.err_long(textLimit()));
-      if (!state.required.size) errs.push(L.err_required);
-      if (state.endAt.getTime() < Date.now() + 60e3) errs.push(L.err_past);
-      if (state.endAt.getTime() > Date.now() + 365 * 864e5) errs.push(L.err_far);
-      if (!online && new TextEncoder().encode(JSON.stringify(payload())).length > MAX_PAYLOAD_BYTES) errs.push(L.err_bytes);
+      if (i === 0) {
+        if (!channels.length) errs.push(L.err_channel);
+        if (!text) errs.push(L.err_text);
+        if (visibleLength(text) > textLimit()) errs.push(L.err_long(textLimit()));
+        if (!online && new TextEncoder().encode(JSON.stringify(payload())).length > MAX_PAYLOAD_BYTES) errs.push(L.err_bytes);
+      } else if (i === 1) {
+        if (!state.required.size) errs.push(L.err_required);
+      } else if (i === 2) {
+        if (state.endAt.getTime() < Date.now() + 60e3) errs.push(L.err_past);
+        if (state.endAt.getTime() > Date.now() + 365 * 864e5) errs.push(L.err_far);
+      }
       return errs;
     }
-    function moodFor(errs) {
-      if (sending) return "check";
-      if (tried && errs.length) return "sad";
-      if (Date.now() - lastAct < 1400) return "check";
-      if (!ta.value.trim()) return "wave";
-      return errs.length ? "hero" : "win";
+    function updateMood() {
+      if (sending) { cat.setMood("check", say, L.say.sending); return; }
+      const errs = stepErrors(step);
+      if (triedStep[step] && errs.length) cat.setMood("sad", say, L.say_fix);
+      else if (Date.now() - lastAct < 1400) cat.setMood("check", say, L.say.check);
+      else if (step === LAST) cat.setMood("win", say, online ? L.say_step[LAST] : L.say_step_legacy);
+      else if (lastAct && !errs.length) cat.setMood("win", say, L.say_ok);
+      else cat.setMood(step ? "hero" : "wave", say, L.say_step[step]);
     }
-    const sayFor = (mood) => (online ? L.say[mood] : L.say[mood].replace(L.publish, L.continue));
-    function updateMood() { const m = moodFor(validate()); cat.setMood(m, say, sending ? L.say.sending : sayFor(m)); }
+    function showStep(i) {
+      step = i; lastAct = 0; clearTimeout(moodTimer);
+      page.querySelectorAll("[data-panel]").forEach((el) => { el.hidden = Number(el.dataset.panel) !== i; });
+      page.querySelectorAll("[data-step]").forEach((b) => {
+        const n = Number(b.dataset.step); b.classList.toggle("on", n === i); b.classList.toggle("past", n < i);
+        if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      });
+      setMain(i === LAST ? (online ? L.publish : L.continue) : L.next, i === LAST ? submit : () => goTo(step + 1));
+      window.scrollTo(0, 0); render(false);
+    }
+    // Вперёд — только если пройденные шаги заполнены; назад — всегда.
+    function goTo(target) {
+      if (sending) return;
+      for (let i = step; i < target; i++) {
+        triedStep[i] = true;
+        if (stepErrors(i).length) { showStep(i); haptic("error"); return; }
+      }
+      haptic("select"); showStep(target);
+    }
+    page.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.step))));
+    backHandler = () => { if (sending) return true; if (!step) return false; goTo(step - 1); return true; };
 
     function render(fromUser = true) {
       if (fromUser) { lastAct = Date.now(); clearTimeout(moodTimer); moodTimer = setTimeout(updateMood, 1450); }
       const chBox = $("#channels", page), rqBox = $("#required", page);
-      chBox.innerHTML = rowsHtml(false); bindRows(chBox, false);
+      const pickScroll = chBox.scrollLeft; chBox.innerHTML = channelPick(); chBox.scrollLeft = pickScroll; bindRows(chBox, false);
       rqBox.innerHTML = rowsHtml(true); bindRows(rqBox, true);
       $("#limitNote", page).textContent = limit ? L.limit_of(state.required.size, limit) : L.premium;
       const w = $("#winners", page); w.textContent = state.winners;
@@ -587,7 +631,7 @@
       $("#minus", page).disabled = state.winners <= 1; $("#plus", page).disabled = state.winners >= maxWinners;
       $("#quick", page).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", Number(c.dataset.h) === state.quick));
       const endInput = $("#endAt", page); endInput.value = toLocalInput(state.endAt); endInput.min = toLocalInput(new Date(Date.now() + 60e3));
-      $("#utc", page).innerHTML = `${esc(L.ends_short)} <b>${fmtUtc(state.endAt)}</b>`;
+      $("#utc", page).innerHTML = `${esc(L.tz_hint)}<br>${esc(L.ends_short)} <b class="mono">${fmtUtc(state.endAt)}</b>`;
       if (guardOn) {
         page.querySelectorAll("[data-guard]").forEach((b) => { const on = b.dataset.guard === state.guard; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
         $("#guardHint", page).textContent = L.guard_hint[state.guard];
@@ -613,16 +657,20 @@
         `\n\n${L.conditions}\n${cond}\n\n${L.winners} <b>${state.winners}</b>\n${L.ends} <b>${fmtUtc(state.endAt)}</b>`;
       if (me.signature) html += `\n\n<i class="sig">${esc(L.signature(me.bot || "bot"))}</i>`;
       $("#preview", page).innerHTML = html;
-      const errs = validate(), box = $("#errors", page);
-      if (tried && errs.length) { box.textContent = errs.join("\n"); box.hidden = false; } else if (!sending) { box.hidden = true; }
-      if (!sending) cat.setMood(moodFor(errs), say, sayFor(moodFor(errs)));
+      const recap = [[0, L.sec_channel, ch ? ch.title : "—"], [1, L.sec_required, String(req.length)], [2, L.sec_winners, String(state.winners)], [2, L.sec_end, fmtShort(state.endAt)]];
+      if (guardOn) recap.push([1, L.sec_guard, L.guard[state.guard]]);
+      const rc = $("#recap", page);
+      rc.innerHTML = recap.map(([n, k, v]) => `<button type="button" data-go="${n}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join("");
+      rc.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.go))));
+      const errs = stepErrors(step), box = $("#errors", page);
+      box.hidden = !(triedStep[step] && errs.length); if (!box.hidden) box.textContent = errs.join("\n");
+      updateMood();
     }
 
     async function submit() {
       if (sending) return;
-      tried = true;
-      const errs = validate();
-      if (errs.length) { render(false); haptic("error"); $("#errors", page).scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      const bad = [0, 1, 2].find((i) => stepErrors(i).length);
+      if (bad !== undefined) { triedStep[bad] = true; showStep(bad); haptic("error"); return; }
       if (!online) {
         const data = JSON.stringify(payload());
         if (inTelegram) tg.sendData(data);
@@ -640,18 +688,17 @@
       } catch (e) {
         sending = false; mainProgress(false); haptic("error");
         const box = $("#errors", page); box.textContent = e.message; box.hidden = false;
-        cat.setMood("sad", say, L.say.sad);
+        cat.setMood("sad", say, L.say.sad); box.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
-    setMain(online ? L.publish : L.continue, submit);
     onLeave(() => { clearTimeout(moodTimer); mainProgress(false); });
-    render(false);
+    showStep(0);
   }
 
   // ================================================================ СТРАНИЦА РОЗЫГРЫША
   async function pageGiveaway(id, isNew) {
     const page = mount(`<div class="skel" style="height:180px;margin-bottom:12px"></div><div class="skel"></div>`);
-    let g, query = "", offset = 0, total = 0, people = [];
+    let g, query = "", offset = 0, total = 0, people = [], tab = "overview";
 
     function chart(tl, count) {
       const b = tl.buckets, n = b.length, cum = []; let s = 0;
@@ -688,40 +735,36 @@
       const active = g.status === "active", end = new Date(g.end_at);
       const mood = active ? (isNew ? "win" : "hero") : g.status === "cancelled" || !g.winners.length ? "sad" : "win";
       const sayText = active ? (isNew ? L.published : L.say_gw.active) : mood === "win" ? L.say_gw.win : L.say_gw.sad;
+      const pill = `<span class="pill ${active ? "live" : g.status === "cancelled" ? "off" : ""}">${esc(active ? L.st_active : g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span>`;
+      const action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
+      const guard = g.protection !== "off", alarms = g.blocked + g.flagged;
+      const tabs = [["overview", L.t_overview, ""], ["people", L.sec_people, g.participants], ...(guard ? [["guard", L.t_guard, alarms || ""]] : [])];
+      if (!tabs.some((x) => x[0] === tab)) tab = "overview";
       page.innerHTML = `
-        <div class="ghead"><div id="cat"></div><div class="txt">
-          <div class="chan">${esc(g.channel.title)} · <span class="pill ${active ? "live" : g.status === "cancelled" ? "off" : ""}">${esc(active ? L.st_active : g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span></div>
-          <h2>${esc(g.preview) || "—"}</h2>
-          <div class="say" id="say" style="margin-top:12px;text-align:left"></div></div></div>
-        <div class="stats">
-          <div class="stat"><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div>
-          <div class="stat"><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
-          <div class="stat"><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
-        <div class="card pad section">
-          <div class="hint" style="margin:0">${esc(active ? L.ends_in : g.status === "cancelled" ? L.cancelled : L.ended)}</div>
-          <div class="count-big"><span class="mono" id="left">${active ? fmtLeft(end - Date.now()) : esc(fmtShort(end))}</span><span class="utc-line">${esc(fmtUtc(end))}</span></div>
-        </div>
-        <div class="actions section">
-          ${g.post_url ? `<button class="btn ghost ${active ? "" : "wide"}" id="openPost">${esc(L.open_post)}</button>` : ""}
-          ${active ? `<button class="btn ghost" id="edit">${esc(L.edit)}</button>
-            <button class="btn" id="finish">${esc(L.finish_now)}</button><button class="btn danger" id="cancel">${esc(L.cancel_gw)}</button>` : ""}
-        </div>
-        <div class="section"><div class="section-title">${esc(L.sec_dynamics)}<span class="rule"></span><span class="aside">${g.participants}</span></div>
-          <div class="card chart" id="chart">${chart(g.timeline, g.participants)}</div></div>
-        ${g.winners.length ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span><span class="aside">${g.winners.length}</span></div>
-          <div class="card">${g.winners.map((w) => `<div class="row person">
-            <div class="avatar fill">${initial(w.username || String(w.user_id))}</div>
+        ${sceneHtml(`${pill}<span>${esc(g.channel.title)}</span>`, `<div class="scene-big ${active ? "mono" : ""}" id="left">${active ? fmtLeft(end - Date.now()) : esc(g.status === "cancelled" ? L.cancelled_title : L.finished_title)}</div>`)}
+        <h2 class="gtitle">${esc(g.preview) || "—"}</h2>
+        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : ""}</div>
+        <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="mono" data-n="${k}">${c}</span></button>`).join("")}</div>
+        <div data-pane="overview">
+          ${g.winners.length ? `<div class="card section">${g.winners.map((w, i) => `<div class="row person">
+            <div class="avatar fill">${i + 1}</div>
             <div class="title">${w.username ? "@" + esc(w.username) : `<span class="mono">${w.user_id}</span>`}</div>
             ${w.flagged ? `<span class="pill off">${esc(L.g_flag)}</span>` : ""}
-            ${g.status === "finished" ? `<button class="btn sm ghost" data-reroll="${w.user_id}" data-name="${esc(w.username ? "@" + w.username : w.user_id)}">${esc(L.reroll)}</button>` : ""}</div>`).join("")}</div></div>` : ""}
-        ${g.protection !== "off" ? `<div class="section"><div class="section-title">${esc(L.sec_guard)}<span class="rule"></span><span class="aside">${esc(L.guard[g.protection])}</span></div>
-          <div class="card" id="guardBox"><div class="empty">…</div></div></div>` : ""}
-        <div class="section"><div class="section-title">${esc(L.sec_people)}<span class="rule"></span><span class="aside" id="ptotal">${g.participants}</span></div>
-          <div class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
-            <div id="people"><div class="empty">…</div></div><button class="more" id="more" hidden>${esc(L.load_more)}</button></div></div>
-        <div class="section"><div class="section-title">${esc(L.sec_post)}<span class="rule"></span></div>
-          <div class="card preview-wrap"><div class="post"><div class="bubble"><div class="body">${renderUserHtml(g.text)}</div></div></div></div></div>`;
-      const cat = klyaksa(true); $("#cat", page).appendChild(cat); cat.setMood(mood, $("#say", page), sayText);
+            ${g.status === "finished" ? `<button class="btn sm ghost" data-reroll="${w.user_id}" data-name="${esc(w.username ? "@" + w.username : w.user_id)}">${esc(L.reroll)}</button>` : ""}</div>`).join("")}</div>` : ""}
+          <div class="card">
+            <div class="trio"><div><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div><div><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
+            <div class="chart" id="chart">${chart(g.timeline, g.participants)}</div>
+            <div class="foot">${esc(active ? L.ends_in : L.ends_short.replace(":", ""))}<b class="mono">${esc(fmtUtc(end))}</b></div></div></div>
+        <div data-pane="people" class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
+            <div id="people"><div class="empty">…</div></div><button class="more" id="more" hidden>${esc(L.load_more)}</button></div>
+        ${guard ? `<div data-pane="guard"><div class="card" id="guardBox"><div class="empty">…</div></div><p class="hint">${esc(L.guard[g.protection])}: ${esc(L.guard_hint[g.protection])}</p></div>` : ""}`;
+      const showTab = () => {
+        page.querySelectorAll("[data-tab]").forEach((b) => { const sel = b.dataset.tab === tab; b.classList.toggle("on", sel); b.setAttribute("aria-selected", sel); });
+        page.querySelectorAll("[data-pane]").forEach((el) => { el.hidden = el.dataset.pane !== tab; });
+      };
+      page.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; haptic("select"); showTab(); }));
+      showTab();
+      const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood(mood, $("#say", page), sayText);
       const on = (sel, fn) => { const el = $(sel, page); if (el) el.addEventListener("click", fn); };
       on("#openPost", () => openTg(g.post_url));
       on("#edit", openEditor);
@@ -827,13 +870,13 @@
         const fresh = await api("GET", `/api/giveaways/${id}`);
         if (fresh.status !== g.status) { g = fresh; draw(); return; }
         const guardChanged = fresh.blocked !== g.blocked || fresh.flagged !== g.flagged;
-        if (guardChanged) loadGuard();
+        if (guardChanged) { loadGuard(); const n = $('[data-n="guard"]', page); if (n) n.textContent = fresh.blocked + fresh.flagged || ""; }
         if (fresh.participants === g.participants) g = fresh;
         else {
           g = fresh;
           const c = $("#cnt", page); c.textContent = g.participants; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
           $("#chart", page).innerHTML = chart(g.timeline, g.participants);
-          $("#ptotal", page).textContent = g.participants;
+          $('[data-n="people"]', page).textContent = g.participants;
           if (!query && offset <= 30) loadPeople(true);
         }
       } catch (e) {}
@@ -842,34 +885,32 @@
 
   // ================================================================ КАНАЛЫ
   async function pageChannels() {
-    const page = mount(`
-      <div class="ghead"><div id="cat"></div><div class="txt"><h2>${esc(L.channels)}</h2><p class="sub" style="margin-top:6px">${esc(L.ch_sub)}</p></div></div>
-      <div class="card section" id="list"><div class="empty">…</div></div>
-      <button class="btn block" id="connect">${esc(L.connect)}</button>
-      <p class="hint">${esc(L.connect_hint)}</p><p class="hint">${esc(L.connect_alt)}</p>`);
-    const cat = klyaksa(true); $("#cat", page).appendChild(cat); cat.setMood("hero");
+    const page = mount(`${sceneHtml(esc(L.channels))}<div class="grid2" id="list"><div class="skel"></div><div class="skel"></div></div>
+      <p class="hint">${esc(L.connect_hint)} ${esc(L.connect_alt)}</p>`);
+    const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero");
     let count = -1;
     async function load() {
       const chans = await api("GET", "/api/channels");
-      if (count >= 0 && chans.length > count) { haptic("success"); cat.setMood("win"); }
+      if (count >= 0 && chans.length > count) { haptic("success"); cat.setMood("win", say, L.ch_new); }
+      else cat.setMood("hero", say, L.ch_say(chans.length));
       count = chans.length;
-      $("#list", page).innerHTML = chans.length ? chans.map((c) => `<div class="row">
-          <div class="avatar fill">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
-          ${c.username ? `<span class="meta">@${esc(c.username)}</span>` : ""}
-          <button class="btn sm danger" data-del="${c.id}" data-title="${esc(c.title)}">${esc(L.remove)}</button></div>`).join("")
-        : `<div class="empty">${esc(L.no_channels)}</div>`;
+      $("#list", page).innerHTML = chans.map((c) => `<div class="tile chan-tile"><div class="avatar fill">${initial(c.title)}</div>
+          <button type="button" class="tile-x" data-del="${c.id}" data-title="${esc(c.title)}" aria-label="${esc(L.remove)}">${ICON.close}</button>
+          <strong>${esc(c.title)}</strong><span>${c.username ? "@" + esc(c.username) : "&nbsp;"}</span></div>`).join("")
+        + `<button type="button" class="tile tile-add" id="connect">${ICON.plus}<strong>${esc(L.ch_add)}</strong></button>`;
+      $("#connect", page).addEventListener("click", connect);
       page.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
         if (!(await confirmBox(L.confirm_remove(b.dataset.title)))) return;
         try { await api("DELETE", `/api/channels/${b.dataset.del}`); toast(L.removed); haptic("warning"); await load(); }
         catch (e) { alertBox(e.message); }
       }));
     }
-    $("#connect", page).addEventListener("click", () => {
+    function connect() {
       openTg(API.me.connect_link);
       // После возврата из выбора канала — обновляем список несколько раз, пока бот его подключает.
       let n = 0; const id = setInterval(() => { n++; load().catch(() => {}); if (n > 20) clearInterval(id); }, 3000);
       onLeave(() => clearInterval(id));
-    });
+    }
     const refresh = () => { if (!document.hidden) load().catch(() => {}); };
     document.addEventListener("visibilitychange", refresh);
     if (tg && tg.onEvent) tg.onEvent("activated", refresh);
@@ -893,12 +934,12 @@
   }
 
   async function pageJoin(code) {
-    const page = mount(`<header class="stage"><div id="cat"></div><div class="say" id="say" aria-live="polite"></div></header><div id="body"><div class="skel"></div></div>
+    const page = mount(`${sceneHtml()}<div id="body"><div class="skel"></div></div>
       <button type="button" class="btn block" id="fallbackMain" hidden></button>`);
-    const cat = klyaksa(false), say = $("#say", page); $("#cat", page).appendChild(cat);
+    const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat);
     cat.setMood("check", say, L.j_loading);
     const url = `/api/join/${code}`;
-    let g = null, busy = false, blocked = null;
+    let g = null, busy = false, blocked = null, unfolded = false;
     const ready = () => g.conditions.every((c) => c.ok);
 
     function draw() {
@@ -915,20 +956,22 @@
       cat.setMood(mood, say, text);
       setMain(...main);
       const showConditions = g.open && !g.joined && !g.removed && !blocked;
-      $("#body", page).innerHTML = `
-        <div class="stats join">
-          <div class="stat"><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div>
-          <div class="stat"><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
-          <div class="stat"><b id="jleft">${g.open ? fmtLeft(end - Date.now()) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div>
+      $("#kick", page).textContent = g.channel;
+      const winners = g.status === "finished" ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
+        ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
+        : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
+      $("#body", page).innerHTML = `${winners}
+        <div class="ticket section"><div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
+          <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
+          <div class="trio ticket-stub"><div><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
+            <div><b id="jleft">${g.open ? fmtLeft(end - Date.now()) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div></div>
         ${showConditions ? `<div class="section"><div class="section-title">${esc(L.j_conditions)}<span class="rule"></span><span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length))}</span></div>
           <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
             ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div>
-          ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}
-        ${g.status === "finished" ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
-          ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
-          : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : ""}
-        <div class="card preview-wrap"><div class="post"><div class="post-head"><div class="avatar fill">${initial(g.channel)}</div><span>${esc(g.channel)}</span></div>
-          <div class="bubble"><div class="body">${renderUserHtml(g.text)}</div></div></div></div>`;
+          ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}`;
+      const tb = $("#tbody", page), un = $("#unfold", page);
+      un.hidden = unfolded || tb.scrollHeight <= tb.clientHeight + 4;
+      un.addEventListener("click", () => { unfolded = true; tb.classList.remove("fold"); un.hidden = true; });
       page.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => { haptic(); openTg(b.dataset.sub); }));
     }
 
@@ -999,9 +1042,9 @@
 
   // ================================================================ НЕТ СВЯЗИ
   function pageOffline() {
-    const page = mount(`<header class="stage"><div id="cat"></div><h1>${esc(L.offline_title)}</h1><p class="sub">${esc(L.offline_text)}</p></header>
+    const page = mount(`${sceneHtml(esc(L.offline_title))}
       <button class="btn block" id="retry">${esc(L.retry)}</button>`);
-    const cat = klyaksa(false); $("#cat", page).appendChild(cat); cat.setMood("sad");
+    const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("sad", $("#say", page), L.offline_text);
     $("#retry", page).addEventListener("click", boot);
   }
 

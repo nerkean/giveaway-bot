@@ -3,7 +3,9 @@ import html
 import re
 
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, InputMediaPhoto, Message
+
+from bot.utils import mascot
 
 _TAG_RE = re.compile(r"<[^>]+>")
 
@@ -49,13 +51,26 @@ async def edit_or_send(
     callback: CallbackQuery,
     text: str,
     reply_markup: InlineKeyboardMarkup | None = None,
+    mood: str | None = None,
 ) -> None:
-    """Редактирует сообщение с меню; если нельзя (фото, старое сообщение) — шлёт новое."""
+    """Редактирует сообщение с меню; если нельзя (старое, чужое фото, длинный текст) — шлёт новое.
+
+    Меню под картинкой Кляксы правится вместе с ней: mood меняет позу, без него поза остаётся.
+    """
     message = callback.message
-    if isinstance(message, Message) and message.text is not None:
+    if isinstance(message, Message):
         try:
-            await message.edit_text(text, reply_markup=reply_markup)
-            return
+            if message.text is not None:
+                await message.edit_text(text, reply_markup=reply_markup)
+                return
+            if message.photo and visible_len(text) <= CAPTION_MAX_LEN:
+                if mood and callback.bot is not None:
+                    media = InputMediaPhoto(media=mascot.photo(callback.bot, mood), caption=text)
+                    result = await message.edit_media(media, reply_markup=reply_markup)
+                    mascot.remember(callback.bot, mood, result)
+                else:
+                    await message.edit_caption(caption=text, reply_markup=reply_markup)
+                return
         except TelegramBadRequest as error:
             if is_not_modified(error):
                 return

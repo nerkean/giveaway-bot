@@ -26,6 +26,7 @@ from bot.database import crud
 from bot.i18n import detect_lang, t
 from bot.keyboards.callbacks import ChannelCb, MenuCb
 from bot.keyboards.inline import cancel_add_channel_kb, channels_kb
+from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
 
 logger = logging.getLogger(__name__)
@@ -68,14 +69,14 @@ async def cmd_channels(message: Message, session: AsyncSession, state: FSMContex
 async def cb_channels(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
     text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, "hero")
     await callback.answer()
 
 
 @router.callback_query(ChannelCb.filter(F.action == "add"))
 async def cb_add_channel(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     await state.set_state(AddChannel.waiting_channel)
-    await edit_or_send(callback, t(lang, "channels.add_help"), cancel_add_channel_kb(lang))
+    await edit_or_send(callback, t(lang, "channels.add_help"), cancel_add_channel_kb(lang), "check")
     await callback.answer()
 
 
@@ -83,7 +84,7 @@ async def cb_add_channel(callback: CallbackQuery, state: FSMContext, lang: str) 
 async def cb_cancel_add(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
     text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, "hero")
     await callback.answer(t(lang, "common.cancelled"))
 
 
@@ -93,7 +94,7 @@ async def cb_delete_channel(
 ) -> None:
     deleted = await crud.delete_channel(session, callback.from_user.id, callback_data.channel_id)
     text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
-    await edit_or_send(callback, text, kb)
+    await edit_or_send(callback, text, kb, "hero")
     await callback.answer(t(lang, "channels.deleted" if deleted else "channels.not_found"))
 
 
@@ -199,17 +200,17 @@ async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot
     chat = event.chat
     title = chat.title or str(chat.id)
 
-    async def notify(text: str) -> None:
+    async def notify(mood: str, text: str) -> None:
         try:
-            await bot.send_message(user.id, text)
+            await mascot.send(bot, user.id, mood, text)
         except TelegramAPIError:
             pass  # человек ещё не писал боту — сообщить некуда
 
     if error_key := await _check_bot_rights(bot, chat):
-        await notify("⚠️ " + t(lang, error_key))
+        await notify("sad", "⚠️ " + t(lang, error_key))
         return
     if not await _check_user_is_admin(bot, chat.id, user.id):
         return
     _, created = await crud.upsert_channel(session, user.id, chat.id, title, chat.username)
     logger.info("Chat %s (%s) auto-connected for user %s", chat.id, title, user.id)
-    await notify(t(lang, "channels.connected" if created else "channels.updated", title=html.escape(title)))
+    await notify("win", t(lang, "channels.connected" if created else "channels.updated", title=html.escape(title)))

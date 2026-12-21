@@ -50,6 +50,7 @@ from bot.services.giveaway_post import (
     render_post,
     resolve_channel_refs,
 )
+from bot.utils import mascot
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
     TEXT_MAX_LEN,
@@ -91,12 +92,12 @@ async def _start_creation(user: User, state: FSMContext, session: AsyncSession, 
 
     if not channels:
         bot_username = (await bot.me()).username or ""
-        await bot.send_message(user.id, t(lang, "create.need_channel"), reply_markup=no_channels_kb(lang, bot_username))
+        await mascot.send(bot, user.id, "hero", t(lang, "create.need_channel"), no_channels_kb(lang, bot_username))
         return
 
     if url := app_url("?p=new"):
         # Полноценный Mini App со своим API: открываем сразу страницу создания.
-        await bot.send_message(user.id, t(lang, "create.open_app"), reply_markup=open_app_kb(lang, url))
+        await mascot.send(bot, user.id, "check", t(lang, "create.open_app"), open_app_kb(lang, url))
         return
 
     if settings.webapp_url:
@@ -149,7 +150,7 @@ async def cb_chat_wizard(
 async def cb_cancel(callback: CallbackQuery, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
     await callback.answer()
-    await edit_or_send(callback, t(lang, "create.cancelled"), back_to_menu_kb(lang))
+    await edit_or_send(callback, t(lang, "create.cancelled"), back_to_menu_kb(lang), "hero")
     if settings.webapp_url:  # убираем кнопку конструктора под полем ввода
         await bot.send_message(callback.from_user.id, t(lang, "create.builder_hidden"), reply_markup=ReplyKeyboardRemove())
 
