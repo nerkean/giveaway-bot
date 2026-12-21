@@ -1,0 +1,359 @@
+"""JSON API для Mini App. Каждый запрос уже прошёл проверку подписи (см. auth.py)."""
+import html
+import json
+import logging
+from datetime import datetime
+from typing import Any
+
+from aiogram import Bot
+from aiogram.types import BufferedInputFile, User
+from aiohttp import BodyPartReader, web
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.config import settings
+from bot.database import crud
+from bot.database.engine import session_maker
+from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.i18n import t
+from bot.keyboards.inline import participate_kb
+from bot.services import scheduler as gw_scheduler
+from bot.services.giveaway_flow import (
+    MAX_DURATION,
+    MIN_DURATION,
+    FormError,
+    PublishError,
+    publish_giveaway,
+    required_chat_ids,
+    text_limit,
+    validate_form,
+)
+from bot.services.giveaway_post import edit_post, render_post, resolve_channel_refs
+from bot.utils.html_sanitize import sanitize_telegram_html
+from bot.utils.telegram import post_link, visible_len, visible_text
+from bot.utils.time import ensure_utc, fmt_dt, utcnow
+from bot.web.auth import json_error
+
+logger = logging.getLogger(__name__)
+routes = web.RouteTableDef()
+
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp"}
+TIMELINE_BUCKETS = 12
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _user(request: web.Request) -> User:
+    return request["user"]
+
+
+def _bot(request: web.Request) -> Bot:
+    return request.app["bot"]
+
+
+def _iso(value: datetime | None) -> str | None:
+    return ensure_utc(value).isoformat() if value else None
+
+
+def _plain(text: str, limit: int = 120) -> str:
+    plain = " ".join(visible_text(text).split())
+    return plain if len(plain) <= limit else plain[: limit - 1] + "…"
+
+
+def connect_link(bot_username: str) -> str:
+    """Ссылка «добавить бота в канал админом» с нужными правами — Telegram сам предложит выбрать канал."""
+    return f"https://t.me/{bot_username}?startchannel&admin=post_messages+invite_users"
+
+
+async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway | None:
+    try:
+        giveaway_id = int(request.match_info["gid"])
+    except ValueError:
+        return None
+    giveaway = await crud.get_giveaway(session, giveaway_id)
+    if giveaway is None or giveaway.owner_tg_id != _user(request).id or giveaway.message_id is None:
+        return None
+    return giveaway
+
+
+def _participant_json(p: Participant) -> dict[str, Any]:
+    return {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner}
+
+
+def _timeline(giveaway: Giveaway, joins: list[datetime]) -> dict[str, Any]:
+    """Число вступивших по равным отрезкам времени — для графика на странице розыгрыша."""
+    start = ensure_utc(giveaway.created_at)
+    end = ensure_utc(giveaway.end_at) if giveaway.status != GiveawayStatus.ACTIVE else min(utcnow(), ensure_utc(giveaway.end_at))
+    if joins:
+        end = max(end, max(ensure_utc(j) for j in joins))
+    span = max((end - start).total_seconds(), 60.0)
+    buckets = [0] * TIMELINE_BUCKETS
+    for joined in joins:
+        idx = int((ensure_utc(joined) - start).total_seconds() / span * TIMELINE_BUCKETS)
+        buckets[min(max(idx, 0), TIMELINE_BUCKETS - 1)] += 1
+    return {"start": _iso(start), "end": _iso(end), "buckets": buckets}
+
+
+async def _giveaway_json(
+    session: AsyncSession, bot: Bot, giveaway: Giveaway, participants: int, *, full: bool = False
+) -> dict[str, Any]:
+    channels = await crud.get_channels_by_chat_ids(
+        session, giveaway.owner_tg_id, [giveaway.channel_id, *giveaway.required_channels]
+    )
+    channel = channels.get(giveaway.channel_id)
+    data: dict[str, Any] = {
+        "id": giveaway.id,
+        "status": giveaway.status,
+        "preview": _plain(giveaway.text),
+        "channel": {"title": channel.title if channel else str(giveaway.channel_id), "username": channel.username if channel else None},
+        "participants": participants,
+        "winners_count": giveaway.winners_count,
+        "end_at": _iso(giveaway.end_at),
+        "created_at": _iso(giveaway.created_at),
+        "has_photo": bool(giveaway.photo_file_id),
+        "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
+        if giveaway.message_id else None,
+    }
+    if full:
+        winners = await crud.list_winners(session, giveaway.id)
+        joins = await crud.participant_join_times(session, giveaway.id)
+        data.update({
+            "text": giveaway.text,
+            "required": [
+                {"title": channels[c].title if c in channels else str(c), "username": channels[c].username if c in channels else None}
+                for c in giveaway.required_channels
+            ],
+            "winners": [_participant_json(w) for w in winners],
+            "timeline": _timeline(giveaway, joins),
+            "text_limit": text_limit(bool(giveaway.photo_file_id)),
+        })
+    return data
+
+
+# ---------------------------------------------------------------- profile & channels
+
+
+@routes.get("/api/me")
+async def me(request: web.Request) -> web.Response:
+    user, bot = _user(request), _bot(request)
+    async with session_maker() as session:
+        db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
+    bot_username = (await bot.me()).username or ""
+    premium = db_user.has_active_premium
+    return web.json_response({
+        "user": {"id": user.id, "first_name": user.first_name},
+        "lang": request["lang"],
+        "premium": premium,
+        "limit": 0 if premium else settings.free_required_channels_limit,
+        "max_winners": settings.max_winners,
+        "bot": bot_username,
+        "signature": not premium,
+        "connect_link": connect_link(bot_username),
+        "text_limit": text_limit(False),
+        "caption_limit": text_limit(True),
+    })
+
+
+@routes.get("/api/channels")
+async def channels_list(request: web.Request) -> web.Response:
+    async with session_maker() as session:
+        channels = await crud.list_channels(session, _user(request).id)
+    return web.json_response([{"id": c.id, "title": c.title, "username": c.username} for c in channels])
+
+
+@routes.delete("/api/channels/{cid}")
+async def channels_delete(request: web.Request) -> web.Response:
+    try:
+        channel_id = int(request.match_info["cid"])
+    except ValueError:
+        return json_error(404, "not found")
+    async with session_maker() as session:
+        deleted = await crud.delete_channel(session, _user(request).id, channel_id)
+    return web.json_response({"ok": True}) if deleted else json_error(404, t(request["lang"], "channels.not_found"))
+
+
+# ---------------------------------------------------------------- giveaways
+
+
+@routes.get("/api/giveaways")
+async def giveaways_list(request: web.Request) -> web.Response:
+    bot = _bot(request)
+    async with session_maker() as session:
+        giveaways = await crud.list_owner_giveaways(session, _user(request).id, limit=50)
+        counts = await crud.count_participants_bulk(session, [g.id for g in giveaways])
+        items = [await _giveaway_json(session, bot, g, counts.get(g.id, 0)) for g in giveaways]
+    return web.json_response(items)
+
+
+@routes.get("/api/giveaways/{gid}")
+async def giveaway_detail(request: web.Request) -> web.Response:
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(request["lang"], "manage.not_found"))
+        count = await crud.count_participants(session, giveaway.id)
+        return web.json_response(await _giveaway_json(session, _bot(request), giveaway, count, full=True))
+
+
+@routes.get("/api/giveaways/{gid}/participants")
+async def giveaway_participants(request: web.Request) -> web.Response:
+    try:
+        offset = max(int(request.query.get("offset", 0)), 0)
+        limit = min(max(int(request.query.get("limit", 50)), 1), 100)
+    except ValueError:
+        return json_error(400, "bad paging")
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(request["lang"], "manage.not_found"))
+        items, total = await crud.search_participants(session, giveaway.id, request.query.get("q"), offset, limit)
+    return web.json_response({"items": [_participant_json(p) for p in items], "total": total})
+
+
+@routes.post("/api/giveaways")
+async def giveaway_create(request: web.Request) -> web.Response:
+    """Создание и публикация. JSON-тело {v,ch,t,r,w,e} или multipart: поле form (JSON) + photo (файл)."""
+    lang, user, bot = request["lang"], _user(request), _bot(request)
+    photo: BufferedInputFile | None = None
+    if request.content_type.startswith("multipart/"):
+        form_raw: str | None = None
+        reader = await request.multipart()
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if not isinstance(part, BodyPartReader):
+                continue
+            if part.name == "form":
+                form_raw = (await part.read(decode=True)).decode()
+            elif part.name == "photo":
+                ctype = part.headers.get("Content-Type", "")
+                if ctype not in PHOTO_TYPES:
+                    return json_error(400, t(lang, "api.bad_photo"))
+                data = await part.read(decode=False)
+                if len(data) > MAX_PHOTO_BYTES:
+                    return json_error(400, t(lang, "api.photo_too_big"))
+                photo = BufferedInputFile(bytes(data), filename=part.filename or "photo.jpg")
+        try:
+            payload = json.loads(form_raw or "")
+        except ValueError:
+            return json_error(400, t(lang, "wa.bad_data"))
+    else:
+        try:
+            payload = await request.json()
+        except ValueError:
+            return json_error(400, t(lang, "wa.bad_data"))
+
+    async with session_maker() as session:
+        try:
+            form = await validate_form(payload, session, user.id, lang, with_photo=photo is not None)
+        except FormError as error:
+            return json_error(400, str(error))
+        required = await required_chat_ids(session, user.id, form.required_db_ids)
+        try:
+            giveaway = await publish_giveaway(
+                bot, session,
+                owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
+                winners=form.winners, end_at=form.end_at, required=required, photo=photo,
+            )
+        except PublishError as error:
+            return json_error(502, t(lang, "create.publish_failed", error=html.escape(str(error))))
+        return web.json_response(await _giveaway_json(session, bot, giveaway, 0), status=201)
+
+
+@routes.patch("/api/giveaways/{gid}")
+async def giveaway_update(request: web.Request) -> web.Response:
+    """Правка активного розыгрыша: текст (t) и/или время окончания (e). Пост в канале обновляется."""
+    lang, bot = request["lang"], _bot(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        return json_error(400, t(lang, "wa.bad_data"))
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        if giveaway.status != GiveawayStatus.ACTIVE:
+            return json_error(409, t(lang, "manage.not_active"))
+        values: dict[str, Any] = {}
+        if "t" in body:
+            text = sanitize_telegram_html(str(body["t"] or ""))
+            if not visible_text(text).strip():
+                return json_error(400, t(lang, "wa.empty_text"))
+            limit = text_limit(bool(giveaway.photo_file_id))
+            if visible_len(text) > limit:
+                return json_error(400, t(lang, "wa.long_text", limit=limit))
+            values["text"] = text
+        if "e" in body:
+            try:
+                end_at = ensure_utc(datetime.fromisoformat(str(body["e"]))).replace(second=0, microsecond=0)
+            except ValueError:
+                return json_error(400, t(lang, "wa.bad_date"))
+            now = utcnow()
+            if end_at < now + MIN_DURATION:
+                return json_error(400, t(lang, "create.date_past", now=fmt_dt(now)))
+            if end_at > ensure_utc(giveaway.created_at) + MAX_DURATION:
+                return json_error(400, t(lang, "create.date_too_far"))
+            values["end_at"] = end_at
+        if not values:
+            return json_error(400, t(lang, "wa.bad_data"))
+
+        await crud.update_giveaway(session, giveaway.id, **values)
+        giveaway = await crud.get_giveaway(session, giveaway.id)
+        assert giveaway is not None
+        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+        count = await crud.count_participants(session, giveaway.id)
+        text = render_post(giveaway, refs, (await bot.me()).username or "")
+        post_ok = await edit_post(bot, giveaway, text, reply_markup=participate_kb(giveaway.lang or "ru", giveaway.id, count))
+        if "end_at" in values:
+            gw_scheduler.schedule_finish(bot, giveaway)
+        data = await _giveaway_json(session, bot, giveaway, count, full=True)
+    data["post_updated"] = post_ok
+    return web.json_response(data)
+
+
+@routes.post("/api/giveaways/{gid}/finish")
+async def giveaway_finish(request: web.Request) -> web.Response:
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None:
+        return json_error(404, t(request["lang"], "manage.not_found"))
+    result = await gw_scheduler.finish_now(_bot(request), giveaway.id)
+    if result is None:
+        return json_error(409, t(request["lang"], "manage.already_done"))
+    return web.json_response({"ok": True, "winners": [_participant_json(w) for w in result.winners],
+                              "disqualified": result.disqualified, "post_updated": result.post_updated})
+
+
+@routes.post("/api/giveaways/{gid}/cancel")
+async def giveaway_cancel(request: web.Request) -> web.Response:
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None:
+        return json_error(404, t(request["lang"], "manage.not_found"))
+    if not await gw_scheduler.cancel_giveaway(_bot(request), giveaway.id):
+        return json_error(409, t(request["lang"], "manage.not_active"))
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/giveaways/{gid}/reroll")
+async def giveaway_reroll(request: web.Request) -> web.Response:
+    lang = request["lang"]
+    try:
+        body = await request.json()
+        old_winner = int(body["user_id"])
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, t(lang, "wa.bad_data"))
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None:
+        return json_error(404, t(lang, "manage.not_found"))
+    try:
+        new_winner = await gw_scheduler.reroll_winner(_bot(request), giveaway.id, old_winner)
+    except ValueError as error:
+        return json_error(409, t(lang, f"manage.err_{error}"))
+    if new_winner is None:
+        return json_error(409, t(lang, "manage.no_candidates"))
+    return web.json_response({"ok": True, "winner": _participant_json(new_winner)})
+

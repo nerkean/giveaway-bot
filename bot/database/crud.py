@@ -131,8 +131,18 @@ async def get_giveaway(session: AsyncSession, giveaway_id: int) -> Giveaway | No
     )
 
 
-async def set_giveaway_message(session: AsyncSession, giveaway_id: int, message_id: int) -> None:
-    await session.execute(update(Giveaway).where(Giveaway.id == giveaway_id).values(message_id=message_id))
+async def set_giveaway_message(
+    session: AsyncSession, giveaway_id: int, message_id: int, photo_file_id: str | None = None
+) -> None:
+    values: dict[str, object] = {"message_id": message_id}
+    if photo_file_id:
+        values["photo_file_id"] = photo_file_id
+    await session.execute(update(Giveaway).where(Giveaway.id == giveaway_id).values(**values))
+    await session.commit()
+
+
+async def update_giveaway(session: AsyncSession, giveaway_id: int, **values: object) -> None:
+    await session.execute(update(Giveaway).where(Giveaway.id == giveaway_id).values(**values))
     await session.commit()
 
 
@@ -144,6 +154,39 @@ async def list_owner_giveaways(session: AsyncSession, owner_tg_id: int, limit: i
         .limit(limit)
     )
     return list(result)
+
+
+async def count_participants_bulk(session: AsyncSession, giveaway_ids: Sequence[int]) -> dict[int, int]:
+    if not giveaway_ids:
+        return {}
+    rows = await session.execute(
+        select(Participant.giveaway_id, func.count(Participant.id))
+        .where(Participant.giveaway_id.in_(giveaway_ids))
+        .group_by(Participant.giveaway_id)
+    )
+    return {gid: int(n) for gid, n in rows.all()}
+
+
+async def search_participants(
+    session: AsyncSession, giveaway_id: int, query: str | None, offset: int, limit: int
+) -> tuple[list[Participant], int]:
+    """Участники с поиском по @username или ID; возвращает страницу и общее число найденных."""
+    cond = [Participant.giveaway_id == giveaway_id]
+    if query:
+        q = query.strip().lstrip("@")
+        if q.isdigit():
+            cond.append(Participant.user_tg_id == int(q))
+        else:
+            cond.append(Participant.username.ilike(f"%{q}%"))
+    total = int(await session.scalar(select(func.count(Participant.id)).where(*cond)) or 0)
+    rows = await session.scalars(
+        select(Participant).where(*cond).order_by(Participant.is_winner.desc(), Participant.id.desc()).offset(offset).limit(limit)
+    )
+    return list(rows), total
+
+
+async def participant_join_times(session: AsyncSession, giveaway_id: int) -> list[datetime]:
+    return list(await session.scalars(select(Participant.joined_at).where(Participant.giveaway_id == giveaway_id)))
 
 
 async def list_active_giveaways(session: AsyncSession) -> list[Giveaway]:

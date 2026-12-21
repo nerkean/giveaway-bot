@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardMarkup, InputFile, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
@@ -108,12 +108,11 @@ def render_post(
     return text
 
 
-async def publish_post(bot: Bot, giveaway: Giveaway, text: str) -> Message:
+async def publish_post(bot: Bot, giveaway: Giveaway, text: str, photo: str | InputFile | None = None) -> Message:
     markup = participate_kb(giveaway.lang or "ru", giveaway.id, 0)
-    if giveaway.photo_file_id:
-        return await bot.send_photo(
-            chat_id=giveaway.channel_id, photo=giveaway.photo_file_id, caption=text, reply_markup=markup
-        )
+    photo = photo or giveaway.photo_file_id
+    if photo:
+        return await bot.send_photo(chat_id=giveaway.channel_id, photo=photo, caption=text, reply_markup=markup)
     return await bot.send_message(chat_id=giveaway.channel_id, text=text, reply_markup=markup)
 
 

@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     proxy_url: str | None = None
     # Публичный HTTPS-адрес Mini App (например, GitHub Pages). Пусто — создание только в чате.
     webapp_url: str | None = None
+    # Встроенный веб-сервер: страницы Mini App (/app/) и API для них (/api/). WEB_PORT=0 — выключить.
+    web_host: str = "0.0.0.0"
+    web_port: int = 8080
+    # Публичный HTTPS-адрес этого веб-сервера (ngrok, домен хостинга). Включает полноценный Mini App.
+    public_url: str | None = None
+    # Сколько секунд действительна подпись Telegram у запросов Mini App.
+    webapp_auth_ttl: int = 86400
 
     @field_validator("admin_ids", mode="before")
     @classmethod
@@ -34,6 +41,14 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [int(part) for part in value.replace(";", ",").split(",") if part.strip()]
         return value
+
+
+    @property
+    def mini_app_url(self) -> str | None:
+        """Адрес Mini App: свой веб-сервер, если задан PUBLIC_URL, иначе статичная страница WEBAPP_URL."""
+        if self.public_url:
+            return self.public_url.rstrip("/") + "/app/"
+        return self.webapp_url
 
 
 settings = Settings()  # type: ignore[call-arg]

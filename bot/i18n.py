@@ -42,6 +42,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.broadcast": {"ru": "📨 Рассылка", "en": "📨 Broadcast"},
     "kb.to_menu": {"ru": "⬅️ В меню", "en": "⬅️ Menu"},
     "kb.add_channel": {"ru": "➕ Подключить канал", "en": "➕ Connect a channel"},
+    "kb.open_app": {"ru": "🐾 Открыть приложение", "en": "🐾 Open the app"},
+    "kb.add_channel_one_tap": {"ru": "⚡ Подключить в одно касание", "en": "⚡ Connect in one tap"},
     "kb.connect_channel": {"ru": "📢 Подключить канал", "en": "📢 Connect a channel"},
     "kb.cancel": {"ru": "✖️ Отмена", "en": "✖️ Cancel"},
     "kb.cancel_create": {"ru": "✖️ Отменить создание", "en": "✖️ Cancel"},
@@ -148,6 +150,10 @@ TEXTS: dict[str, dict[str, str]] = {
     "create.open_builder": {
         "ru": "🎁 <b>Новый розыгрыш</b>\n\nНажмите кнопку «Открыть конструктор» внизу экрана — там удобная форма с предпросмотром поста.",
         "en": "🎁 <b>New giveaway</b>\n\nTap “Open giveaway builder” at the bottom of the screen — it's a handy form with a live post preview.",
+    },
+    "create.open_app": {
+        "ru": "🎁 <b>Новый розыгрыш</b>\n\nОткройте конструктор — там форма с предпросмотром, загрузкой фото и публикацией в одно касание.",
+        "en": "🎁 <b>New giveaway</b>\n\nOpen the builder — a form with live preview, photo upload and one-tap publishing.",
     },
     "create.or_in_chat": {"ru": "Или создайте розыгрыш по шагам прямо в чате:", "en": "Or create it step by step right here in the chat:"},
     "create.in_chat_ok": {"ru": "Хорошо, создаём в чате.", "en": "Okay, let's do it in the chat."},
@@ -287,6 +293,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Posts with a photo allow up to {limit} characters, and your text is longer. Tap “No photo” or shorten the text in the builder.",
     },
     "wa.photo_or_skip": {"ru": "Пришлите фото или нажмите «Без фото».", "en": "Send a photo or tap “No photo”."},
+
+    "api.bad_photo": {"ru": "Нужна картинка JPG, PNG или WebP.", "en": "Please use a JPG, PNG or WebP image."},
+    "api.photo_too_big": {"ru": "Картинка больше 10 МБ.", "en": "The image is larger than 10 MB."},
 
     # ------------------------------------------------------------ пост в канале (язык создателя)
     "post.conditions": {

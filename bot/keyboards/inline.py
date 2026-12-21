@@ -11,6 +11,7 @@ from aiogram.types import (
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+from bot.config import settings
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.callbacks import (
@@ -31,8 +32,22 @@ STATUS_ICONS = {
 }
 
 
+def app_url(path: str = "") -> str | None:
+    """Адрес полноценного Mini App (нужен PUBLIC_URL); path — маршрут внутри приложения, например #/new."""
+    if not settings.public_url:
+        return None
+    return settings.public_url.rstrip("/") + "/app/" + path
+
+
+def connect_channel_url(bot_username: str) -> str:
+    """Ссылка «добавить бота админом в канал» с нужными правами."""
+    return f"https://t.me/{bot_username}?startchannel&admin=post_messages+invite_users"
+
+
 def main_menu_kb(lang: str, is_admin: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    if url := app_url():
+        kb.button(text=t(lang, "kb.open_app"), web_app=WebAppInfo(url=url))
     kb.button(text=t(lang, "kb.create"), callback_data=MenuCb(action="create"))
     kb.button(text=t(lang, "kb.my_giveaways"), callback_data=MenuCb(action="my"))
     kb.button(text=t(lang, "kb.my_channels"), callback_data=MenuCb(action="channels"))
@@ -51,10 +66,11 @@ def back_to_menu_kb(lang: str) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------- channels
 
 
-def channels_kb(lang: str, channels: Sequence[Channel]) -> InlineKeyboardMarkup:
+def channels_kb(lang: str, channels: Sequence[Channel], bot_username: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for channel in channels:
         kb.button(text=f"🗑 {channel.title}", callback_data=ChannelCb(action="del", channel_id=channel.id))
+    kb.button(text=t(lang, "kb.add_channel_one_tap"), url=connect_channel_url(bot_username))
     kb.button(text=t(lang, "kb.add_channel"), callback_data=ChannelCb(action="add"))
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(1)
@@ -67,8 +83,9 @@ def cancel_add_channel_kb(lang: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def no_channels_kb(lang: str) -> InlineKeyboardMarkup:
+def no_channels_kb(lang: str, bot_username: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.add_channel_one_tap"), url=connect_channel_url(bot_username))
     kb.button(text=t(lang, "kb.connect_channel"), callback_data=ChannelCb(action="add"))
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(1)
@@ -119,6 +136,15 @@ def webapp_reply_kb(lang: str, url: str) -> ReplyKeyboardMarkup:
         one_time_keyboard=True,
         input_field_placeholder=t(lang, "kb.open_builder_hint"),
     )
+
+
+def open_app_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.open_builder"), web_app=WebAppInfo(url=url))
+    kb.button(text=t(lang, "kb.create_in_chat"), callback_data=CreateCb(action="chat"))
+    _cancel_create_button(kb, lang)
+    kb.adjust(1)
+    return kb.as_markup()
 
 
 def webapp_alternatives_kb(lang: str) -> InlineKeyboardMarkup:

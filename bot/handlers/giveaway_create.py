@@ -7,7 +7,6 @@ from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -20,12 +19,14 @@ from bot.database.models import Giveaway, GiveawayStatus
 from bot.i18n import t
 from bot.keyboards.callbacks import CreateCb, MenuCb
 from bot.keyboards.inline import (
+    app_url,
     back_to_menu_kb,
     cancel_create_kb,
     confirm_publish_kb,
     end_time_kb,
     manage_link_kb,
     no_channels_kb,
+    open_app_kb,
     photo_step_kb,
     pick_channel_kb,
     preview_post_kb,
@@ -34,25 +35,30 @@ from bot.keyboards.inline import (
     webapp_launch_url,
     webapp_reply_kb,
 )
+from bot.services.giveaway_flow import (
+    MAX_DURATION,
+    MIN_DURATION,
+    TEXT_RESERVE,
+    FormError,
+    PublishError,
+    publish_giveaway,
+    required_chat_ids,
+    validate_form,
+)
 from bot.services.giveaway_post import (
     post_limit,
-    publish_post,
     render_post,
     resolve_channel_refs,
 )
-from bot.services.scheduler import schedule_finish
-from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
     TEXT_MAX_LEN,
     edit_or_send,
     post_link,
     visible_len,
-    visible_text,
 )
 from bot.utils.time import (
     DATETIME_INPUT_FORMAT,
-    ensure_utc,
     fmt_dt,
     parse_user_datetime,
     utcnow,
@@ -63,10 +69,6 @@ logger = logging.getLogger(__name__)
 router = Router(name="giveaway_create")
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
-MIN_DURATION = timedelta(minutes=1)
-MAX_DURATION = timedelta(days=365)
-# Запас под блок условий/итогов/подписи, который бот добавляет к тексту.
-TEXT_RESERVE = 300
 
 
 class CreateGiveaway(StatesGroup):
@@ -88,7 +90,13 @@ async def _start_creation(user: User, state: FSMContext, session: AsyncSession, 
     await state.clear()
 
     if not channels:
-        await bot.send_message(user.id, t(lang, "create.need_channel"), reply_markup=no_channels_kb(lang))
+        bot_username = (await bot.me()).username or ""
+        await bot.send_message(user.id, t(lang, "create.need_channel"), reply_markup=no_channels_kb(lang, bot_username))
+        return
+
+    if url := app_url("#/new"):
+        # Полноценный Mini App со своим API: открываем сразу страницу создания.
+        await bot.send_message(user.id, t(lang, "create.open_app"), reply_markup=open_app_kb(lang, url))
         return
 
     if settings.webapp_url:
@@ -312,62 +320,22 @@ async def on_end_text(message: Message, state: FSMContext, session: AsyncSession
 
 
 async def _parse_webapp_payload(raw: str, session: AsyncSession, owner_tg_id: int, lang: str) -> dict[str, Any]:
-    """Проверяет данные из Mini App. Им нельзя доверять: всё сверяется с БД заново."""
+    """Проверяет данные из Mini App (sendData) и превращает их в данные FSM."""
     try:
         payload = json.loads(raw)
     except ValueError:
-        raise ValueError(t(lang, "wa.bad_data")) from None
-    if not isinstance(payload, dict) or payload.get("v") != 1:
-        raise ValueError(t(lang, "wa.outdated"))
-
-    channels = {c.id: c for c in await crud.list_channels(session, owner_tg_id)}
-    channel = channels.get(payload.get("ch"))  # type: ignore[arg-type]
-    if channel is None:
-        raise ValueError(t(lang, "wa.no_channel"))
-
-    required_raw = payload.get("r")
-    if not isinstance(required_raw, list) or not required_raw:
-        raise ValueError(t(lang, "create.pick_one"))
-    required: list[int] = []
-    for item in required_raw:
-        if not isinstance(item, int) or item not in channels:
-            raise ValueError(t(lang, "wa.channel_gone"))
-        if item not in required:
-            required.append(item)
-    user = await crud.get_user(session, owner_tg_id)
-    if not (user and user.has_active_premium) and len(required) > settings.free_required_channels_limit:
-        raise ValueError(t(lang, "wa.limit", limit=settings.free_required_channels_limit))
-
-    winners = payload.get("w")
-    if not isinstance(winners, int) or isinstance(winners, bool) or not 1 <= winners <= settings.max_winners:
-        raise ValueError(t(lang, "create.winners_invalid", max=settings.max_winners))
-
-    text = sanitize_telegram_html(str(payload.get("t") or ""))
-    if not visible_text(text).strip():
-        raise ValueError(t(lang, "wa.empty_text"))
-    if visible_len(text) > TEXT_MAX_LEN - TEXT_RESERVE:
-        raise ValueError(t(lang, "wa.long_text", limit=TEXT_MAX_LEN - TEXT_RESERVE))
-
-    try:
-        end_at = ensure_utc(datetime.fromisoformat(str(payload.get("e")))).replace(second=0, microsecond=0)
-    except ValueError:
-        raise ValueError(t(lang, "wa.bad_date")) from None
-    now = utcnow()
-    if end_at < now + MIN_DURATION:
-        raise ValueError(t(lang, "create.date_past", now=fmt_dt(now)))
-    if end_at > now + MAX_DURATION:
-        raise ValueError(t(lang, "create.date_too_far"))
-
+        raise FormError(t(lang, "wa.bad_data")) from None
+    form = await validate_form(payload, session, owner_tg_id, lang)
     return {
-        "channel_db_id": channel.id,
-        "channel_chat_id": channel.channel_id,
-        "channel_title": channel.title,
-        "channel_username": channel.username,
-        "required": required,
-        "text": text,
+        "channel_db_id": form.channel.id,
+        "channel_chat_id": form.channel.channel_id,
+        "channel_title": form.channel.title,
+        "channel_username": form.channel.username,
+        "required": form.required_db_ids,
+        "text": form.text,
         "photo_file_id": None,
-        "winners_count": winners,
-        "end_at": end_at.isoformat(),
+        "winners_count": form.winners,
+        "end_at": form.end_at.isoformat(),
     }
 
 
@@ -418,11 +386,6 @@ async def cb_webapp_no_photo(
 # ---------------------------------------------------------------- step 6: preview & publish
 
 
-async def _required_chat_ids(session: AsyncSession, owner_tg_id: int, db_ids: list[int]) -> list[int]:
-    channels = {c.id: c for c in await crud.list_channels(session, owner_tg_id)}
-    return [channels[i].channel_id for i in db_ids if i in channels]
-
-
 def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_signature: bool, lang: str) -> Giveaway:
     """Временный (не сохранённый) объект — только для рендера предпросмотра."""
     return Giveaway(
@@ -448,7 +411,7 @@ async def _show_preview(
 
     db_user = await crud.get_user(session, user.id)
     with_signature = not (db_user and db_user.has_active_premium)
-    required = await _required_chat_ids(session, user.id, data["required"])
+    required = await required_chat_ids(session, user.id, data["required"])
     if not required:
         await state.clear()
         await bot.send_message(user.id, t(lang, "create.channels_gone"), reply_markup=back_to_menu_kb(lang))
@@ -495,40 +458,20 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
         await edit_or_send(callback, t(lang, "create.end_passed"), back_to_menu_kb(lang))
         return
 
-    db_user = await crud.get_user(session, owner)
-    with_signature = not (db_user and db_user.has_active_premium)
-    required = await _required_chat_ids(session, owner, data["required"])
-
-    giveaway = await crud.create_giveaway(
-        session,
-        owner_tg_id=owner,
-        channel_id=data["channel_chat_id"],
-        text=data["text"],
-        photo_file_id=data.get("photo_file_id"),
-        winners_count=data["winners_count"],
-        end_at=end_at,
-        required_channels=required,
-        with_signature=with_signature,
-        lang=lang,
-    )
-    refs = await resolve_channel_refs(bot, session, owner, required)
-    text = render_post(giveaway, refs, (await bot.me()).username or "")
-
+    required = await required_chat_ids(session, owner, data["required"])
     try:
-        post = await publish_post(bot, giveaway, text)
-    except TelegramAPIError as error:
-        logger.warning("Failed to publish giveaway #%s: %s", giveaway.id, error)
-        await crud.change_status(session, giveaway.id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED)
+        giveaway = await publish_giveaway(
+            bot, session,
+            owner_tg_id=owner, lang=lang, channel_chat_id=data["channel_chat_id"], text=data["text"],
+            winners=data["winners_count"], end_at=end_at, required=required, photo=data.get("photo_file_id"),
+        )
+    except PublishError as error:
         await callback.answer()
         await edit_or_send(callback, t(lang, "create.publish_failed", error=html.escape(str(error))), back_to_menu_kb(lang))
         return
 
-    await crud.set_giveaway_message(session, giveaway.id, post.message_id)
-    giveaway.message_id = post.message_id
-    schedule_finish(bot, giveaway)
-    logger.info("Giveaway #%s published in %s (msg %s), ends %s", giveaway.id, giveaway.channel_id, post.message_id, giveaway.end_at)
-
-    link = post_link(giveaway.channel_id, post.message_id, data.get("channel_username"))
+    assert giveaway.message_id is not None
+    link = post_link(giveaway.channel_id, giveaway.message_id, data.get("channel_username"))
     await callback.answer(t(lang, "create.published_toast"))
     await edit_or_send(
         callback,

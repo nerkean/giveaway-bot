@@ -8,7 +8,13 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import BotCommand, ErrorEvent
+from aiogram.types import (
+    BotCommand,
+    ErrorEvent,
+    MenuButtonCommands,
+    MenuButtonWebApp,
+    WebAppInfo,
+)
 
 from bot.config import settings
 from bot.database.engine import dispose_db, init_db, session_maker
@@ -17,6 +23,7 @@ from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
 from bot.services.giveaway_post import counter_updater
 from bot.services.scheduler import restore_jobs, scheduler
+from bot.web.server import start_web
 
 logger = logging.getLogger("bot")
 
@@ -34,6 +41,16 @@ def setup_logging() -> None:
 async def on_error(event: ErrorEvent) -> bool:
     logger.exception("Unhandled error while processing update %s", event.update.update_id, exc_info=event.exception)
     return True
+
+
+async def setup_menu_button(bot: Bot) -> None:
+    """Кнопка «Открыть» слева от поля ввода: запускает Mini App, если у бота есть публичный адрес."""
+    if settings.public_url:
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="Klyaksa", web_app=WebAppInfo(url=settings.public_url.rstrip("/") + "/app/"))
+        )
+    else:
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
 
 def create_dispatcher() -> Dispatcher:
@@ -78,9 +95,14 @@ async def main() -> None:
     scheduler.start()
     await restore_jobs(bot)
 
+    web_runner = await start_web(bot)
+    await setup_menu_button(bot)
+
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
+        if web_runner:
+            await web_runner.cleanup()
         logger.info("Shutting down…")
         scheduler.shutdown(wait=False)
         await counter_updater.close()

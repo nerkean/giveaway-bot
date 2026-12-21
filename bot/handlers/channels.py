@@ -14,6 +14,7 @@ from aiogram.types import (
     Chat,
     ChatMemberAdministrator,
     ChatMemberOwner,
+    ChatMemberUpdated,
     InlineKeyboardMarkup,
     Message,
     MessageOriginChannel,
@@ -22,7 +23,7 @@ from aiogram.types import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
-from bot.i18n import t
+from bot.i18n import detect_lang, t
 from bot.keyboards.callbacks import ChannelCb, MenuCb
 from bot.keyboards.inline import cancel_add_channel_kb, channels_kb
 from bot.utils.telegram import edit_or_send
@@ -40,7 +41,9 @@ class AddChannel(StatesGroup):
     waiting_channel = State()
 
 
-async def _channels_overview(session: AsyncSession, owner_tg_id: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+async def _channels_overview(
+    session: AsyncSession, owner_tg_id: int, lang: str, bot: Bot
+) -> tuple[str, InlineKeyboardMarkup]:
     channels = await crud.list_channels(session, owner_tg_id)
     if channels:
         lines = "\n".join(
@@ -49,22 +52,22 @@ async def _channels_overview(session: AsyncSession, owner_tg_id: int, lang: str)
         text = t(lang, "channels.list", channels=lines)
     else:
         text = t(lang, "channels.empty")
-    return text, channels_kb(lang, channels)
+    return text, channels_kb(lang, channels, (await bot.me()).username or "")
 
 
 @router.message(Command("channels"))
-async def cmd_channels(message: Message, session: AsyncSession, state: FSMContext, lang: str) -> None:
+async def cmd_channels(message: Message, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
     if message.from_user is None:
         return
-    text, kb = await _channels_overview(session, message.from_user.id, lang)
+    text, kb = await _channels_overview(session, message.from_user.id, lang, bot)
     await message.answer(text, reply_markup=kb)
 
 
 @router.callback_query(MenuCb.filter(F.action == "channels"))
-async def cb_channels(callback: CallbackQuery, session: AsyncSession, state: FSMContext, lang: str) -> None:
+async def cb_channels(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
-    text, kb = await _channels_overview(session, callback.from_user.id, lang)
+    text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
     await edit_or_send(callback, text, kb)
     await callback.answer()
 
@@ -77,19 +80,19 @@ async def cb_add_channel(callback: CallbackQuery, state: FSMContext, lang: str) 
 
 
 @router.callback_query(ChannelCb.filter(F.action == "cancel_add"))
-async def cb_cancel_add(callback: CallbackQuery, session: AsyncSession, state: FSMContext, lang: str) -> None:
+async def cb_cancel_add(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
-    text, kb = await _channels_overview(session, callback.from_user.id, lang)
+    text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
     await edit_or_send(callback, text, kb)
     await callback.answer(t(lang, "common.cancelled"))
 
 
 @router.callback_query(ChannelCb.filter(F.action == "del"))
 async def cb_delete_channel(
-    callback: CallbackQuery, callback_data: ChannelCb, session: AsyncSession, lang: str
+    callback: CallbackQuery, callback_data: ChannelCb, session: AsyncSession, bot: Bot, lang: str
 ) -> None:
     deleted = await crud.delete_channel(session, callback.from_user.id, callback_data.channel_id)
-    text, kb = await _channels_overview(session, callback.from_user.id, lang)
+    text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
     await edit_or_send(callback, text, kb)
     await callback.answer(t(lang, "channels.deleted" if deleted else "channels.not_found"))
 
@@ -174,6 +177,39 @@ async def on_channel_input(
     await state.clear()
     logger.info("User %s connected chat %s (%s)", message.from_user.id, chat.id, title)
 
-    text, kb = await _channels_overview(session, message.from_user.id, lang)
+    text, kb = await _channels_overview(session, message.from_user.id, lang, bot)
     key = "channels.connected" if created else "channels.updated"
     await message.answer(t(lang, key, title=html.escape(title)) + "\n\n" + text, reply_markup=kb)
+
+
+# ---------------------------------------------------------------- подключение в одно касание
+
+
+@router.my_chat_member(F.chat.type.in_(ALLOWED_CHAT_TYPES))
+async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot) -> None:
+    """Бота сделали админом канала/группы (например, по ссылке «Подключить в одно касание»).
+
+    Канал подключается тому, кто выдал права, — если у бота хватает прав и этот человек
+    сам администратор. Об итоге бот пишет ему в личку.
+    """
+    if not isinstance(event.new_chat_member, (ChatMemberAdministrator, ChatMemberOwner)):
+        return
+    user = event.from_user
+    lang = detect_lang(user.language_code)
+    chat = event.chat
+    title = chat.title or str(chat.id)
+
+    async def notify(text: str) -> None:
+        try:
+            await bot.send_message(user.id, text)
+        except TelegramAPIError:
+            pass  # человек ещё не писал боту — сообщить некуда
+
+    if error_key := await _check_bot_rights(bot, chat):
+        await notify("⚠️ " + t(lang, error_key))
+        return
+    if not await _check_user_is_admin(bot, chat.id, user.id):
+        return
+    _, created = await crud.upsert_channel(session, user.id, chat.id, title, chat.username)
+    logger.info("Chat %s (%s) auto-connected for user %s", chat.id, title, user.id)
+    await notify(t(lang, "channels.connected" if created else "channels.updated", title=html.escape(title)))
