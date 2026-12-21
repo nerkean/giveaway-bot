@@ -33,7 +33,9 @@ STATUS_ICONS = {
 
 
 def app_url(path: str = "") -> str | None:
-    """Адрес полноценного Mini App (нужен PUBLIC_URL); path — маршрут внутри приложения, например #/new."""
+    """Адрес полноценного Mini App (нужен PUBLIC_URL); path — экран, например ?p=new.
+
+    Экран передаётся в ?p=, а не после #: туда Telegram дописывает свои данные запуска."""
     if not settings.public_url:
         return None
     return settings.public_url.rstrip("/") + "/app/" + path
@@ -138,6 +140,12 @@ def webapp_reply_kb(lang: str, url: str) -> ReplyKeyboardMarkup:
     )
 
 
+def join_app_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.join_app"), web_app=WebAppInfo(url=url))
+    return kb.as_markup()
+
+
 def open_app_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.open_builder"), web_app=WebAppInfo(url=url))
@@ -209,9 +217,14 @@ def confirm_publish_kb(lang: str) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------- participation
 
 
-def participate_kb(lang: str, giveaway_id: int, count: int) -> InlineKeyboardMarkup:
+def participate_kb(lang: str, giveaway_id: int, count: int, url: str | None = None) -> InlineKeyboardMarkup:
+    """url — открыть участие в Mini App; без него кнопка работает прямо в канале."""
     kb = InlineKeyboardBuilder()
-    kb.button(text=t(lang, "kb.participate", count=count), callback_data=JoinCb(giveaway_id=giveaway_id))
+    text = t(lang, "kb.participate", count=count)
+    if url:
+        kb.button(text=text, url=url)
+    else:
+        kb.button(text=text, callback_data=JoinCb(giveaway_id=giveaway_id))
     return kb.as_markup()
 
 

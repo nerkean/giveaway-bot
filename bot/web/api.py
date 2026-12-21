@@ -15,8 +15,8 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
-from bot.keyboards.inline import participate_kb
 from bot.services import scheduler as gw_scheduler
+from bot.services.antifraud import Protection, Reason
 from bot.services.giveaway_flow import (
     MAX_DURATION,
     MIN_DURATION,
@@ -27,7 +27,13 @@ from bot.services.giveaway_flow import (
     text_limit,
     validate_form,
 )
-from bot.services.giveaway_post import edit_post, render_post, resolve_channel_refs
+from bot.services.giveaway_post import (
+    counter_updater,
+    edit_post,
+    join_markup,
+    render_post,
+    resolve_channel_refs,
+)
 from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import post_link, visible_len, visible_text
 from bot.utils.time import ensure_utc, fmt_dt, utcnow
@@ -78,7 +84,8 @@ async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway
 
 
 def _participant_json(p: Participant) -> dict[str, Any]:
-    return {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner}
+    return {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner,
+            "flagged": p.similar_to is not None}
 
 
 def _timeline(giveaway: Giveaway, joins: list[datetime]) -> dict[str, Any]:
@@ -118,6 +125,7 @@ async def _giveaway_json(
     if full:
         winners = await crud.list_winners(session, giveaway.id)
         joins = await crud.participant_join_times(session, giveaway.id)
+        blocked, flagged = await crud.protection_counts(session, giveaway.id)
         data.update({
             "text": giveaway.text,
             "required": [
@@ -126,6 +134,9 @@ async def _giveaway_json(
             ],
             "winners": [_participant_json(w) for w in winners],
             "timeline": _timeline(giveaway, joins),
+            "protection": giveaway.protection,
+            "blocked": blocked,
+            "flagged": flagged,
             "text_limit": text_limit(bool(giveaway.photo_file_id)),
         })
     return data
@@ -138,9 +149,13 @@ async def _giveaway_json(
 async def me(request: web.Request) -> web.Response:
     user, bot = _user(request), _bot(request)
     async with session_maker() as session:
-        db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
+        # Участник, пришедший из канала (?guest=1), боту ещё не писал: в базу для рассылки его не добавляем.
+        if request.query.get("guest"):
+            db_user = await crud.get_user(session, user.id)
+        else:
+            db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
     bot_username = (await bot.me()).username or ""
-    premium = db_user.has_active_premium
+    premium = bool(db_user and db_user.has_active_premium)
     return web.json_response({
         "user": {"id": user.id, "first_name": user.first_name},
         "lang": request["lang"],
@@ -152,6 +167,7 @@ async def me(request: web.Request) -> web.Response:
         "connect_link": connect_link(bot_username),
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
+        "protection": bool(settings.public_url),
     })
 
 
@@ -250,12 +266,14 @@ async def giveaway_create(request: web.Request) -> web.Response:
             form = await validate_form(payload, session, user.id, lang, with_photo=photo is not None)
         except FormError as error:
             return json_error(400, str(error))
+        await crud.upsert_user(session, user.id, user.username, user.first_name)
         required = await required_chat_ids(session, user.id, form.required_db_ids)
         try:
             giveaway = await publish_giveaway(
                 bot, session,
                 owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
                 winners=form.winners, end_at=form.end_at, required=required, photo=photo,
+                protection=form.protection,
             )
         except PublishError as error:
             return json_error(502, t(lang, "create.publish_failed", error=html.escape(str(error))))
@@ -305,12 +323,64 @@ async def giveaway_update(request: web.Request) -> web.Response:
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         count = await crud.count_participants(session, giveaway.id)
         text = render_post(giveaway, refs, (await bot.me()).username or "")
-        post_ok = await edit_post(bot, giveaway, text, reply_markup=participate_kb(giveaway.lang or "ru", giveaway.id, count))
+        post_ok = await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
         if "end_at" in values:
             gw_scheduler.schedule_finish(bot, giveaway)
         data = await _giveaway_json(session, bot, giveaway, count, full=True)
     data["post_updated"] = post_ok
     return web.json_response(data)
+
+
+@routes.get("/api/giveaways/{gid}/protection")
+async def giveaway_protection(request: web.Request) -> web.Response:
+    """Кого не пустила защита и кто из участников похож на другого."""
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(request["lang"], "manage.not_found"))
+        blocked = await crud.list_blocked(session, giveaway.id)
+        flagged = await crud.list_flagged(session, giveaway.id)
+        ids = [i for i in [b.match_user_id for b in blocked] + [p.similar_to for p in flagged] if i]
+        names = await crud.usernames_by_id(session, giveaway.id, ids)
+
+    def match(user_id: int | None) -> dict[str, Any] | None:
+        return {"user_id": user_id, "username": names.get(user_id)} if user_id else None
+
+    return web.json_response({
+        "blocked": [{"user_id": b.user_tg_id, "username": b.username, "reason": b.reason, "allowed": b.allowed,
+                     "match": match(b.match_user_id)} for b in blocked],
+        "flagged": [{**_participant_json(p), "match": match(p.similar_to)} for p in flagged],
+    })
+
+
+@routes.post("/api/giveaways/{gid}/protection")
+async def giveaway_protection_action(request: web.Request) -> web.Response:
+    """action=allow — допустить заблокированного, action=exclude — исключить участника."""
+    lang = request["lang"]
+    try:
+        body = await request.json()
+        user_id, action = int(body["user_id"]), body["action"]
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, t(lang, "wa.bad_data"))
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        if giveaway.status != GiveawayStatus.ACTIVE or giveaway.protection == Protection.OFF:
+            return json_error(409, t(lang, "manage.not_active"))
+        if action == "allow":
+            done = await crud.allow_blocked(session, giveaway.id, user_id)
+        elif action == "exclude":
+            participant = await crud.get_participant(session, giveaway.id, user_id)
+            done = participant is not None
+            if participant:
+                username, match = participant.username, participant.similar_to
+                await crud.remove_participant(session, participant)
+                await crud.block_user(session, giveaway.id, user_id, username, Reason.OWNER, match)
+                counter_updater.request(_bot(request), giveaway.id)
+        else:
+            return json_error(400, t(lang, "wa.bad_data"))
+    return web.json_response({"ok": True}) if done else json_error(404, t(lang, "manage.not_found"))
 
 
 @routes.post("/api/giveaways/{gid}/finish")

@@ -25,6 +25,11 @@ session_maker: async_sessionmaker[AsyncSession] = async_sessionmaker(engine, exp
 # Колонки, добавленные после первого релиза: (таблица, колонка, DDL-тип с DEFAULT).
 _ADDED_COLUMNS = [
     ("giveaways", "lang", "VARCHAR(8) NOT NULL DEFAULT 'ru'"),
+    ("giveaways", "protection", "VARCHAR(16) NOT NULL DEFAULT 'off'"),
+    ("participants", "device_hash", "VARCHAR(32)"),
+    ("participants", "fp_hash", "VARCHAR(32)"),
+    ("participants", "ip_hash", "VARCHAR(32)"),
+    ("participants", "similar_to", "BIGINT"),
 ]
 
 

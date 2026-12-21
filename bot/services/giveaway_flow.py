@@ -17,6 +17,7 @@ from bot.config import settings
 from bot.database import crud
 from bot.database.models import Channel, Giveaway, GiveawayStatus
 from bot.i18n import t
+from bot.services.antifraud import Protection
 from bot.services.giveaway_post import publish_post, render_post, resolve_channel_refs
 from bot.services.scheduler import schedule_finish
 from bot.utils.html_sanitize import sanitize_telegram_html
@@ -46,6 +47,7 @@ class GiveawayForm:
     text: str
     winners: int
     end_at: datetime
+    protection: str
 
 
 def text_limit(with_photo: bool) -> int:
@@ -98,7 +100,13 @@ async def validate_form(
     if end_at > now + MAX_DURATION:
         raise FormError(t(lang, "create.date_too_far"))
 
-    return GiveawayForm(channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at)
+    protection = payload.get("p", Protection.STANDARD)
+    if protection not in list(Protection):
+        raise FormError(t(lang, "wa.outdated"))
+
+    return GiveawayForm(
+        channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection
+    )
 
 
 async def required_chat_ids(session: AsyncSession, owner_tg_id: int, db_ids: list[int]) -> list[int]:
@@ -118,6 +126,7 @@ async def publish_giveaway(
     end_at: datetime,
     required: list[int],
     photo: str | InputFile | None = None,
+    protection: str = Protection.STANDARD,
 ) -> Giveaway:
     """Создаёт запись, публикует пост в канал и ставит таймер. При ошибке Telegram — PublishError."""
     db_user = await crud.get_user(session, owner_tg_id)
@@ -133,6 +142,8 @@ async def publish_giveaway(
         required_channels=required,
         with_signature=with_signature,
         lang=lang,
+        # Проверка идёт в Mini App: без публичного адреса её негде показать.
+        protection=protection if settings.public_url else Protection.OFF,
     )
     refs = await resolve_channel_refs(bot, session, owner_tg_id, required)
     post_text = render_post(giveaway, refs, (await bot.me()).username or "")

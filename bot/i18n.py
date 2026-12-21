@@ -56,6 +56,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.plus_24h": {"ru": "+24 часа", "en": "+24 hours"},
     "kb.plus_3d": {"ru": "+3 дня", "en": "+3 days"},
     "kb.participate": {"ru": "Участвовать ({count})", "en": "Join ({count})"},
+    "kb.join_app": {"ru": "🎁 Участвовать", "en": "🎁 Join"},
     "kb.publish": {"ru": "🚀 Опубликовать", "en": "🚀 Publish"},
     "kb.finish_now": {"ru": "🏁 Завершить сейчас", "en": "🏁 Finish now"},
     "kb.cancel_giveaway": {"ru": "❌ Отменить розыгрыш", "en": "❌ Cancel giveaway"},
@@ -200,6 +201,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "В бесплатном режиме можно выбрать не более {limit} каналов. С Premium — без ограничений.",
         "en": "The free plan allows up to {limit} channels. Premium has no limit.",
     },
+    "join.need_subs": {"ru": "Сначала подпишись на все каналы из условий.", "en": "Subscribe to all the required channels first."},
     "create.pick_one": {"ru": "Выберите хотя бы один канал.", "en": "Select at least one channel."},
     "create.step4": {
         "ru": "<b>Шаг 4/6.</b> Сколько будет победителей? Отправьте число от 1 до {max}.",
@@ -333,6 +335,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Не удалось проверить подписку на:\n{channels}\n\nПопробуйте позже.",
         "en": "Couldn't check your subscription to:\n{channels}\n\nPlease try again later.",
     },
+    "join.open_app": {
+        "ru": "🐾 Клякса ждёт! Открой приложение, чтобы участвовать в розыгрыше.",
+        "en": "🐾 Klyaksa is waiting! Open the app to join the giveaway.",
+    },
+    "join.unavailable": {"ru": "Участие сейчас недоступно. Попробуйте позже.", "en": "Joining is unavailable right now. Please try again later."},
+    "join.not_found": {"ru": "Розыгрыш не найден.", "en": "Giveaway not found."},
+    "join.blocked_twin": {
+        "ru": "Похоже, с этого устройства уже участвует другой аккаунт. Правило одно: один человек — одно участие. Если это ошибка, напиши организатору.",
+        "en": "Another account seems to be taking part from this device already. One person, one entry. If this is a mistake, contact the organizer.",
+    },
+    "join.blocked_owner": {"ru": "Организатор исключил тебя из этого розыгрыша.", "en": "The organizer removed you from this giveaway."},
+    "join.wrong_cat": {"ru": "Это не та Клякса. Попробуй ещё раз.", "en": "That's not the right Klyaksa. Try again."},
+    "join.too_many": {"ru": "Слишком много попыток. Вернись минут через десять.", "en": "Too many attempts. Come back in about ten minutes."},
     "join.ok": {"ru": "✅ Вы участвуете в розыгрыше! Удачи!", "en": "✅ You're in! Good luck!"},
 
     # ------------------------------------------------------------ итоги (уведомление создателю)

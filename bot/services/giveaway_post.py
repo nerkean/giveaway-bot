@@ -16,6 +16,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.inline import participate_kb
+from bot.services.antifraud import giveaway_code
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
     TEXT_MAX_LEN,
@@ -108,8 +109,25 @@ def render_post(
     return text
 
 
+async def join_link(bot: Bot, giveaway_id: int) -> str:
+    """Ссылка, открывающая участие в Mini App.
+
+    Если в BotFather включён Main App, приложение открывается сразу поверх канала. Если нет —
+    ссылка ведёт в чат с ботом, и он присылает кнопку приложения (см. handlers/start.py).
+    """
+    me = await bot.me()
+    param = "startapp" if me.has_main_web_app else "start"
+    return f"https://t.me/{me.username}?{param}=j_{giveaway_code(giveaway_id)}"
+
+
+async def join_markup(bot: Bot, giveaway: Giveaway, count: int) -> InlineKeyboardMarkup:
+    """Кнопка «Участвовать (N)»: в Mini App, если у бота есть публичный адрес, иначе — прямо в канале."""
+    url = await join_link(bot, giveaway.id) if settings.public_url else None
+    return participate_kb(giveaway.lang or "ru", giveaway.id, count, url)
+
+
 async def publish_post(bot: Bot, giveaway: Giveaway, text: str, photo: str | InputFile | None = None) -> Message:
-    markup = participate_kb(giveaway.lang or "ru", giveaway.id, 0)
+    markup = await join_markup(bot, giveaway, 0)
     photo = photo or giveaway.photo_file_id
     if photo:
         return await bot.send_photo(chat_id=giveaway.channel_id, photo=photo, caption=text, reply_markup=markup)
@@ -221,7 +239,7 @@ class CounterUpdater:
                     await bot.edit_message_reply_markup(
                         chat_id=giveaway.channel_id,
                         message_id=giveaway.message_id,
-                        reply_markup=participate_kb(giveaway.lang or "ru", giveaway_id, count),
+                        reply_markup=await join_markup(bot, giveaway, count),
                     )
                     return
                 except TelegramRetryAfter as error:

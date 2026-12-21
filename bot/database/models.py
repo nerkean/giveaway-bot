@@ -105,6 +105,8 @@ class Giveaway(Base):
     with_signature: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Язык поста и итогов: язык создателя на момент публикации.
     lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
+    # Защита от твинков: off | standard | strict (см. services/antifraud.py).
+    protection: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -118,3 +120,25 @@ class Participant(Base):
     username: Mapped[str | None] = mapped_column(String(64))
     joined_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     is_winner: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Хэши признаков устройства с солью розыгрыша; стираются при подведении итогов.
+    device_hash: Mapped[str | None] = mapped_column(String(32))
+    fp_hash: Mapped[str | None] = mapped_column(String(32))
+    ip_hash: Mapped[str | None] = mapped_column(String(32))
+    # Похож на другого участника (его ID) — подсказка организатору, не блокировка.
+    similar_to: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class BlockedJoin(Base):
+    """Кого не пустили в розыгрыш. Организатор может допустить человека (allowed)."""
+
+    __tablename__ = "blocked_joins"
+    __table_args__ = (Index("ix_blocked_unique", "giveaway_id", "user_tg_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger)
+    username: Mapped[str | None] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(16))
+    match_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    allowed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

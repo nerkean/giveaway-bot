@@ -1,0 +1,192 @@
+"""API страницы участия: карточка розыгрыша, проверка «не бот» и само участие."""
+import logging
+import re
+from typing import Any
+
+from aiogram import Bot
+from aiogram.types import User
+from aiohttp import web
+
+from bot.database import crud
+from bot.database.engine import session_maker
+from bot.database.models import Giveaway, GiveawayStatus
+from bot.i18n import t
+from bot.services.antifraud import (
+    Protection,
+    Reason,
+    challenges,
+    client_ip,
+    giveaway_lock,
+    issue_device_token,
+    judge,
+    make_signals,
+    parse_giveaway_code,
+    valid_device_token,
+)
+from bot.services.giveaway_post import counter_updater, resolve_channel_refs
+from bot.services.subscription import check_subscriptions
+from bot.utils.time import ensure_utc, utcnow
+from bot.web.auth import json_error
+
+logger = logging.getLogger(__name__)
+routes = web.RouteTableDef()
+
+DEVICE_COOKIE = "kl_device"
+DEVICE_HEADER = "X-Klyaksa-Device"
+
+
+def _fail(status: int, code: str, message: str, **extra: Any) -> web.Response:
+    return web.json_response({"error": message, "code": code, **extra}, status=status)
+
+
+def _device_token(request: web.Request) -> str | None:
+    """Метка хранится в двух местах: если стёрли одно, восстановится из другого."""
+    for token in (request.headers.get(DEVICE_HEADER), request.cookies.get(DEVICE_COOKIE)):
+        if valid_device_token(token):
+            return token
+    return None
+
+
+async def _load(request: web.Request) -> Giveaway | None:
+    giveaway_id = parse_giveaway_code(request.match_info["code"])
+    if giveaway_id is None:
+        return None
+    async with session_maker() as session:
+        giveaway = await crud.get_giveaway(session, giveaway_id)
+    return giveaway if giveaway and giveaway.message_id is not None else None
+
+
+def _is_open(giveaway: Giveaway) -> bool:
+    return giveaway.status == GiveawayStatus.ACTIVE and ensure_utc(giveaway.end_at) > utcnow()
+
+
+@routes.get("/api/join/{code}")
+async def join_view(request: web.Request) -> web.Response:
+    user: User = request["user"]
+    bot: Bot = request.app["bot"]
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, t(request["lang"], "join.not_found"))
+
+    async with session_maker() as session:
+        channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+        channel = channels.get(giveaway.channel_id)
+        participant = await crud.get_participant(session, giveaway.id, user.id)
+        block = await crud.get_block(session, giveaway.id, user.id)
+        count = await crud.count_participants(session, giveaway.id)
+        winners = await crud.list_winners(session, giveaway.id)
+        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+
+    conditions: list[dict[str, Any]] = [{"title": r.title, "url": r.url, "ok": None} for r in refs]
+    if _is_open(giveaway) and participant is None:
+        check = await check_subscriptions(bot, user.id, giveaway.required_channels)
+        for ref, item in zip(refs, conditions, strict=True):
+            item["ok"] = None if ref.chat_id in check.unknown else ref.chat_id not in check.missing
+
+    protected = giveaway.protection != Protection.OFF
+    response = web.json_response({
+        "text": giveaway.text,
+        "channel": channel.title if channel else "",
+        "status": giveaway.status,
+        "open": _is_open(giveaway),
+        "end_at": ensure_utc(giveaway.end_at).isoformat(),
+        "participants": count,
+        "winners_count": giveaway.winners_count,
+        "conditions": conditions,
+        "joined": participant is not None,
+        "won": bool(participant and participant.is_winner),
+        "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
+        "winners": [{"username": w.username, "me": w.user_tg_id == user.id} for w in winners],
+        "protected": protected,
+    })
+    # Метку ставим только там, где она нужна.
+    if protected and _is_open(giveaway):
+        token = _device_token(request) or issue_device_token()
+        response.headers[DEVICE_HEADER] = token
+        # SameSite=None: в веб-версии Telegram приложение открывается во фрейме чужого сайта.
+        response.set_cookie(DEVICE_COOKIE, token, max_age=180 * 86400, path="/api/join",
+                            httponly=True, secure=True, samesite="None")
+    return response
+
+
+@routes.post("/api/join/{code}/challenge")
+async def join_challenge(request: web.Request) -> web.Response:
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, t(lang, "join.not_found"))
+    if not _is_open(giveaway):
+        return _fail(409, "closed", t(lang, "join.finished"))
+    if challenges.locked(user.id):
+        return _fail(429, "locked", t(lang, "join.too_many"))
+    challenge_id, mood, options = challenges.create(giveaway.id, user.id)
+    return web.json_response({"id": challenge_id, "mood": mood, "options": options})
+
+
+@routes.post("/api/join/{code}")
+async def join_submit(request: web.Request) -> web.Response:
+    user: User = request["user"]
+    lang = request["lang"]
+    bot: Bot = request.app["bot"]
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, t(lang, "join.not_found"))
+    if not _is_open(giveaway):
+        return _fail(409, "closed", t(lang, "join.finished"))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+
+    async with session_maker() as session:
+        if await crud.is_participant(session, giveaway.id, user.id):
+            return web.json_response({"ok": True})
+
+    # Подписка — раньше задания: незачем тратить попытку, если условия ещё не выполнены.
+    check = await check_subscriptions(bot, user.id, giveaway.required_channels)
+    if not check.ok:
+        return _fail(409, "conditions", t(lang, "join.need_subs" if check.missing else "join.unavailable"))
+
+    protected = giveaway.protection != Protection.OFF
+    signals = None
+    if protected:
+        fingerprint, token = body.get("fp"), _device_token(request)
+        if token is None or not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+            return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+        if challenges.locked(user.id):
+            return _fail(429, "locked", t(lang, "join.too_many"))
+        if not challenges.check(giveaway.id, user.id, body.get("challenge"), body.get("answer")):
+            return _fail(400, "challenge", t(lang, "join.wrong_cat"))
+        ip = client_ip(request.remote, request.headers.get("X-Forwarded-For"))
+        signals = make_signals(giveaway.id, token, fingerprint, ip)
+
+    async with giveaway_lock(giveaway.id), session_maker() as session:
+        fresh = await crud.get_giveaway(session, giveaway.id)
+        if fresh is None or not _is_open(fresh):  # завершили, пока человек проходил проверку
+            return _fail(409, "closed", t(lang, "join.finished"))
+        block = await crud.get_block(session, giveaway.id, user.id)
+        allowed = bool(block and block.allowed)
+        if block and block.reason == Reason.OWNER and not allowed:
+            return _fail(403, "blocked", t(lang, "join.blocked_owner"))
+        similar_to: int | None = None
+        if signals and not allowed:
+            similar = await crud.find_similar(session, giveaway.id, signals.device_hash, signals.ip_hash)
+            verdict = judge(giveaway.protection, signals, user.id, similar)
+            if verdict.blocked and verdict.reason:
+                await crud.block_user(session, giveaway.id, user.id, user.username, verdict.reason, verdict.match_user_id)
+                logger.info("Giveaway #%s: blocked a second account (%s)", giveaway.id, verdict.reason)
+                return _fail(403, "blocked", t(lang, "join.blocked_twin"))
+            similar_to = verdict.match_user_id
+        await crud.add_checked_participant(
+            session, giveaway.id, user.id, user.username,
+            device_hash=signals.device_hash if signals else None,
+            fp_hash=signals.fp_hash if signals else None,
+            ip_hash=signals.ip_hash if signals else None,
+            similar_to=similar_to,
+        )
+    counter_updater.request(bot, giveaway.id)
+    return web.json_response({"ok": True})
+

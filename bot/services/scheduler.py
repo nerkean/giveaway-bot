@@ -147,6 +147,7 @@ async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
 
         async with session_maker() as session:
             await crud.mark_winners(session, giveaway_id, [w.user_tg_id for w in winners])
+            await crud.wipe_signals(session, giveaway_id)
             refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
 
         bot_username = (await bot.me()).username or ""
@@ -186,6 +187,7 @@ async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
     async with session_maker() as session:
         if not await crud.change_status(session, giveaway_id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED):
             return False
+        await crud.wipe_signals(session, giveaway_id)
         giveaway = await crud.get_giveaway(session, giveaway_id)
         assert giveaway is not None
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)

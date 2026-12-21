@@ -88,6 +88,25 @@
       connect_alt: "Или перешли боту любое сообщение из канала.",
       remove: "Отключить", confirm_remove: (t) => `Отключить канал «${t}»?`, removed: "Канал отключён",
       no_channels: "Подключённых каналов пока нет.",
+      // участие
+      j_loading: "Смотрю, что за розыгрыш…", j_need: "Подпишись на каналы, и я тебя запишу.", j_ready: "Всё выполнено! Жми «Участвовать».",
+      j_joined: "Ты в игре! Держу лапки.", j_won: "Ты победил! Организатор скоро напишет.", j_lost: "В этот раз не повезло. Лапу на удачу!",
+      j_closed: "Приём участников закрыт.", j_cancelled: "Организатор отменил розыгрыш.", j_removed: "Организатор исключил тебя из розыгрыша.",
+      j_conditions: "Условия", j_subscribe: "Подписаться", j_unknown: "не проверить", j_btn: "Участвовать", j_check: "Проверить подписку", j_close: "Закрыть",
+      j_still: "Подписки пока не вижу", j_nowinners: "Победителей нет.", j_you: "это ты",
+      j_guard: "Один человек — одно участие. Клякса проверяет, что с этого устройства не участвует другой аккаунт.", j_privacy: "Какие данные нужны",
+      ch_title: "Ты точно не бот?", ch_hint: "Нажми на нужную картинку",
+      ch_mood: { wave: "Найди Кляксу, которая машет одной лапкой", hero: "Найди Кляксу, которая просто сидит", check: "Найди Кляксу с лупой",
+                 win: "Найди Кляксу, которая подняла обе лапки", sad: "Найди грустную Кляксу" },
+      // защита
+      sec_guard: "Защита от твинков", guard: { off: "Выкл", standard: "Обычная", strict: "Строгая" },
+      guard_hint: { off: "Участвовать может любой аккаунт, выполнивший условия.",
+        standard: "Второй аккаунт с того же устройства не пройдёт. Похожие устройства в одной сети я отмечу, а решишь ты.",
+        strict: "Не пройдут и просто похожие устройства в одной сети. Может отсеять честных людей, например семью с одинаковыми телефонами." },
+      g_blocked: "Не прошли защиту", g_flagged: "Похожи на другой аккаунт", g_none: "Подозрительных нет.",
+      g_reason: { device: "то же устройство, что у", similar: "похожее устройство и та же сеть, что у", owner: "исключён тобой" },
+      g_allow: "Допустить", g_allowed: "допущен", g_exclude: "Исключить", g_flag: "похож",
+      g_confirm_exclude: (n) => `Исключить ${n} из розыгрыша?`, g_allow_toast: "Теперь может участвовать", g_exclude_toast: "Участник исключён",
       offline_title: "Нет связи с ботом", offline_text: "Открой приложение кнопкой в чате с ботом.", retry: "Повторить",
     },
     en: {
@@ -143,6 +162,23 @@
       connect_alt: "Or forward any message from the channel to the bot.",
       remove: "Disconnect", confirm_remove: (t) => `Disconnect “${t}”?`, removed: "Channel disconnected",
       no_channels: "No connected channels yet.",
+      j_loading: "Checking out this giveaway…", j_need: "Subscribe to the channels and I'll sign you up.", j_ready: "All done! Tap “Join”.",
+      j_joined: "You're in! Paws crossed.", j_won: "You won! The organizer will contact you soon.", j_lost: "Not this time. High paw for luck!",
+      j_closed: "Entries are closed.", j_cancelled: "The organizer cancelled this giveaway.", j_removed: "The organizer removed you from this giveaway.",
+      j_conditions: "Conditions", j_subscribe: "Subscribe", j_unknown: "can't check", j_btn: "Join", j_check: "Check subscription", j_close: "Close",
+      j_still: "I don't see the subscription yet", j_nowinners: "No winners.", j_you: "that's you",
+      j_guard: "One person, one entry. Klyaksa checks that no other account is taking part from this device.", j_privacy: "What data is used",
+      ch_title: "Are you human?", ch_hint: "Tap the right picture",
+      ch_mood: { wave: "Find Klyaksa waving one paw", hero: "Find Klyaksa just sitting", check: "Find Klyaksa with a magnifier",
+                 win: "Find Klyaksa with both paws up", sad: "Find the sad Klyaksa" },
+      sec_guard: "Anti-alt protection", guard: { off: "Off", standard: "Standard", strict: "Strict" },
+      guard_hint: { off: "Any account that meets the conditions can join.",
+        standard: "A second account on the same device won't get in. Similar devices on one network get flagged for you to decide.",
+        strict: "Similar devices on one network won't get in either. May reject honest people, such as a family with identical phones." },
+      g_blocked: "Stopped by protection", g_flagged: "Look like another account", g_none: "Nothing suspicious.",
+      g_reason: { device: "same device as", similar: "similar device and same network as", owner: "removed by you" },
+      g_allow: "Let in", g_allowed: "let in", g_exclude: "Remove", g_flag: "similar",
+      g_confirm_exclude: (n) => `Remove ${n} from the giveaway?`, g_allow_toast: "They can join now", g_exclude_toast: "Participant removed",
       offline_title: "Can't reach the bot", offline_text: "Open the app with the button in the bot chat.", retry: "Retry",
     },
   };
@@ -213,15 +249,23 @@
 
   // ---------------------------------------------------------------- API
   const API = { ok: false, me: null };
+  // Метка устройства для защиты от твинков: её выдаёт и подписывает сервер.
+  const device = {
+    get() { try { return localStorage.getItem("kl_device") || ""; } catch (e) { return ""; } },
+    set(v) { try { localStorage.setItem("kl_device", v); } catch (e) {} },
+  };
   async function api(method, path, body) {
     const headers = { "X-Telegram-Init-Data": (tg && tg.initData) || "", "ngrok-skip-browser-warning": "1" };
     const opts = { method, headers };
+    const isJoin = path.startsWith("/api/join/");
+    if (isJoin && device.get()) headers["X-Klyaksa-Device"] = device.get();
     if (body instanceof FormData) opts.body = body;
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
     const res = await fetch(path, opts);
+    if (isJoin && res.headers.get("X-Klyaksa-Device")) device.set(res.headers.get("X-Klyaksa-Device"));
     let data = null;
     try { data = await res.json(); } catch (e) {}
-    if (!res.ok) { const err = new Error((data && data.error) || `HTTP ${res.status}`); err.status = res.status; throw err; }
+    if (!res.ok) { const err = new Error((data && data.error) || `HTTP ${res.status}`); err.status = res.status; err.code = data && data.code; throw err; }
     return data;
   }
 
@@ -290,6 +334,8 @@
     if (!API.ok) return legacy ? pageCreate() : pageOffline();
     if (path === "new") return pageCreate();
     if (path === "channels") return pageChannels();
+    const j = path.match(/^j\/([\w-]+)$/);
+    if (j) { if (tg && tg.BackButton) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
     if (g) return pageGiveaway(Number(g[1]), params.get("new") === "1");
     return pageHome();
@@ -378,6 +424,7 @@
       me = { limit: p.l || 0, max_winners: p.w || 100, bot: p.b, signature: !!p.s, text_limit: 4096 - 300, caption_limit: 1024 - 300 };
       channels = (p.c || []).map(([id, title, username]) => ({ id, title, username }));
     }
+    const guardOn = online && !!me.protection;
     const limit = me.limit || 0, maxWinners = me.max_winners || 100;
     const page = mount(`
       <header class="stage"><div id="cat"></div><div class="say" id="say" aria-live="polite"></div>
@@ -407,7 +454,10 @@
       <div class="section"><div class="section-title"><span class="num">05</span>${esc(L.sec_end)}<span class="rule"></span></div>
         <div class="card"><div class="chips" id="quick"></div><div class="pad"><input class="field" type="datetime-local" id="endAt"></div><div class="utc" id="utc"></div></div>
         <p class="hint">${esc(L.tz_hint)}</p></div>
-      <div class="section"><div class="section-title"><span class="num">06</span>${esc(L.sec_preview)}<span class="rule"></span></div>
+      ${guardOn ? `<div class="section"><div class="section-title"><span class="num">06</span>${esc(L.sec_guard)}<span class="rule"></span></div>
+        <div class="card"><div class="chips" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="chip" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
+          <div class="utc" id="guardHint" style="padding-top:10px"></div></div></div>` : ""}
+      <div class="section"><div class="section-title"><span class="num">${guardOn ? "07" : "06"}</span>${esc(L.sec_preview)}<span class="rule"></span></div>
         <div class="card preview-wrap"><div class="post"><div class="post-head" id="previewHead"></div>
           <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn">${esc(L.join_btn)}</div></div></div></div>
       <div class="errors" id="errors" hidden></div>
@@ -417,7 +467,7 @@
     const state = {
       channel: channels.length ? channels[0].id : null,
       required: new Set(channels.length ? [channels[0].id] : []),
-      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null,
+      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, guard: "standard",
     };
     let lastAct = 0, tried = false, sending = false, moodTimer = null, prevWinners = 1;
     const textLimit = () => (state.photo ? me.caption_limit : me.text_limit) || 3796;
@@ -498,8 +548,12 @@
     }));
     $("#endAt", page).addEventListener("change", (e) => { const d = new Date(e.target.value); if (!isNaN(d)) { state.endAt = roundMin(d); state.quick = null; render(); } });
 
+    page.querySelectorAll("[data-guard]").forEach((b) => b.addEventListener("click", () => { state.guard = b.dataset.guard; haptic("select"); render(); }));
+
     function payload() {
-      return { v: 1, ch: state.channel, t: ta.value.trim(), r: [...state.required], w: state.winners, e: state.endAt.toISOString() };
+      const data = { v: 1, ch: state.channel, t: ta.value.trim(), r: [...state.required], w: state.winners, e: state.endAt.toISOString() };
+      if (guardOn) data.p = state.guard;
+      return data;
     }
     function validate() {
       const errs = [], text = ta.value.trim();
@@ -534,6 +588,10 @@
       $("#quick", page).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", Number(c.dataset.h) === state.quick));
       const endInput = $("#endAt", page); endInput.value = toLocalInput(state.endAt); endInput.min = toLocalInput(new Date(Date.now() + 60e3));
       $("#utc", page).innerHTML = `${esc(L.ends_short)} <b>${fmtUtc(state.endAt)}</b>`;
+      if (guardOn) {
+        page.querySelectorAll("[data-guard]").forEach((b) => { const on = b.dataset.guard === state.guard; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+        $("#guardHint", page).textContent = L.guard_hint[state.guard];
+      }
       const len = visibleLength(ta.value.trim()), lim = textLimit();
       $("#count", page).innerHTML = len > lim ? `<span class="over">${len} / ${lim}</span>` : `${len} / ${lim}`;
       $("#meter", page).classList.toggle("over", len > lim);
@@ -613,6 +671,7 @@
     const personRow = (p) => `<div class="row person">
       <div class="avatar${p.is_winner ? " fill" : ""}">${initial(p.username || String(p.user_id))}</div>
       <div class="title">${p.username ? "@" + esc(p.username) : `<span class="mono">${p.user_id}</span>`}</div>
+      ${p.flagged ? `<span class="pill off">${esc(L.g_flag)}</span>` : ""}
       ${p.is_winner ? `<span class="winner-tag">${esc(L.winner)}</span>` : `<span class="when">${esc(fmtShort(new Date(p.joined_at)))}</span>`}</div>`;
 
     async function loadPeople(reset) {
@@ -653,7 +712,10 @@
           <div class="card">${g.winners.map((w) => `<div class="row person">
             <div class="avatar fill">${initial(w.username || String(w.user_id))}</div>
             <div class="title">${w.username ? "@" + esc(w.username) : `<span class="mono">${w.user_id}</span>`}</div>
+            ${w.flagged ? `<span class="pill off">${esc(L.g_flag)}</span>` : ""}
             ${g.status === "finished" ? `<button class="btn sm ghost" data-reroll="${w.user_id}" data-name="${esc(w.username ? "@" + w.username : w.user_id)}">${esc(L.reroll)}</button>` : ""}</div>`).join("")}</div></div>` : ""}
+        ${g.protection !== "off" ? `<div class="section"><div class="section-title">${esc(L.sec_guard)}<span class="rule"></span><span class="aside">${esc(L.guard[g.protection])}</span></div>
+          <div class="card" id="guardBox"><div class="empty">…</div></div></div>` : ""}
         <div class="section"><div class="section-title">${esc(L.sec_people)}<span class="rule"></span><span class="aside" id="ptotal">${g.participants}</span></div>
           <div class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
             <div id="people"><div class="empty">…</div></div><button class="more" id="more" hidden>${esc(L.load_more)}</button></div></div>
@@ -683,7 +745,34 @@
       let debounce;
       $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true); }, 300); });
       on("#more", () => loadPeople(false));
-      loadPeople(true);
+      loadPeople(true); loadGuard();
+    }
+
+    const personName = (p) => (p.username ? "@" + p.username : String(p.user_id));
+    async function loadGuard() {
+      const box = $("#guardBox", page);
+      if (!box) return;
+      let data;
+      try { data = await api("GET", `/api/giveaways/${id}/protection`); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+      const active = g.status === "active";
+      const row = (p, reason, action) => `<div class="row person"><div class="avatar">${initial(personName(p))}</div>
+        <div class="title">${esc(personName(p))}<small>${esc(L.g_reason[reason] || "")}${reason !== "owner" && p.match ? " " + esc(personName(p.match)) : ""}</small></div>${action}</div>`;
+      const group = (title, rows) => rows.length ? `<div class="group-title">${esc(title)}<span class="mono">${rows.length}</span></div>${rows.join("")}` : "";
+      box.innerHTML = (group(L.g_flagged, data.flagged.map((p) => row(p, "similar", active
+          ? `<button class="btn sm danger" data-act="exclude" data-uid="${p.user_id}" data-name="${esc(personName(p))}">${esc(L.g_exclude)}</button>` : "")))
+        + group(L.g_blocked, data.blocked.map((p) => row(p, p.reason, p.allowed ? `<span class="pill">${esc(L.g_allowed)}</span>` : active
+          ? `<button class="btn sm ghost" data-act="allow" data-uid="${p.user_id}">${esc(L.g_allow)}</button>` : ""))))
+        || `<div class="empty">${esc(L.g_none)}</div>`;
+      box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
+        const act = b.dataset.act;
+        if (act === "exclude" && !(await confirmBox(L.g_confirm_exclude(b.dataset.name)))) return;
+        b.disabled = true;
+        try {
+          await api("POST", `/api/giveaways/${id}/protection`, { action: act, user_id: Number(b.dataset.uid) });
+          haptic("success"); toast(act === "allow" ? L.g_allow_toast : L.g_exclude_toast);
+          if (act === "exclude") await load(); else await loadGuard();
+        } catch (e) { b.disabled = false; alertBox(e.message); }
+      }));
     }
 
     function openEditor() {
@@ -737,7 +826,10 @@
       try {
         const fresh = await api("GET", `/api/giveaways/${id}`);
         if (fresh.status !== g.status) { g = fresh; draw(); return; }
-        if (fresh.participants !== g.participants) {
+        const guardChanged = fresh.blocked !== g.blocked || fresh.flagged !== g.flagged;
+        if (guardChanged) loadGuard();
+        if (fresh.participants === g.participants) g = fresh;
+        else {
           g = fresh;
           const c = $("#cnt", page); c.textContent = g.participants; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
           $("#chart", page).innerHTML = chart(g.timeline, g.participants);
@@ -785,6 +877,126 @@
     await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; });
   }
 
+  // ================================================================ УЧАСТИЕ
+  // Характеристики браузера сворачиваются в хэш прямо здесь: сами значения на сервер не уходят.
+  async function fingerprint() {
+    let gpu = "";
+    try {
+      const gl = document.createElement("canvas").getContext("webgl"), ext = gl.getExtension("WEBGL_debug_renderer_info");
+      gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "";
+    } catch (e) {}
+    const sides = [screen.width, screen.height].sort((a, b) => a - b);
+    const parts = [navigator.userAgent, (navigator.languages || []).join(), Intl.DateTimeFormat().resolvedOptions().timeZone, ...sides,
+      window.devicePixelRatio, screen.colorDepth, navigator.hardwareConcurrency, navigator.deviceMemory, navigator.maxTouchPoints, gpu];
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts.join("|")));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function pageJoin(code) {
+    const page = mount(`<header class="stage"><div id="cat"></div><div class="say" id="say" aria-live="polite"></div></header><div id="body"><div class="skel"></div></div>
+      <button type="button" class="btn block" id="fallbackMain" hidden></button>`);
+    const cat = klyaksa(false), say = $("#say", page); $("#cat", page).appendChild(cat);
+    cat.setMood("check", say, L.j_loading);
+    const url = `/api/join/${code}`;
+    let g = null, busy = false, blocked = null;
+    const ready = () => g.conditions.every((c) => c.ok);
+
+    function draw() {
+      const end = new Date(g.end_at);
+      let mood = "hero", text = L.j_need, main = [L.j_close, () => tg && tg.close && tg.close()];
+      if (blocked) { mood = "sad"; text = blocked; }
+      else if (g.status === "cancelled") { mood = "sad"; text = L.j_cancelled; }
+      else if (g.status === "finished") { mood = g.won ? "win" : g.joined ? "wave" : "hero"; text = g.won ? L.j_won : g.joined ? L.j_lost : L.j_closed; }
+      else if (g.removed) { mood = "sad"; text = L.j_removed; }
+      else if (g.joined) { mood = "win"; text = L.j_joined; }
+      else if (!g.open) { mood = "check"; text = L.j_closed; }
+      else if (ready()) { mood = "wave"; text = L.j_ready; main = [L.j_btn, () => start()]; }
+      else main = [L.j_check, recheck];
+      cat.setMood(mood, say, text);
+      setMain(...main);
+      const showConditions = g.open && !g.joined && !g.removed && !blocked;
+      $("#body", page).innerHTML = `
+        <div class="stats join">
+          <div class="stat"><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div>
+          <div class="stat"><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
+          <div class="stat"><b id="jleft">${g.open ? fmtLeft(end - Date.now()) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div>
+        ${showConditions ? `<div class="section"><div class="section-title">${esc(L.j_conditions)}<span class="rule"></span><span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length))}</span></div>
+          <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
+            ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div>
+          ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}
+        ${g.status === "finished" ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
+          ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
+          : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : ""}
+        <div class="card preview-wrap"><div class="post"><div class="post-head"><div class="avatar fill">${initial(g.channel)}</div><span>${esc(g.channel)}</span></div>
+          <div class="bubble"><div class="body">${renderUserHtml(g.text)}</div></div></div></div>`;
+      page.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => { haptic(); openTg(b.dataset.sub); }));
+    }
+
+    async function load() { g = await api("GET", url); draw(); }
+    async function recheck() {
+      if (busy) return;
+      busy = true; mainProgress(true); cat.setMood("check", say, L.say.check);
+      try { await load(); if (g.open && !g.joined && !ready()) { haptic("warning"); toast(L.j_still); } else haptic("success"); }
+      catch (e) { draw(); alertBox(e.message); }
+      finally { busy = false; mainProgress(false); }
+    }
+    async function start(note) {
+      if (busy) return;
+      if (!g.protected) return submit({});
+      busy = true; mainProgress(true);
+      try { openChallenge(await api("POST", `${url}/challenge`), note); }
+      catch (e) { haptic("error"); alertBox(e.message); }
+      finally { busy = false; mainProgress(false); }
+    }
+
+    function openChallenge(ch, note) {
+      const old = $(".toast"); if (old) old.classList.remove("show");
+      const bg = document.createElement("div"); bg.className = "sheet-bg";
+      const sh = document.createElement("div"); sh.className = "sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", L.ch_title);
+      sh.innerHTML = `<div class="grab"></div><p class="hint" style="margin:0 0 4px">${note ? `<b>${esc(note)}</b>` : esc(L.ch_title)}</p><h2>${esc(L.ch_mood[ch.mood])}</h2>
+        <div class="catgrid">${ch.options.map((svg, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}">${svg}</button>`).join("")}</div>
+        <p class="hint" style="text-align:center">${esc(L.ch_hint)}</p>`;
+      document.body.append(bg, sh);
+      requestAnimationFrame(() => { bg.classList.add("show"); sh.classList.add("show"); });
+      const remove = () => { bg.remove(); sh.remove(); };
+      const close = () => { bg.classList.remove("show"); sh.classList.remove("show"); setTimeout(remove, 300); };
+      bg.addEventListener("click", close); onLeave(remove);
+      sh.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
+        if (busy) return;
+        b.classList.add("on"); haptic("select"); close();
+        submit({ challenge: ch.id, answer: Number(b.dataset.i) });
+      }));
+    }
+
+    async function submit(body) {
+      if (busy) return;
+      busy = true; mainProgress(true); cat.setMood("check", say, L.say.check);
+      let retry = "";
+      try {
+        if (g.protected) body.fp = await fingerprint();
+        await api("POST", url, body);
+        haptic("success"); await load();
+      } catch (e) {
+        haptic("error");
+        if (e.code === "blocked") { blocked = e.message; draw(); }
+        else {
+          if (e.code === "challenge") retry = e.message; else alertBox(e.message);
+          await load().catch(() => draw());
+        }
+      } finally { busy = false; mainProgress(false); }
+      if (retry) start(retry);
+    }
+
+    // Вернулись из канала — сразу перепроверяем подписку.
+    const refresh = () => { if (!document.hidden && g && g.open && !g.joined && !busy && !blocked && !$(".sheet")) load().catch(() => {}); };
+    document.addEventListener("visibilitychange", refresh);
+    if (tg && tg.onEvent) tg.onEvent("activated", refresh);
+    onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
+    try { await load(); }
+    catch (e) { cat.setMood("sad", say, e.message); $("#body", page).innerHTML = ""; return; }
+    every(1000, () => { const el = $("#jleft", page); if (el && g.open) el.textContent = fmtLeft(new Date(g.end_at) - Date.now()); });
+  }
+
   // ================================================================ НЕТ СВЯЗИ
   function pageOffline() {
     const page = mount(`<header class="stage"><div id="cat"></div><h1>${esc(L.offline_title)}</h1><p class="sub">${esc(L.offline_text)}</p></header>
@@ -794,16 +1006,23 @@
   }
 
   // ---------------------------------------------------------------- запуск
+  // С какого экрана начать: ссылка t.me/бот?startapp=… или параметр ?p=… у кнопки в чате.
+  function entryRoute() {
+    const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("p") || "";
+    if (start === "new") return "#/new";
+    if (/^g\d+$/.test(start)) return `#/g/${start.slice(1)}`;
+    if (/^j_[\w-]+$/.test(start)) return `#/j/${start.slice(2)}`;
+    return "#/";
+  }
   async function boot() {
     app.innerHTML = `<div class="skel" style="height:200px;margin-top:20px"></div>`;
-    if (inTelegram) {
-      try { API.me = await api("GET", "/api/me"); API.ok = true; } catch (e) { API.ok = false; }
+    // Telegram кладёт после # свои данные запуска (tgWebAppData=…). SDK их уже прочитал, а роутеру они мешают.
+    if (!location.hash.startsWith("#/") || location.hash.includes("tgWebApp")) {
+      history.replaceState(null, "", location.pathname + location.search + entryRoute());
     }
-    // Открыли с параметром startapp=new (ссылка t.me/бот/app?startapp=new) — сразу на создание.
-    const start = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-    if (API.ok && start && !location.hash) {
-      if (start === "new") navigate("#/new", true);
-      else if (/^g\d+$/.test(start)) navigate(`#/g/${start.slice(1)}`, true);
+    if (inTelegram) {
+      const guest = location.hash.startsWith("#/j/") ? "?guest=1" : "";
+      try { API.me = await api("GET", "/api/me" + guest); API.ok = true; } catch (e) { API.ok = false; }
     }
     route();
   }

@@ -94,7 +94,7 @@ async def _start_creation(user: User, state: FSMContext, session: AsyncSession, 
         await bot.send_message(user.id, t(lang, "create.need_channel"), reply_markup=no_channels_kb(lang, bot_username))
         return
 
-    if url := app_url("#/new"):
+    if url := app_url("?p=new"):
         # Полноценный Mini App со своим API: открываем сразу страницу создания.
         await bot.send_message(user.id, t(lang, "create.open_app"), reply_markup=open_app_kb(lang, url))
         return

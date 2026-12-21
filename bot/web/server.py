@@ -8,6 +8,7 @@ from aiohttp import web
 from bot.config import settings
 from bot.web.api import routes as api_routes
 from bot.web.auth import auth_middleware
+from bot.web.join_api import routes as join_routes
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ def create_app(bot: Bot) -> web.Application:
     app.router.add_get("/app/", _index)
     app.router.add_static("/app/", WEBAPP_DIR, show_index=False)
     app.add_routes(api_routes)
+    app.add_routes(join_routes)
     return app
 
 

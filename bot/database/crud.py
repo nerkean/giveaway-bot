@@ -2,11 +2,18 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant, User
+from bot.database.models import (
+    BlockedJoin,
+    Channel,
+    Giveaway,
+    GiveawayStatus,
+    Participant,
+    User,
+)
 
 # ---------------------------------------------------------------- users
 
@@ -106,6 +113,7 @@ async def create_giveaway(
     required_channels: list[int],
     with_signature: bool,
     lang: str,
+    protection: str = "off",
 ) -> Giveaway:
     giveaway = Giveaway(
         owner_tg_id=owner_tg_id,
@@ -118,6 +126,7 @@ async def create_giveaway(
         required_channels=required_channels,
         with_signature=with_signature,
         lang=lang,
+        protection=protection,
     )
     session.add(giveaway)
     await session.commit()
@@ -287,5 +296,117 @@ async def replace_winner(
         update(Participant)
         .where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id == new_user_tg_id)
         .values(is_winner=True)
+    )
+    await session.commit()
+
+
+# ---------------------------------------------------------------- защита от твинков
+
+
+async def find_similar(
+    session: AsyncSession, giveaway_id: int, device_hash: str, ip_hash: str | None
+) -> list[Participant]:
+    """Участники розыгрыша с той же меткой устройства или из той же сети."""
+    same = [Participant.device_hash == device_hash]
+    if ip_hash:
+        same.append(Participant.ip_hash == ip_hash)
+    query = select(Participant).where(Participant.giveaway_id == giveaway_id, or_(*same)).order_by(Participant.id)
+    return list(await session.scalars(query))
+
+
+async def add_checked_participant(
+    session: AsyncSession, giveaway_id: int, user_tg_id: int, username: str | None, *,
+    device_hash: str | None = None, fp_hash: str | None = None, ip_hash: str | None = None,
+    similar_to: int | None = None,
+) -> bool:
+    """True — добавлен, False — уже участвует. Прежняя запись о блокировке (если была) снимается."""
+    session.add(Participant(
+        giveaway_id=giveaway_id, user_tg_id=user_tg_id, username=username,
+        device_hash=device_hash, fp_hash=fp_hash, ip_hash=ip_hash, similar_to=similar_to,
+    ))
+    await session.execute(
+        delete(BlockedJoin).where(BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.user_tg_id == user_tg_id)
+    )
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        return False
+    return True
+
+
+async def get_block(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> BlockedJoin | None:
+    return await session.scalar(
+        select(BlockedJoin).where(BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.user_tg_id == user_tg_id)
+    )
+
+
+async def block_user(
+    session: AsyncSession, giveaway_id: int, user_tg_id: int, username: str | None,
+    reason: str, match_user_id: int | None = None,
+) -> None:
+    block = await get_block(session, giveaway_id, user_tg_id)
+    if block is None:
+        block = BlockedJoin(giveaway_id=giveaway_id, user_tg_id=user_tg_id)
+        session.add(block)
+    block.username, block.reason, block.match_user_id, block.allowed = username, reason, match_user_id, False
+    await session.commit()
+
+
+async def allow_blocked(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> bool:
+    result = await session.execute(
+        update(BlockedJoin)
+        .where(BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.user_tg_id == user_tg_id)
+        .values(allowed=True)
+    )
+    await session.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def list_blocked(session: AsyncSession, giveaway_id: int, limit: int = 100) -> list[BlockedJoin]:
+    return list(await session.scalars(
+        select(BlockedJoin).where(BlockedJoin.giveaway_id == giveaway_id).order_by(BlockedJoin.id.desc()).limit(limit)
+    ))
+
+
+async def list_flagged(session: AsyncSession, giveaway_id: int, limit: int = 100) -> list[Participant]:
+    return list(await session.scalars(
+        select(Participant)
+        .where(Participant.giveaway_id == giveaway_id, Participant.similar_to.is_not(None))
+        .order_by(Participant.id.desc()).limit(limit)
+    ))
+
+
+async def protection_counts(session: AsyncSession, giveaway_id: int) -> tuple[int, int]:
+    """(не пустили, похожих среди участников)."""
+    blocked = await session.scalar(select(func.count(BlockedJoin.id)).where(
+        BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.allowed.is_(False)))
+    flagged = await session.scalar(select(func.count(Participant.id)).where(
+        Participant.giveaway_id == giveaway_id, Participant.similar_to.is_not(None)))
+    return int(blocked or 0), int(flagged or 0)
+
+
+async def get_participant(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> Participant | None:
+    return await session.scalar(
+        select(Participant).where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id == user_tg_id)
+    )
+
+
+async def usernames_by_id(session: AsyncSession, giveaway_id: int, user_ids: Sequence[int]) -> dict[int, str]:
+    rows = await session.execute(select(Participant.user_tg_id, Participant.username).where(
+        Participant.giveaway_id == giveaway_id, Participant.user_tg_id.in_(user_ids)))
+    return {uid: name for uid, name in rows.all() if name}
+
+
+async def remove_participant(session: AsyncSession, participant: Participant) -> None:
+    await session.delete(participant)
+    await session.commit()
+
+
+async def wipe_signals(session: AsyncSession, giveaway_id: int) -> None:
+    """После итогов признаки устройств больше не нужны."""
+    await session.execute(
+        update(Participant).where(Participant.giveaway_id == giveaway_id)
+        .values(device_hash=None, fp_hash=None, ip_hash=None)
     )
     await session.commit()

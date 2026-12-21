@@ -5,10 +5,12 @@ from aiogram import Bot, Router
 from aiogram.types import CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.config import settings
 from bot.database import crud
 from bot.database.models import GiveawayStatus
 from bot.i18n import t
 from bot.keyboards.callbacks import JoinCb
+from bot.services.antifraud import Protection, giveaway_code
 from bot.services.giveaway_post import counter_updater
 from bot.services.subscription import check_subscriptions
 from bot.utils.telegram import truncate
@@ -27,6 +29,16 @@ async def on_join(callback: CallbackQuery, callback_data: JoinCb, session: Async
         return
     if giveaway.end_at <= utcnow():
         await callback.answer(t(lang, "join.closing"), show_alert=True)
+        return
+
+    # Защищённый розыгрыш проверяет участников в Mini App. Сюда попадают со старой кнопки
+    # или в обход неё, поэтому без проверки не пускаем, а отправляем в приложение.
+    if giveaway.protection != Protection.OFF:
+        if settings.public_url:
+            me = await bot.me()
+            await callback.answer(url=f"https://t.me/{me.username}?start=j_{giveaway_code(giveaway.id)}")
+        else:
+            await callback.answer(t(lang, "join.unavailable"), show_alert=True)
         return
 
     user = callback.from_user
