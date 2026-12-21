@@ -14,6 +14,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.i18n import t
 from bot.keyboards.inline import manage_link_kb
 from bot.services.giveaway_post import (
     edit_post,
@@ -122,9 +123,9 @@ async def _pick_eligible(
     return winners, disqualified
 
 
-async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int) -> None:
+async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str) -> None:
     try:
-        await bot.send_message(owner_tg_id, text, reply_markup=manage_link_kb(giveaway_id))
+        await bot.send_message(owner_tg_id, text, reply_markup=manage_link_kb(lang, giveaway_id))
     except TelegramAPIError as error:
         logger.warning("Cannot notify owner %s: %s", owner_tg_id, error)
 
@@ -156,19 +157,19 @@ async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
             giveaway_id, len(participants), len(winners), disqualified,
         )
 
+        lang = giveaway.lang or "ru"
         winners_text = (
-            "\n".join(f"{i}. {user_mention(w.user_tg_id, w.username)}" for i, w in enumerate(winners, 1))
-            or "— нет (никто не выполнил условия)"
+            "\n".join(f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(winners, 1))
+            or t(lang, "finish.no_winners")
         )
-        summary = (
-            f"🏁 <b>Розыгрыш #{giveaway.id} завершён</b> — {fmt_dt(utcnow())}\n\n"
-            f"Участников: <b>{len(participants)}</b>\n"
-            f"Отсеяно при проверке подписки: <b>{disqualified}</b>\n\n"
-            f"🏆 Победители:\n{winners_text}"
+        summary = t(
+            lang, "finish.summary",
+            id=giveaway.id, time=fmt_dt(utcnow()), participants=len(participants),
+            disqualified=disqualified, winners=winners_text,
         )
         if not post_updated:
-            summary += "\n\n⚠️ Не удалось обновить пост в канале (удалён или у бота нет прав)."
-        await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id)
+            summary += t(lang, "finish.post_not_updated")
+        await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id, lang)
 
         return FinishResult(giveaway, len(participants), winners, disqualified, post_updated)
     except Exception:
@@ -204,10 +205,10 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
     async with session_maker() as session:
         giveaway = await crud.get_giveaway(session, giveaway_id)
         if giveaway is None or giveaway.status != GiveawayStatus.FINISHED:
-            raise ValueError("Розыгрыш не завершён")
+            raise ValueError("not_finished")
         winners = await crud.list_winners(session, giveaway_id)
         if old_winner_tg_id not in {w.user_tg_id for w in winners}:
-            raise ValueError("Этот пользователь не является победителем")
+            raise ValueError("not_a_winner")
         candidates = await crud.list_participants(session, giveaway_id, only_non_winners=True)
 
     picked, _ = await _pick_eligible(bot, candidates, giveaway.required_channels, 1)

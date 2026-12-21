@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.config import settings
 from bot.database import crud
 from bot.database.models import Giveaway, GiveawayStatus
+from bot.i18n import t
 from bot.keyboards.callbacks import CreateCb, MenuCb
 from bot.keyboards.inline import (
     back_to_menu_kb,
@@ -81,15 +82,13 @@ class CreateGiveaway(StatesGroup):
 # ---------------------------------------------------------------- entry / cancel
 
 
-async def _start_creation(user: User, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def _start_creation(user: User, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
     channels = await crud.list_channels(session, user.id)
     await state.clear()
 
     if not channels:
-        await bot.send_message(
-            user.id, "Чтобы создать розыгрыш, сначала подключите хотя бы один канал.", reply_markup=no_channels_kb()
-        )
+        await bot.send_message(user.id, t(lang, "create.need_channel"), reply_markup=no_channels_kb(lang))
         return
 
     if settings.webapp_url:
@@ -101,61 +100,55 @@ async def _start_creation(user: User, state: FSMContext, session: AsyncSession, 
             max_winners=settings.max_winners,
             bot_username=(await bot.me()).username or "",
             with_signature=not premium,
+            lang=lang,
         )
-        await bot.send_message(
-            user.id,
-            "🎁 <b>Новый розыгрыш</b>\n\nНажмите кнопку «Открыть конструктор» внизу экрана — "
-            "там удобная форма с предпросмотром поста.",
-            reply_markup=webapp_reply_kb(url),
-        )
-        await bot.send_message(user.id, "Или создайте розыгрыш по шагам прямо в чате:", reply_markup=webapp_alternatives_kb())
+        await bot.send_message(user.id, t(lang, "create.open_builder"), reply_markup=webapp_reply_kb(lang, url))
+        await bot.send_message(user.id, t(lang, "create.or_in_chat"), reply_markup=webapp_alternatives_kb(lang))
         return
 
-    await _start_chat_wizard(user, state, session, bot)
+    await _start_chat_wizard(user, state, session, bot, lang)
 
 
-async def _start_chat_wizard(user: User, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def _start_chat_wizard(user: User, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     channels = await crud.list_channels(session, user.id)
     await state.clear()
     await state.set_state(CreateGiveaway.choosing_channel)
-    await bot.send_message(
-        user.id,
-        "🎁 <b>Новый розыгрыш</b>\n\n<b>Шаг 1/6.</b> Выберите канал, где будет опубликован пост:",
-        reply_markup=pick_channel_kb(channels),
-    )
+    await bot.send_message(user.id, t(lang, "create.step1"), reply_markup=pick_channel_kb(lang, channels))
 
 
 @router.message(Command("new"))
-async def cmd_new(message: Message, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def cmd_new(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     if message.from_user:
-        await _start_creation(message.from_user, state, session, bot)
+        await _start_creation(message.from_user, state, session, bot, lang)
 
 
 @router.callback_query(MenuCb.filter(F.action == "create"))
-async def cb_new(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def cb_new(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     await callback.answer()
-    await _start_creation(callback.from_user, state, session, bot)
+    await _start_creation(callback.from_user, state, session, bot, lang)
 
 
 @router.callback_query(CreateCb.filter(F.action == "chat"))
-async def cb_chat_wizard(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def cb_chat_wizard(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
+) -> None:
     await callback.answer()
-    await bot.send_message(callback.from_user.id, "Хорошо, создаём в чате.", reply_markup=ReplyKeyboardRemove())
-    await _start_chat_wizard(callback.from_user, state, session, bot)
+    await bot.send_message(callback.from_user.id, t(lang, "create.in_chat_ok"), reply_markup=ReplyKeyboardRemove())
+    await _start_chat_wizard(callback.from_user, state, session, bot, lang)
 
 
 @router.callback_query(CreateCb.filter(F.action == "cancel"))
-async def cb_cancel(callback: CallbackQuery, state: FSMContext, bot: Bot) -> None:
+async def cb_cancel(callback: CallbackQuery, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
     await callback.answer()
-    await edit_or_send(callback, "Создание розыгрыша отменено.", back_to_menu_kb())
+    await edit_or_send(callback, t(lang, "create.cancelled"), back_to_menu_kb(lang))
     if settings.webapp_url:  # убираем кнопку конструктора под полем ввода
-        await bot.send_message(callback.from_user.id, "Кнопка конструктора скрыта.", reply_markup=ReplyKeyboardRemove())
+        await bot.send_message(callback.from_user.id, t(lang, "create.builder_hidden"), reply_markup=ReplyKeyboardRemove())
 
 
 @router.callback_query(CreateCb.filter(F.action == "noop"))
-async def cb_noop(callback: CallbackQuery) -> None:
-    await callback.answer("Это предпросмотр — кнопка заработает после публикации.", show_alert=True)
+async def cb_noop(callback: CallbackQuery, lang: str) -> None:
+    await callback.answer(t(lang, "create.preview_button"), show_alert=True)
 
 
 # ---------------------------------------------------------------- step 1: channel
@@ -163,11 +156,11 @@ async def cb_noop(callback: CallbackQuery) -> None:
 
 @router.callback_query(CreateGiveaway.choosing_channel, CreateCb.filter(F.action == "channel"))
 async def cb_pick_channel(
-    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession
+    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession, lang: str
 ) -> None:
     channel = await crud.get_channel(session, callback.from_user.id, callback_data.value)
     if channel is None:
-        await callback.answer("Канал не найден", show_alert=True)
+        await callback.answer(t(lang, "channels.not_found"), show_alert=True)
         return
     await state.update_data(
         channel_db_id=channel.id,
@@ -177,13 +170,7 @@ async def cb_pick_channel(
         required=[channel.id],  # канал публикации выбран для подписки по умолчанию
     )
     await state.set_state(CreateGiveaway.entering_text)
-    await edit_or_send(
-        callback,
-        f"Канал: <b>{html.escape(channel.title)}</b>\n\n"
-        "<b>Шаг 2/6.</b> Отправьте текст поста.\n"
-        "Можно прислать фото с подписью. Форматирование (жирный, ссылки и т.д.) сохранится.",
-        cancel_create_kb(),
-    )
+    await edit_or_send(callback, t(lang, "create.step2", channel=html.escape(channel.title)), cancel_create_kb(lang))
     await callback.answer()
 
 
@@ -191,29 +178,26 @@ async def cb_pick_channel(
 
 
 @router.message(CreateGiveaway.entering_text)
-async def on_text(message: Message, state: FSMContext, session: AsyncSession) -> None:
+async def on_text(message: Message, state: FSMContext, session: AsyncSession, lang: str) -> None:
     if message.from_user is None:
         return
     photo_file_id: str | None = None
     if message.photo:
         if not message.caption:
-            await message.answer("Добавьте к фото подпись — это и будет текст поста.", reply_markup=cancel_create_kb())
+            await message.answer(t(lang, "create.need_caption"), reply_markup=cancel_create_kb(lang))
             return
         photo_file_id = message.photo[-1].file_id
         limit = CAPTION_MAX_LEN
     elif message.text:
         limit = TEXT_MAX_LEN
     else:
-        await message.answer("Пришлите текст или фото с подписью.", reply_markup=cancel_create_kb())
+        await message.answer(t(lang, "create.need_text"), reply_markup=cancel_create_kb(lang))
         return
 
     text = message.html_text
     if visible_len(text) > limit - TEXT_RESERVE:
-        await message.answer(
-            f"Текст слишком длинный: максимум {limit - TEXT_RESERVE} символов "
-            f"({'подпись к фото' if photo_file_id else 'текст'}). Сократите и пришлите снова.",
-            reply_markup=cancel_create_kb(),
-        )
+        key = "create.too_long_caption" if photo_file_id else "create.too_long_text"
+        await message.answer(t(lang, key, limit=limit - TEXT_RESERVE), reply_markup=cancel_create_kb(lang))
         return
 
     await state.update_data(text=text, photo_file_id=photo_file_id)
@@ -223,14 +207,13 @@ async def on_text(message: Message, state: FSMContext, session: AsyncSession) ->
     user = await crud.get_user(session, message.from_user.id)
     channels = await crud.list_channels(session, message.from_user.id)
     limit_hint = (
-        "без ограничений (Premium)"
+        t(lang, "create.limit_premium")
         if user and user.has_active_premium
-        else f"до {settings.free_required_channels_limit} в бесплатном режиме"
+        else t(lang, "create.limit_free", limit=settings.free_required_channels_limit)
     )
     await message.answer(
-        f"<b>Шаг 3/6.</b> Отметьте каналы, на которые нужно подписаться участникам ({limit_hint}), "
-        "и нажмите «Готово».",
-        reply_markup=required_channels_kb(channels, data["required"]),
+        t(lang, "create.step3", hint=limit_hint),
+        reply_markup=required_channels_kb(lang, channels, data["required"]),
     )
 
 
@@ -239,11 +222,11 @@ async def on_text(message: Message, state: FSMContext, session: AsyncSession) ->
 
 @router.callback_query(CreateGiveaway.choosing_required, CreateCb.filter(F.action == "toggle"))
 async def cb_toggle_required(
-    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession
+    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession, lang: str
 ) -> None:
     owner = callback.from_user.id
     if await crud.get_channel(session, owner, callback_data.value) is None:
-        await callback.answer("Канал не найден", show_alert=True)
+        await callback.answer(t(lang, "channels.not_found"), show_alert=True)
         return
 
     data = await state.get_data()
@@ -255,9 +238,7 @@ async def cb_toggle_required(
         is_premium = bool(user and user.has_active_premium)
         if not is_premium and len(selected) >= settings.free_required_channels_limit:
             await callback.answer(
-                f"В бесплатном режиме можно выбрать не более {settings.free_required_channels_limit} каналов. "
-                "С Premium — без ограничений.",
-                show_alert=True,
+                t(lang, "create.limit_reached", limit=settings.free_required_channels_limit), show_alert=True
             )
             return
         selected.append(callback_data.value)
@@ -265,22 +246,18 @@ async def cb_toggle_required(
     await state.update_data(required=selected)
     channels = await crud.list_channels(session, owner)
     if isinstance(callback.message, Message):
-        await callback.message.edit_reply_markup(reply_markup=required_channels_kb(channels, selected))
+        await callback.message.edit_reply_markup(reply_markup=required_channels_kb(lang, channels, selected))
     await callback.answer()
 
 
 @router.callback_query(CreateGiveaway.choosing_required, CreateCb.filter(F.action == "req_done"))
-async def cb_required_done(callback: CallbackQuery, state: FSMContext) -> None:
+async def cb_required_done(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     data = await state.get_data()
     if not data.get("required"):
-        await callback.answer("Выберите хотя бы один канал.", show_alert=True)
+        await callback.answer(t(lang, "create.pick_one"), show_alert=True)
         return
     await state.set_state(CreateGiveaway.entering_winners)
-    await edit_or_send(
-        callback,
-        f"<b>Шаг 4/6.</b> Сколько будет победителей? Отправьте число от 1 до {settings.max_winners}.",
-        cancel_create_kb(),
-    )
+    await edit_or_send(callback, t(lang, "create.step4", max=settings.max_winners), cancel_create_kb(lang))
     await callback.answer()
 
 
@@ -288,21 +265,16 @@ async def cb_required_done(callback: CallbackQuery, state: FSMContext) -> None:
 
 
 @router.message(CreateGiveaway.entering_winners)
-async def on_winners_count(message: Message, state: FSMContext) -> None:
+async def on_winners_count(message: Message, state: FSMContext, lang: str) -> None:
     raw = (message.text or "").strip()
     if not raw.isdigit() or not 1 <= int(raw) <= settings.max_winners:
-        await message.answer(
-            f"Нужно целое число от 1 до {settings.max_winners}.", reply_markup=cancel_create_kb()
-        )
+        await message.answer(t(lang, "create.winners_invalid", max=settings.max_winners), reply_markup=cancel_create_kb(lang))
         return
     await state.update_data(winners_count=int(raw))
     await state.set_state(CreateGiveaway.entering_end)
     await message.answer(
-        "<b>Шаг 5/6.</b> Когда подвести итоги?\n\n"
-        f"Отправьте дату и время <b>в UTC</b> в формате <code>ДД.ММ.ГГГГ ЧЧ:ММ</code> "
-        f"(например, <code>{(utcnow() + timedelta(days=1)).strftime(DATETIME_INPUT_FORMAT)}</code>) "
-        f"или выберите вариант ниже.\n\nСейчас: {fmt_dt(utcnow())}",
-        reply_markup=end_time_kb(),
+        t(lang, "create.step5", example=(utcnow() + timedelta(days=1)).strftime(DATETIME_INPUT_FORMAT), now=fmt_dt(utcnow())),
+        reply_markup=end_time_kb(lang),
     )
 
 
@@ -311,84 +283,80 @@ async def on_winners_count(message: Message, state: FSMContext) -> None:
 
 @router.callback_query(CreateGiveaway.entering_end, CreateCb.filter(F.action == "end_quick"))
 async def cb_end_quick(
-    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession, bot: Bot
+    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
 ) -> None:
     end_at = utcnow().replace(second=0, microsecond=0) + timedelta(hours=callback_data.value)
     await callback.answer()
-    await _show_preview(callback.from_user, end_at, state, session, bot)
+    await _show_preview(callback.from_user, end_at, state, session, bot, lang)
 
 
 @router.message(CreateGiveaway.entering_end)
-async def on_end_text(message: Message, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def on_end_text(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     if message.from_user is None:
         return
     end_at = parse_user_datetime(message.text or "")
     if end_at is None:
-        await message.answer(
-            "Неверный формат. Пример: <code>31.12.2026 18:00</code> (UTC).", reply_markup=end_time_kb()
-        )
+        await message.answer(t(lang, "create.date_invalid"), reply_markup=end_time_kb(lang))
         return
     now = utcnow()
     if end_at < now + MIN_DURATION:
-        await message.answer(
-            f"Время окончания должно быть в будущем. Сейчас {fmt_dt(now)}.", reply_markup=end_time_kb()
-        )
+        await message.answer(t(lang, "create.date_past", now=fmt_dt(now)), reply_markup=end_time_kb(lang))
         return
     if end_at > now + MAX_DURATION:
-        await message.answer("Розыгрыш не может длиться больше года.", reply_markup=end_time_kb())
+        await message.answer(t(lang, "create.date_too_far"), reply_markup=end_time_kb(lang))
         return
-    await _show_preview(message.from_user, end_at, state, session, bot)
+    await _show_preview(message.from_user, end_at, state, session, bot, lang)
 
 
 # ---------------------------------------------------------------- Mini App
 
 
-async def _parse_webapp_payload(raw: str, session: AsyncSession, owner_tg_id: int) -> dict[str, Any]:
+async def _parse_webapp_payload(raw: str, session: AsyncSession, owner_tg_id: int, lang: str) -> dict[str, Any]:
     """Проверяет данные из Mini App. Им нельзя доверять: всё сверяется с БД заново."""
     try:
         payload = json.loads(raw)
     except ValueError:
-        raise ValueError("Не удалось прочитать данные из конструктора.") from None
+        raise ValueError(t(lang, "wa.bad_data")) from None
     if not isinstance(payload, dict) or payload.get("v") != 1:
-        raise ValueError("Конструктор устарел — откройте его заново.")
+        raise ValueError(t(lang, "wa.outdated"))
 
     channels = {c.id: c for c in await crud.list_channels(session, owner_tg_id)}
     channel = channels.get(payload.get("ch"))  # type: ignore[arg-type]
     if channel is None:
-        raise ValueError("Канал публикации не найден среди подключённых.")
+        raise ValueError(t(lang, "wa.no_channel"))
 
     required_raw = payload.get("r")
     if not isinstance(required_raw, list) or not required_raw:
-        raise ValueError("Выберите хотя бы один канал для подписки.")
+        raise ValueError(t(lang, "create.pick_one"))
     required: list[int] = []
     for item in required_raw:
         if not isinstance(item, int) or item not in channels:
-            raise ValueError("Один из каналов для подписки больше не подключён.")
+            raise ValueError(t(lang, "wa.channel_gone"))
         if item not in required:
             required.append(item)
     user = await crud.get_user(session, owner_tg_id)
     if not (user and user.has_active_premium) and len(required) > settings.free_required_channels_limit:
-        raise ValueError(f"В бесплатном режиме — не более {settings.free_required_channels_limit} каналов для подписки.")
+        raise ValueError(t(lang, "wa.limit", limit=settings.free_required_channels_limit))
 
     winners = payload.get("w")
     if not isinstance(winners, int) or isinstance(winners, bool) or not 1 <= winners <= settings.max_winners:
-        raise ValueError(f"Число победителей должно быть от 1 до {settings.max_winners}.")
+        raise ValueError(t(lang, "create.winners_invalid", max=settings.max_winners))
 
     text = sanitize_telegram_html(str(payload.get("t") or ""))
     if not visible_text(text).strip():
-        raise ValueError("Текст поста пустой.")
+        raise ValueError(t(lang, "wa.empty_text"))
     if visible_len(text) > TEXT_MAX_LEN - TEXT_RESERVE:
-        raise ValueError(f"Текст длиннее {TEXT_MAX_LEN - TEXT_RESERVE} символов.")
+        raise ValueError(t(lang, "wa.long_text", limit=TEXT_MAX_LEN - TEXT_RESERVE))
 
     try:
         end_at = ensure_utc(datetime.fromisoformat(str(payload.get("e")))).replace(second=0, microsecond=0)
     except ValueError:
-        raise ValueError("Неверная дата окончания.") from None
+        raise ValueError(t(lang, "wa.bad_date")) from None
     now = utcnow()
     if end_at < now + MIN_DURATION:
-        raise ValueError(f"Время окончания уже прошло (сейчас {fmt_dt(now)}).")
+        raise ValueError(t(lang, "create.date_past", now=fmt_dt(now)))
     if end_at > now + MAX_DURATION:
-        raise ValueError("Розыгрыш не может длиться больше года.")
+        raise ValueError(t(lang, "create.date_too_far"))
 
     return {
         "channel_db_id": channel.id,
@@ -404,52 +372,47 @@ async def _parse_webapp_payload(raw: str, session: AsyncSession, owner_tg_id: in
 
 
 @router.message(F.web_app_data)
-async def on_webapp_data(message: Message, state: FSMContext, session: AsyncSession) -> None:
+async def on_webapp_data(message: Message, state: FSMContext, session: AsyncSession, lang: str) -> None:
     if message.from_user is None or message.web_app_data is None:
         return
     try:
-        data = await _parse_webapp_payload(message.web_app_data.data, session, message.from_user.id)
+        data = await _parse_webapp_payload(message.web_app_data.data, session, message.from_user.id, lang)
     except ValueError as error:
-        await message.answer(f"⚠️ {error}\n\nОткройте конструктор ещё раз кнопкой внизу экрана.")
+        await message.answer(t(lang, "wa.error", error=error))
         return
 
     await state.clear()
     await state.update_data(**data)
     await state.set_state(CreateGiveaway.waiting_photo)
     logger.info("User %s submitted giveaway form from Mini App", message.from_user.id)
-    await message.answer("✅ Данные из конструктора получены.", reply_markup=ReplyKeyboardRemove())
-    await message.answer(
-        "🖼 <b>Фото к посту</b>\n\nПришлите картинку, если хотите пост с фото, или нажмите «Без фото».",
-        reply_markup=photo_step_kb(),
-    )
+    await message.answer(t(lang, "wa.received"), reply_markup=ReplyKeyboardRemove())
+    await message.answer(t(lang, "wa.photo_step"), reply_markup=photo_step_kb(lang))
 
 
 @router.message(CreateGiveaway.waiting_photo, F.photo)
-async def on_webapp_photo(message: Message, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def on_webapp_photo(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     if message.from_user is None or not message.photo:
         return
     data = await state.get_data()
     if visible_len(data["text"]) > CAPTION_MAX_LEN - TEXT_RESERVE:
-        await message.answer(
-            f"У постов с фото подпись не длиннее {CAPTION_MAX_LEN - TEXT_RESERVE} символов, а ваш текст длиннее. "
-            "Нажмите «Без фото» или сократите текст в конструкторе.",
-            reply_markup=photo_step_kb(),
-        )
+        await message.answer(t(lang, "wa.caption_too_long", limit=CAPTION_MAX_LEN - TEXT_RESERVE), reply_markup=photo_step_kb(lang))
         return
     await state.update_data(photo_file_id=message.photo[-1].file_id)
-    await _show_preview(message.from_user, datetime.fromisoformat(data["end_at"]), state, session, bot)
+    await _show_preview(message.from_user, datetime.fromisoformat(data["end_at"]), state, session, bot, lang)
 
 
 @router.message(CreateGiveaway.waiting_photo)
-async def on_webapp_photo_wrong(message: Message) -> None:
-    await message.answer("Пришлите фото или нажмите «Без фото».", reply_markup=photo_step_kb())
+async def on_webapp_photo_wrong(message: Message, lang: str) -> None:
+    await message.answer(t(lang, "wa.photo_or_skip"), reply_markup=photo_step_kb(lang))
 
 
 @router.callback_query(CreateGiveaway.waiting_photo, CreateCb.filter(F.action == "no_photo"))
-async def cb_webapp_no_photo(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def cb_webapp_no_photo(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
+) -> None:
     await callback.answer()
     data = await state.get_data()
-    await _show_preview(callback.from_user, datetime.fromisoformat(data["end_at"]), state, session, bot)
+    await _show_preview(callback.from_user, datetime.fromisoformat(data["end_at"]), state, session, bot, lang)
 
 
 # ---------------------------------------------------------------- step 6: preview & publish
@@ -460,7 +423,7 @@ async def _required_chat_ids(session: AsyncSession, owner_tg_id: int, db_ids: li
     return [channels[i].channel_id for i in db_ids if i in channels]
 
 
-def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_signature: bool) -> Giveaway:
+def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_signature: bool, lang: str) -> Giveaway:
     """Временный (не сохранённый) объект — только для рендера предпросмотра."""
     return Giveaway(
         id=0,
@@ -473,10 +436,13 @@ def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_sign
         status=GiveawayStatus.ACTIVE,
         required_channels=required,
         with_signature=with_signature,
+        lang=lang,
     )
 
 
-async def _show_preview(user: User, end_at: datetime, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def _show_preview(
+    user: User, end_at: datetime, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
+) -> None:
     await state.update_data(end_at=end_at.isoformat())
     data = await state.get_data()
 
@@ -485,42 +451,39 @@ async def _show_preview(user: User, end_at: datetime, state: FSMContext, session
     required = await _required_chat_ids(session, user.id, data["required"])
     if not required:
         await state.clear()
-        await bot.send_message(user.id, "Выбранные каналы больше не подключены. Начните заново.", reply_markup=back_to_menu_kb())
+        await bot.send_message(user.id, t(lang, "create.channels_gone"), reply_markup=back_to_menu_kb(lang))
         return
 
-    draft = _draft_giveaway(data, user.id, required, with_signature)
+    draft = _draft_giveaway(data, user.id, required, with_signature, lang)
     refs = await resolve_channel_refs(bot, session, user.id, required)
     text = render_post(draft, refs, (await bot.me()).username or "")
 
     if visible_len(text) > post_limit(draft):
         await state.set_state(CreateGiveaway.entering_text)
-        await bot.send_message(
-            user.id,
-            "Пост вместе с условиями не помещается в лимит Telegram. Пришлите более короткий текст.",
-            reply_markup=cancel_create_kb(),
-        )
+        await bot.send_message(user.id, t(lang, "create.post_too_long"), reply_markup=cancel_create_kb(lang))
         return
 
     await state.set_state(CreateGiveaway.confirming)
     if draft.photo_file_id:
-        await bot.send_photo(user.id, draft.photo_file_id, caption=text, reply_markup=preview_post_kb())
+        await bot.send_photo(user.id, draft.photo_file_id, caption=text, reply_markup=preview_post_kb(lang))
     else:
-        await bot.send_message(user.id, text, reply_markup=preview_post_kb())
+        await bot.send_message(user.id, text, reply_markup=preview_post_kb(lang))
 
     await bot.send_message(
         user.id,
-        "<b>Шаг 6/6. Предпросмотр</b> ☝️\n\n"
-        f"Канал публикации: <b>{html.escape(data['channel_title'])}</b>\n"
-        f"Подписка на: {', '.join(html.escape(r.title) for r in refs)}\n"
-        f"Победителей: <b>{draft.winners_count}</b>\n"
-        f"Итоги: <b>{fmt_dt(draft.end_at)}</b>\n\n"
-        "Публикуем?",
-        reply_markup=confirm_publish_kb(),
+        t(
+            lang, "create.step6",
+            channel=html.escape(data["channel_title"]),
+            required=", ".join(html.escape(r.title) for r in refs),
+            winners=draft.winners_count,
+            end=fmt_dt(draft.end_at),
+        ),
+        reply_markup=confirm_publish_kb(lang),
     )
 
 
 @router.callback_query(CreateGiveaway.confirming, CreateCb.filter(F.action == "publish"))
-async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot) -> None:
+async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     data = await state.get_data()
     # Сразу чистим состояние: повторное нажатие «Опубликовать» не создаст дубль.
     await state.clear()
@@ -529,7 +492,7 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
     end_at = datetime.fromisoformat(data["end_at"])
     if end_at <= utcnow():
         await callback.answer()
-        await edit_or_send(callback, "Время окончания уже прошло. Создайте розыгрыш заново.", back_to_menu_kb())
+        await edit_or_send(callback, t(lang, "create.end_passed"), back_to_menu_kb(lang))
         return
 
     db_user = await crud.get_user(session, owner)
@@ -546,6 +509,7 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
         end_at=end_at,
         required_channels=required,
         with_signature=with_signature,
+        lang=lang,
     )
     refs = await resolve_channel_refs(bot, session, owner, required)
     text = render_post(giveaway, refs, (await bot.me()).username or "")
@@ -556,12 +520,7 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
         logger.warning("Failed to publish giveaway #%s: %s", giveaway.id, error)
         await crud.change_status(session, giveaway.id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED)
         await callback.answer()
-        await edit_or_send(
-            callback,
-            "⚠️ Не удалось опубликовать пост. Проверьте, что бот — администратор канала "
-            f"с правом публикации.\n\nОшибка Telegram: <code>{html.escape(str(error))}</code>",
-            back_to_menu_kb(),
-        )
+        await edit_or_send(callback, t(lang, "create.publish_failed", error=html.escape(str(error))), back_to_menu_kb(lang))
         return
 
     await crud.set_giveaway_message(session, giveaway.id, post.message_id)
@@ -570,10 +529,9 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
     logger.info("Giveaway #%s published in %s (msg %s), ends %s", giveaway.id, giveaway.channel_id, post.message_id, giveaway.end_at)
 
     link = post_link(giveaway.channel_id, post.message_id, data.get("channel_username"))
-    await callback.answer("Опубликовано!")
+    await callback.answer(t(lang, "create.published_toast"))
     await edit_or_send(
         callback,
-        f"✅ Розыгрыш #{giveaway.id} опубликован!\n\n"
-        f'<a href="{link}">Открыть пост</a>\nИтоги: <b>{fmt_dt(giveaway.end_at)}</b>',
-        manage_link_kb(giveaway.id),
+        t(lang, "create.published", id=giveaway.id, link=link, end=fmt_dt(giveaway.end_at)),
+        manage_link_kb(lang, giveaway.id),
     )

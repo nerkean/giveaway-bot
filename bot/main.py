@@ -13,7 +13,8 @@ from aiogram.types import BotCommand, ErrorEvent
 from bot.config import settings
 from bot.database.engine import dispose_db, init_db, session_maker
 from bot.handlers import get_routers
-from bot.middlewares import DbSessionMiddleware
+from bot.i18n import t
+from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
 from bot.services.giveaway_post import counter_updater
 from bot.services.scheduler import restore_jobs, scheduler
 
@@ -35,6 +36,16 @@ async def on_error(event: ErrorEvent) -> bool:
     return True
 
 
+def create_dispatcher() -> Dispatcher:
+    """Диспетчер со всеми middleware и роутерами (используется и в тестах)."""
+    dp = Dispatcher(storage=MemoryStorage())
+    dp.update.middleware(DbSessionMiddleware(session_maker))
+    dp.update.middleware(LanguageMiddleware())
+    dp.errors.register(on_error)
+    dp.include_routers(*get_routers())
+    return dp
+
+
 async def main() -> None:
     setup_logging()
     await init_db()
@@ -45,21 +56,23 @@ async def main() -> None:
         session=session,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
     )
-    dp = Dispatcher(storage=MemoryStorage())
-    dp.update.middleware(DbSessionMiddleware(session_maker))
-    dp.errors.register(on_error)
-    dp.include_routers(*get_routers())
+    dp = create_dispatcher()
 
     me = await bot.me()
     logger.info("Starting bot @%s (id=%s), admins: %s", me.username, me.id, settings.admin_ids)
 
-    await bot.set_my_commands([
-        BotCommand(command="start", description="Главное меню"),
-        BotCommand(command="new", description="Создать розыгрыш"),
-        BotCommand(command="my", description="Мои розыгрыши"),
-        BotCommand(command="channels", description="Мои каналы"),
-        BotCommand(command="cancel", description="Отменить действие"),
-    ])
+    # Меню команд: английское по умолчанию, русское для русскоязычного интерфейса Telegram.
+    for lang_code, lang in ((None, "en"), ("ru", "ru")):
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description=t(lang, "cmd.start")),
+                BotCommand(command="new", description=t(lang, "cmd.new")),
+                BotCommand(command="my", description=t(lang, "cmd.my")),
+                BotCommand(command="channels", description=t(lang, "cmd.channels")),
+                BotCommand(command="cancel", description=t(lang, "cmd.cancel")),
+            ],
+            language_code=lang_code,
+        )
 
     # Планировщик стартует внутри работающего event loop, затем восстанавливаем задачи из БД.
     scheduler.start()

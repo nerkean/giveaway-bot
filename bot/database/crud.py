@@ -105,6 +105,7 @@ async def create_giveaway(
     end_at: datetime,
     required_channels: list[int],
     with_signature: bool,
+    lang: str,
 ) -> Giveaway:
     giveaway = Giveaway(
         owner_tg_id=owner_tg_id,
@@ -116,6 +117,7 @@ async def create_giveaway(
         status=GiveawayStatus.ACTIVE,
         required_channels=required_channels,
         with_signature=with_signature,
+        lang=lang,
     )
     session.add(giveaway)
     await session.commit()

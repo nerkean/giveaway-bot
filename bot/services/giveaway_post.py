@@ -14,6 +14,7 @@ from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.i18n import t
 from bot.keyboards.inline import participate_kb
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
@@ -74,11 +75,11 @@ def post_limit(giveaway: Giveaway) -> int:
     return CAPTION_MAX_LEN if giveaway.photo_file_id else TEXT_MAX_LEN
 
 
-def results_block(winners: Sequence[Participant]) -> str:
+def results_block(lang: str, winners: Sequence[Participant]) -> str:
     if not winners:
-        return "✅ <b>Розыгрыш завершён!</b>\nПобедителей нет: никто из участников не выполнил условия."
-    lines = [f"{i}. {user_mention(w.user_tg_id, w.username)}" for i, w in enumerate(winners, start=1)]
-    return "✅ <b>Розыгрыш завершён!</b>\n🏆 <b>Победители:</b>\n" + "\n".join(lines)
+        return t(lang, "post.finished_no_winners")
+    lines = [f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(winners, start=1)]
+    return t(lang, "post.finished_winners") + "\n".join(lines)
 
 
 def render_post(
@@ -90,24 +91,25 @@ def render_post(
     results_override: str | None = None,
 ) -> str:
     """Собирает HTML поста. Блок итогов зависит от статуса розыгрыша."""
+    lang = giveaway.lang or "ru"
     conditions = "\n".join(f"• {ref.html}" for ref in refs)
     parts = [
         giveaway.text,
-        f"📢 <b>Условие участия</b> — подписка на:\n{conditions}",
-        f"🏆 Победителей: <b>{giveaway.winners_count}</b>\n⏰ Итоги: <b>{fmt_dt(giveaway.end_at)}</b>",
+        t(lang, "post.conditions", channels=conditions),
+        t(lang, "post.summary", winners=giveaway.winners_count, end=fmt_dt(giveaway.end_at)),
     ]
     if giveaway.status == GiveawayStatus.FINISHED:
-        parts.append(results_override or results_block(winners or []))
+        parts.append(results_override or results_block(lang, winners or []))
     elif giveaway.status == GiveawayStatus.CANCELLED:
-        parts.append("❌ <b>Розыгрыш отменён организатором.</b>")
+        parts.append(t(lang, "post.cancelled"))
     text = "\n\n".join(parts)
     if giveaway.with_signature:
-        text += f"\n\n<i>Розыгрыш создан через @{bot_username}</i>"
+        text += "\n\n" + t(lang, "post.signature", bot=bot_username)
     return text
 
 
 async def publish_post(bot: Bot, giveaway: Giveaway, text: str) -> Message:
-    markup = participate_kb(giveaway.id, 0)
+    markup = participate_kb(giveaway.lang or "ru", giveaway.id, 0)
     if giveaway.photo_file_id:
         return await bot.send_photo(
             chat_id=giveaway.channel_id, photo=giveaway.photo_file_id, caption=text, reply_markup=markup
@@ -165,13 +167,13 @@ async def show_results(
 
     short = render_post(
         giveaway, refs, bot_username,
-        results_override="✅ <b>Розыгрыш завершён!</b> Победители — в сообщении ниже 👇",
+        results_override=t(giveaway.lang or "ru", "post.results_below"),
     )
     edited = await edit_post(bot, giveaway, short)
     try:
         await bot.send_message(
             chat_id=giveaway.channel_id,
-            text=results_block(winners),
+            text=results_block(giveaway.lang or "ru", winners),
             reply_to_message_id=giveaway.message_id,
         )
     except TelegramAPIError as error:
@@ -220,7 +222,7 @@ class CounterUpdater:
                     await bot.edit_message_reply_markup(
                         chat_id=giveaway.channel_id,
                         message_id=giveaway.message_id,
-                        reply_markup=participate_kb(giveaway_id, count),
+                        reply_markup=participate_kb(giveaway.lang or "ru", giveaway_id, count),
                     )
                     return
                 except TelegramRetryAfter as error:

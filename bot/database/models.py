@@ -103,6 +103,8 @@ class Giveaway(Base):
     required_channels: Mapped[list[int]] = mapped_column(JSON, default=list)
     # Фиксируем на момент публикации, чтобы при редактировании поста подпись не «прыгала».
     with_signature: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Язык поста и итогов: язык создателя на момент публикации.
+    lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

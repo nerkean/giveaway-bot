@@ -30,11 +30,12 @@ def is_not_modified(error: TelegramBadRequest) -> bool:
     return "message is not modified" in error.message.lower()
 
 
-def user_mention(user_tg_id: int, username: str | None) -> str:
+def user_mention(user_tg_id: int, username: str | None, lang: str = "ru") -> str:
     """HTML-упоминание: @username, если есть, иначе ссылка tg://user."""
     if username:
         return f"@{html.escape(username)}"
-    return f'<a href="tg://user?id={user_tg_id}">участник {user_tg_id}</a>'
+    label = "участник" if lang == "ru" else "participant"
+    return f'<a href="tg://user?id={user_tg_id}">{label} {user_tg_id}</a>'
 
 
 def post_link(chat_id: int, message_id: int, username: str | None) -> str:

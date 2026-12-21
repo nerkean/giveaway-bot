@@ -1,7 +1,7 @@
 """Асинхронный движок и фабрика сессий."""
 from typing import Any
 
-from sqlalchemy import event
+from sqlalchemy import Connection, event, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bot.config import settings
@@ -22,10 +22,26 @@ if engine.dialect.name == "sqlite":
 session_maker: async_sessionmaker[AsyncSession] = async_sessionmaker(engine, expire_on_commit=False)
 
 
+# Колонки, добавленные после первого релиза: (таблица, колонка, DDL-тип с DEFAULT).
+_ADDED_COLUMNS = [
+    ("giveaways", "lang", "VARCHAR(8) NOT NULL DEFAULT 'ru'"),
+]
+
+
+def _add_missing_columns(conn: Connection) -> None:
+    """Лёгкая миграция: create_all не добавляет колонки в уже существующие таблицы."""
+    inspector = inspect(conn)
+    for table, column, ddl in _ADDED_COLUMNS:
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        if column not in existing:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
+
 async def init_db() -> None:
-    """Создаёт таблицы, если их нет. Для продакшена на PostgreSQL стоит подключить Alembic."""
+    """Создаёт таблицы и недостающие колонки. Для продакшена на PostgreSQL стоит подключить Alembic."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_missing_columns)
 
 
 async def dispose_db() -> None:
