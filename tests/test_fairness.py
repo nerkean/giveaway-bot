@@ -1,9 +1,10 @@
 """Итоги может пересчитать кто угодно, и подстроить их нельзя."""
 import hashlib
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import OWNER, fake_beacon, make_giveaway
+from conftest import fake_beacon, make_giveaway
 
 from bot.database import crud
 from bot.database.engine import session_maker
@@ -36,7 +37,10 @@ async def test_anyone_can_recompute(bot, api, telegram):
     assert status == 200 and len(data["tickets"]) == 20 and winners == recompute(data)
     assert sorted(w["username"] for w in data["winners"]) == sorted(w.username for w in result.winners)
     assert set(data["passed"].values()) <= {"unsubscribed"}
-    assert str(OWNER) not in str(data) and '"u1"' not in str(data)
+    # Ничего личного: имена только у победителей, остальные — анонимные билеты.
+    assert set(data) == {"title", "channel", "end_at", "closed_at", "winners_count", "tickets", "beacon", "winners", "passed"}
+    assert all(set(w) == {"ticket", "username"} for w in data["winners"])
+    assert all(re.fullmatch(r"[0-9a-f]{16}", t) for t in [*data["tickets"], *data["passed"]])
 
     # Замена победителя идёт по той же очереди.
     old = result.winners[0]
