@@ -58,6 +58,14 @@ class GiveawayStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class Stage(StrEnum):
+    """Что осталось сделать после завершения. Хранится в БД, чтобы перезапуск не оборвал подведение итогов."""
+
+    DRAWING = "drawing"  # выбрать победителей
+    POSTING = "posting"  # опубликовать итоги
+    LETTERS = "letters"  # разослать личные сообщения
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -109,7 +117,16 @@ class Giveaway(Base):
     lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
     # Защита от твинков: off | standard | strict (см. services/antifraud.py).
     protection: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
+    # Подведение итогов: на каком шаге (пусто — всё сделано) и когда над ним в последний раз работали.
+    stage: Mapped[str | None] = mapped_column(String(16), index=True)
+    stage_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    disqualified: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    @property
+    def is_drawing(self) -> bool:
+        """Завершён, но итоги ещё не опубликованы."""
+        return self.stage in (Stage.DRAWING, Stage.POSTING)
 
 
 class Participant(Base):
@@ -130,6 +147,7 @@ class Participant(Base):
     similar_to: Mapped[int | None] = mapped_column(BigInteger)
     # Язык личного сообщения об итогах; пусто — человек о нём не просил.
     notify_lang: Mapped[str | None] = mapped_column(String(8))
+    notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class BlockedJoin(Base):

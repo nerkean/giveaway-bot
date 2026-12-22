@@ -1,6 +1,7 @@
 """Встроенный веб-сервер: страницы Mini App (/app/) и API (/api/) в одном процессе с ботом."""
 import hashlib
 import hmac
+import html
 import logging
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from bot.config import settings
 from bot.web.api import routes as api_routes
 from bot.web.auth import auth_middleware
 from bot.web.join_api import routes as join_routes
+from bot.web.limits import LIMITER, RateLimiter, errors_middleware, limit_middleware
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,23 @@ NO_CACHE = {"Cache-Control": "no-cache"}
 async def _index(_: web.Request) -> web.FileResponse:
     # index.html без кэша: Telegram иначе долго показывает старую версию Mini App.
     return web.FileResponse(WEBAPP_DIR / "index.html", headers=NO_CACHE)
+
+
+def contact_html(contact: str) -> str:
+    """@username и почта — ссылкой, остальное — просто текстом."""
+    safe = html.escape(contact)
+    if contact.startswith("@"):
+        return f'<a href="https://t.me/{safe[1:]}">{safe}</a>'
+    return f'<a href="mailto:{safe}">{safe}</a>' if "@" in contact else safe
+
+
+async def _privacy(_: web.Request) -> web.Response:
+    page = (WEBAPP_DIR / "privacy.html").read_text(encoding="utf-8")
+    if settings.support_contact:
+        link = contact_html(settings.support_contact)
+        page = page.replace("<!--contact-ru-->", f"<h2>Вопросы о данных</h2>\n<p>Пиши: {link}</p>")
+        page = page.replace("<!--contact-en-->", f"<h2>Questions about data</h2>\n<p>Contact: {link}</p>")
+    return web.Response(text=page, content_type="text/html")
 
 
 async def _no_stale_assets(request: web.Request, response: web.StreamResponse) -> None:
@@ -46,13 +65,15 @@ def webhook_secret() -> str:
 
 def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     """dp — принимать обновления Telegram через вебхук."""
-    app = web.Application(middlewares=[auth_middleware], client_max_size=12 * 1024 * 1024)
+    app = web.Application(middlewares=[errors_middleware, auth_middleware, limit_middleware], client_max_size=12 * 1024 * 1024)
     app["bot"] = bot
+    app[LIMITER] = RateLimiter()
     app.on_response_prepare.append(_no_stale_assets)
     app.router.add_get("/", _root)
     app.router.add_get("/health", _health)
     app.router.add_get("/app", _root)
     app.router.add_get("/app/", _index)
+    app.router.add_get("/app/privacy.html", _privacy)
     app.router.add_static("/app/", WEBAPP_DIR, show_index=False)
     app.add_routes(api_routes)
     app.add_routes(join_routes)

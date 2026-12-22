@@ -33,6 +33,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "cmd.new": {"ru": "Создать розыгрыш", "en": "Create a giveaway"},
     "cmd.my": {"ru": "Мои розыгрыши", "en": "My giveaways"},
     "cmd.channels": {"ru": "Мои каналы", "en": "My channels"},
+    "cmd.privacy": {"ru": "Мои данные", "en": "My data"},
     "cmd.cancel": {"ru": "Отменить действие", "en": "Cancel current action"},
 
     # ------------------------------------------------------------ кнопки
@@ -395,6 +396,25 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "wa.photo_or_skip": {"ru": "Жду фото или кнопку «Без фото».", "en": "I'm waiting for a photo or the “No photo” button."},
 
+    "api.oops": {"ru": "Ой, у меня что-то сломалось. Попробуй ещё раз чуть позже.", "en": "Oops, something broke on my side. Try again a bit later."},
+    "api.slow_down": {"ru": "Слишком быстро, лапы не успевают. Подожди несколько секунд.", "en": "Too fast, my paws can't keep up. Wait a few seconds."},
+    "privacy.text": {
+        "ru": "🔒 <b>Твои данные</b>\n\nЯ храню твой Telegram ID, имя, подключённые каналы, розыгрыши и участие в них. Всё это можно удалить в любой момент.",
+        "en": "🔒 <b>Your data</b>\n\nI store your Telegram ID, name, connected channels, giveaways and your entries. You can delete all of it at any time.",
+    },
+    "privacy.contact": {"ru": "\n\nВопросы о данных: {contact}", "en": "\n\nQuestions about data: {contact}"},
+    "privacy.ask": {
+        "ru": "Точно удалить? Исчезнут профиль, каналы, розыгрыши и твоё участие, <b>в том числе выигрыши</b>. Вернуть это нельзя. Посты в каналах останутся.",
+        "en": "Delete for sure? Your profile, channels, giveaways and entries will be gone, <b>including prizes you won</b>. This can't be undone. Posts in channels stay.",
+    },
+    "privacy.active": {
+        "ru": "У тебя есть идущий розыгрыш, и люди ждут итогов. Сначала заверши или отмени его, а потом удаляй данные.",
+        "en": "You have a running giveaway and people are waiting for the results. Finish or cancel it first, then delete your data.",
+    },
+    "privacy.done": {"ru": "Готово, я всё о тебе забыла. Захочешь вернуться — /start.", "en": "Done, I've forgotten everything about you. Come back any time: /start."},
+    "kb.privacy_more": {"ru": "Подробнее", "en": "Details"},
+    "kb.privacy_delete": {"ru": "🗑 Удалить мои данные", "en": "🗑 Delete my data"},
+    "kb.privacy_confirm": {"ru": "Да, удалить всё", "en": "Yes, delete everything"},
     "api.start_first": {"ru": "Сначала напиши мне в чат /start, а потом вернись сюда.", "en": "Send me /start in the chat first, then come back here."},
     "api.bad_photo": {"ru": "Нужна картинка JPG, PNG или WebP.", "en": "Please use a JPG, PNG or WebP image."},
     "api.photo_too_big": {"ru": "Картинка больше 10 МБ.", "en": "The image is larger than 10 MB."},
@@ -563,6 +583,10 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "manage.finishing": {"ru": "Тяну победителей…", "en": "Drawing the winners…"},
     "manage.already_done": {"ru": "Этот розыгрыш уже завершён или отменён.", "en": "This giveaway is already finished or cancelled."},
+    "manage.finish_later": {
+        "ru": "Telegram сейчас отвечает с перебоями. Розыгрыш закрыт, итоги я доведу до конца сама через пару минут.",
+        "en": "Telegram is unstable right now. The giveaway is closed, and I'll finish the results myself in a couple of minutes.",
+    },
     "manage.cancelled": {"ru": "Розыгрыш отменён", "en": "Giveaway cancelled"},
     "manage.not_active": {"ru": "Розыгрыш уже не активен", "en": "The giveaway is no longer active"},
     "manage.reroll_ask": {

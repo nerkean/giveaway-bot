@@ -7,7 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from bot.config import settings
 from bot.database.models import Base
 
-engine = create_async_engine(settings.database_url, echo=False)
+# У недорогих облачных баз мало подключений (Heroku Essential — 20), и они рвут простаивающие:
+# держим небольшой пул и проверяем соединение перед использованием.
+_POOL: dict[str, Any] = {} if settings.database_url.startswith("sqlite") else {
+    "pool_size": 5, "max_overflow": 5, "pool_pre_ping": True, "pool_recycle": 1800,
+}
+engine = create_async_engine(settings.database_url, echo=False, **_POOL)
 
 if engine.dialect.name == "sqlite":
 
@@ -32,6 +37,10 @@ _ADDED_COLUMNS = [
     ("participants", "similar_to", "BIGINT"),
     ("participants", "notify_lang", "VARCHAR(8)"),
     ("giveaways", "results_message_id", "BIGINT"),
+    ("giveaways", "stage", "VARCHAR(16)"),
+    ("giveaways", "stage_at", "TIMESTAMP WITH TIME ZONE"),
+    ("giveaways", "disqualified", "INTEGER NOT NULL DEFAULT 0"),
+    ("participants", "notified", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 
 

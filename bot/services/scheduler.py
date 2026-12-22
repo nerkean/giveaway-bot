@@ -2,9 +2,11 @@
 import asyncio
 import logging
 import random
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Coroutine, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta, timezone
+from typing import Any
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
@@ -14,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.database.models import Giveaway, GiveawayStatus, Participant, Stage
 from bot.i18n import t
 from bot.keyboards.inline import manage_link_kb
 from bot.services.giveaway_post import (
@@ -24,7 +26,7 @@ from bot.services.giveaway_post import (
     render_post,
     resolve_channel_refs,
 )
-from bot.services.notify import send_letters
+from bot.services.notify import send_letter, send_result_letters
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
 from bot.utils.telegram import CAPTION_MAX_LEN, post_link, user_mention, visible_len
@@ -37,6 +39,8 @@ _rng = random.SystemRandom()
 
 # Пауза между проверками кандидатов, чтобы не упереться в лимиты getChatMember.
 CHECK_DELAY = 0.05
+# Если над завершением столько времени никто не работал, оно оборвалось и его можно подхватить.
+LEASE = timedelta(minutes=2)
 
 
 @dataclass(slots=True)
@@ -143,64 +147,153 @@ async def _channel_username(session: AsyncSession, giveaway: Giveaway) -> str | 
     return channel.username if channel else None
 
 
-async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
-    """Подводит итоги. None — если розыгрыш уже не активен (завершён кем-то ещё)."""
-    try:
-        async with session_maker() as session:
-            if not await crud.change_status(session, giveaway_id, GiveawayStatus.ACTIVE, GiveawayStatus.FINISHED):
-                logger.info("Giveaway #%s is not active anymore, skip finishing", giveaway_id)
-                return None
-            giveaway = await crud.get_giveaway(session, giveaway_id)
-            assert giveaway is not None
-            participants = await crud.list_participants(session, giveaway_id)
+@asynccontextmanager
+async def _working_on(giveaway_id: int) -> AsyncIterator[None]:
+    """Пока идёт работа, обновляет отметку в БД, чтобы розыгрыш не подхватил кто-то ещё."""
 
-        winners, disqualified = await _pick_eligible(
+    async def beat() -> None:
+        while True:
+            await asyncio.sleep(LEASE.total_seconds() / 4)
+            try:
+                async with session_maker() as session:
+                    await crud.touch_stage(session, giveaway_id)
+            except Exception as error:  # база моргнула: попробуем на следующем круге
+                logger.warning("Cannot refresh the stage of giveaway #%s: %s", giveaway_id, error)
+
+    task = asyncio.create_task(beat())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
+    """Подводит итоги. None — если розыгрыш уже не активен (завершён кем-то ещё).
+
+    Каждый шаг отмечается в БД (Giveaway.stage). Если бот перезапустили или Telegram не ответил,
+    resume_unfinished продолжит с этого шага: победители не перевыбираются, итоги не теряются.
+    """
+    async with session_maker() as session:
+        if not await crud.begin_finish(session, giveaway_id):
+            logger.info("Giveaway #%s is not active anymore, skip finishing", giveaway_id)
+            return None
+    return await _complete(bot, giveaway_id)
+
+
+async def _complete(bot: Bot, giveaway_id: int) -> FinishResult | None:
+    """Доводит завершённый розыгрыш до конца с того шага, на котором он остановился."""
+    try:
+        async with _working_on(giveaway_id):
+            return await _complete_steps(bot, giveaway_id)
+    except Exception:
+        logger.exception("Giveaway #%s is not finished yet, will retry", giveaway_id)
+        raise
+
+
+async def _complete_steps(bot: Bot, giveaway_id: int) -> FinishResult | None:
+    async with session_maker() as session:
+        giveaway = await crud.get_giveaway(session, giveaway_id)
+    if giveaway is None or giveaway.stage is None:
+        return None
+
+    if giveaway.stage == Stage.DRAWING:
+        async with session_maker() as session:
+            participants = await crud.list_participants(session, giveaway_id)
+        picked, disqualified = await _pick_eligible(
             bot, participants, giveaway.required_channels, giveaway.winners_count
         )
-
         async with session_maker() as session:
-            await crud.mark_winners(session, giveaway_id, [w.user_tg_id for w in winners])
-            await crud.wipe_signals(session, giveaway_id)
-            refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+            if not await crud.save_draw(session, giveaway_id, [w.user_tg_id for w in picked], disqualified):
+                logger.info("Giveaway #%s was drawn by another process", giveaway_id)
+                return None
+            giveaway = await crud.get_giveaway(session, giveaway_id)
+        assert giveaway is not None
 
-            username = await _channel_username(session, giveaway)
+    async with session_maker() as session:
+        winners = await crud.list_winners(session, giveaway_id)
+        total = await crud.count_participants(session, giveaway_id)
+        username = await _channel_username(session, giveaway)
+        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+    result = FinishResult(giveaway, total, winners, giveaway.disqualified, post_updated=True)
 
-        post_updated, results_id = await publish_results(bot, giveaway, refs, username, winners, len(participants))
-        if results_id:
-            async with session_maker() as session:
-                await crud.update_giveaway(session, giveaway_id, results_message_id=results_id)
-
-        logger.info(
-            "Giveaway #%s finished: participants=%s winners=%s disqualified=%s",
-            giveaway_id, len(participants), len(winners), disqualified,
+    if giveaway.stage == Stage.POSTING:
+        result.post_updated, giveaway.results_message_id = await publish_results(
+            bot, giveaway, refs, username, winners, total
         )
+        async with session_maker() as session:
+            await crud.update_giveaway(
+                session, giveaway_id, stage=Stage.LETTERS, stage_at=utcnow(),
+                results_message_id=giveaway.results_message_id,
+            )
+        logger.info("Giveaway #%s finished: participants=%s winners=%s disqualified=%s",
+                    giveaway_id, total, len(winners), giveaway.disqualified)
+        await _notify_owner(bot, giveaway.owner_tg_id, _summary(result), giveaway.id, giveaway.lang or "ru",
+                            "win" if winners else "sad")
 
-        lang = giveaway.lang or "ru"
-        winners_text = (
-            "\n".join(f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(winners, 1))
-            or t(lang, "finish.no_winners")
-        )
-        summary = t(
-            lang, "finish.summary",
-            id=giveaway.id, time=fmt_dt(utcnow()), participants=len(participants),
-            disqualified=disqualified, winners=winners_text,
-        )
-        if not post_updated:
-            summary += t(lang, "finish.post_not_updated")
-        won = {w.user_tg_id for w in winners}
-        assert giveaway.message_id is not None
-        send_letters(
-            bot,
-            [(p.user_tg_id, p.notify_lang, *(("win", "letter.won") if p.user_tg_id in won else ("hero", "letter.lost")))
-             for p in participants if p.notify_lang],
-            post_link(giveaway.channel_id, results_id or giveaway.message_id, username),
-        )
-        await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id, lang, "win" if winners else "sad")
+    assert giveaway.message_id is not None
+    link = post_link(giveaway.channel_id, giveaway.results_message_id or giveaway.message_id, username)
+    _in_background(_send_letters(bot, giveaway_id, link))  # итоги в канале не ждут личных сообщений
+    return result
 
-        return FinishResult(giveaway, len(participants), winners, disqualified, post_updated)
-    except Exception:
-        logger.exception("Failed to finish giveaway #%s", giveaway_id)
-        raise
+
+def _summary(result: FinishResult) -> str:
+    giveaway = result.giveaway
+    lang = giveaway.lang or "ru"
+    text = t(
+        lang, "finish.summary",
+        id=giveaway.id, time=fmt_dt(utcnow()), participants=result.participants, disqualified=result.disqualified,
+        winners="\n".join(
+            f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(result.winners, 1)
+        ) or t(lang, "finish.no_winners"),
+    )
+    return text if result.post_updated else text + t(lang, "finish.post_not_updated")
+
+
+async def _send_letters(bot: Bot, giveaway_id: int, link: str) -> None:
+    async with _working_on(giveaway_id):
+        await send_result_letters(bot, giveaway_id, link)
+    async with session_maker() as session:
+        await crud.update_giveaway(session, giveaway_id, stage=None, stage_at=None)
+
+
+_tasks: set[asyncio.Task[Any]] = set()  # держим ссылки, чтобы задачи не собрал GC
+
+
+def _in_background(work: Coroutine[Any, Any, Any]) -> None:
+    async def run() -> None:
+        try:
+            await work
+        except Exception as error:  # подробности уже в логе; к розыгрышу вернётся resume_unfinished
+            logger.warning("Background work stopped: %s", error)
+
+    task = asyncio.create_task(run())
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+async def resume_unfinished(bot: Bot) -> None:
+    """Раз в минуту доделывает то, что оборвалось: перезапуск, сбой базы или Telegram."""
+    async with session_maker() as session:
+        for giveaway_id in await crud.claim_unfinished(session, utcnow() - LEASE):
+            logger.info("Resuming giveaway #%s", giveaway_id)
+            _in_background(_complete(bot, giveaway_id))
+        # Таймер мог сработать, когда база была недоступна, — тогда розыгрыш остался активным.
+        for giveaway in await crud.list_active_giveaways(session):
+            if giveaway.message_id and giveaway.end_at < utcnow() - LEASE:
+                _in_background(finish_giveaway(bot, giveaway.id))
+
+
+def start_scheduler(bot: Bot) -> None:
+    scheduler.add_job(resume_unfinished, "interval", minutes=1, args=[bot], id="resume_unfinished", replace_existing=True)
+    scheduler.start()
+
+
+async def close_background() -> None:
+    """При остановке прерываем фоновую работу: после запуска она продолжится с того же места."""
+    tasks = list(_tasks)
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def finish_now(bot: Bot, giveaway_id: int) -> FinishResult | None:
@@ -231,7 +324,7 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
     """
     async with session_maker() as session:
         giveaway = await crud.get_giveaway(session, giveaway_id)
-        if giveaway is None or giveaway.status != GiveawayStatus.FINISHED:
+        if giveaway is None or giveaway.status != GiveawayStatus.FINISHED or giveaway.is_drawing:
             raise ValueError("not_finished")
         winners = await crud.list_winners(session, giveaway_id)
         old_winner = next((w for w in winners if w.user_tg_id == old_winner_tg_id), None)
@@ -256,15 +349,17 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
     if results_id:
         await publish_reroll(bot, giveaway, old_winner, new_winner, winners, participants)
     else:  # розыгрыш завершён прежней версией бота: итоги ещё внутри поста
-        _, results_id = await publish_results(bot, giveaway, refs, username, winners, participants)
+        try:
+            _, results_id = await publish_results(bot, giveaway, refs, username, winners, participants)
+        except TelegramAPIError as error:
+            logger.warning("Cannot publish results of giveaway #%s: %s", giveaway_id, error)
         if results_id:
             async with session_maker() as session:
                 await crud.update_giveaway(session, giveaway_id, results_message_id=results_id)
     assert giveaway.message_id is not None
-    letters = [(new_winner, "win", "letter.won"), (old_winner, "sad", "letter.replaced")]
-    send_letters(
-        bot, [(p.user_tg_id, p.notify_lang, mood, key) for p, mood, key in letters if p.notify_lang],
-        post_link(giveaway.channel_id, results_id or giveaway.message_id, username),
-    )
+    link = post_link(giveaway.channel_id, results_id or giveaway.message_id, username)
+    for person, mood, key in ((new_winner, "win", "letter.won"), (old_winner, "sad", "letter.replaced")):
+        if person.notify_lang:
+            _in_background(send_letter(bot, person.user_tg_id, person.notify_lang, mood, key, link))
     logger.info("Giveaway #%s: winner %s replaced by %s", giveaway_id, old_winner_tg_id, new_winner.user_tg_id)
     return new_winner

@@ -24,6 +24,7 @@ from bot.services.giveaway_flow import (
     MIN_DURATION,
     FormError,
     PublishError,
+    erase_user,
     publish_giveaway,
     required_chat_ids,
     text_limit,
@@ -85,18 +86,17 @@ def _participant_json(p: Participant) -> dict[str, Any]:
             "flagged": p.similar_to is not None}
 
 
-def _timeline(giveaway: Giveaway, joins: list[datetime]) -> dict[str, Any]:
+async def _timeline(session: AsyncSession, giveaway: Giveaway) -> dict[str, Any]:
     """Число вступивших по равным отрезкам времени — для графика на странице розыгрыша."""
-    start = ensure_utc(giveaway.created_at)
-    end = ensure_utc(giveaway.end_at) if giveaway.status != GiveawayStatus.ACTIVE else min(utcnow(), ensure_utc(giveaway.end_at))
-    if joins:
-        end = max(end, max(ensure_utc(j) for j in joins))
-    span = max((end - start).total_seconds(), 60.0)
-    buckets = [0] * TIMELINE_BUCKETS
-    for joined in joins:
-        idx = int((ensure_utc(joined) - start).total_seconds() / span * TIMELINE_BUCKETS)
-        buckets[min(max(idx, 0), TIMELINE_BUCKETS - 1)] += 1
-    return {"start": _iso(start), "end": _iso(end), "buckets": buckets}
+    start, now, end = ensure_utc(giveaway.created_at), utcnow(), ensure_utc(giveaway.end_at)
+    if giveaway.status == GiveawayStatus.ACTIVE:
+        end = min(now, end)
+    step = max(end - start, timedelta(minutes=1)) / TIMELINE_BUCKETS
+    edges = [start + step * i for i in range(TIMELINE_BUCKETS + 1)]
+    # Крайние отрезки захватывают и тех, кто оказался чуть раньше начала или позже конца.
+    counted = [start - timedelta(days=1), *edges[1:-1], max(edges[-1], now) + timedelta(seconds=1)]
+    return {"start": _iso(start), "end": _iso(edges[-1]),
+            "buckets": await crud.count_joins(session, counted, giveaway_id=giveaway.id)}
 
 
 async def _giveaway_json(
@@ -116,12 +116,12 @@ async def _giveaway_json(
         "end_at": _iso(giveaway.end_at),
         "created_at": _iso(giveaway.created_at),
         "has_photo": bool(giveaway.photo_file_id),
+        "drawing": giveaway.is_drawing,
         "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
         if giveaway.message_id else None,
     }
     if full:
         winners = await crud.list_winners(session, giveaway.id)
-        joins = await crud.participant_join_times(session, giveaway.id)
         blocked, flagged = await crud.protection_counts(session, giveaway.id)
         data.update({
             "text": giveaway.text,
@@ -133,7 +133,7 @@ async def _giveaway_json(
             "channel_id": channels[giveaway.channel_id].id if giveaway.channel_id in channels else None,
             "required_ids": [channels[c].id for c in giveaway.required_channels if c in channels],
             "winners": [_participant_json(w) for w in winners],
-            "timeline": _timeline(giveaway, joins),
+            "timeline": await _timeline(session, giveaway),
             "protection": giveaway.protection,
             "blocked": blocked,
             "flagged": flagged,
@@ -168,6 +168,15 @@ async def me(request: web.Request) -> web.Response:
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
     })
+
+
+@routes.delete("/api/me")
+async def delete_me(request: web.Request) -> web.Response:
+    """«Удалить мои данные»."""
+    async with session_maker() as session:
+        if not await erase_user(_bot(request), session, _user(request).id):
+            return json_error(409, t(request["lang"], "privacy.active"))
+    return web.json_response({"ok": True})
 
 
 @routes.get("/api/channels")
@@ -237,9 +246,10 @@ async def home(request: web.Request) -> web.Response:
     except ValueError:
         return json_error(400, "bad tz")
     now = utcnow()
-    today = (now - offset).date()
+    midnight = (now - offset).replace(hour=0, minute=0, second=0, microsecond=0) + offset  # местная полночь в UTC
+    days = [midnight + timedelta(days=i) for i in range(-6, 2)]
     async with session_maker() as session:
-        joins = await crud.joins_since(session, user.id, now - timedelta(days=8))
+        week = await crud.count_joins(session, days, owner_tg_id=user.id)
         joined = await crud.list_joined(session, user.id, now - timedelta(days=7))
         rows = []
         for giveaway, won in joined:
@@ -249,11 +259,6 @@ async def home(request: web.Request) -> web.Response:
                 "code": giveaway_code(giveaway.id), "preview": _plain(giveaway.text, 80), "status": giveaway.status,
                 "end_at": _iso(giveaway.end_at), "won": won, "channel": channel.title if channel else "",
             })
-    week = [0] * 7
-    for moment in joins:
-        ago = (today - (ensure_utc(moment) - offset).date()).days
-        if 0 <= ago < 7:
-            week[6 - ago] += 1
     return web.json_response({"week": week, "joined": rows})
 
 
@@ -466,7 +471,10 @@ async def giveaway_finish(request: web.Request) -> web.Response:
         giveaway = await _own_giveaway(session, request)
     if giveaway is None:
         return json_error(404, t(request["lang"], "manage.not_found"))
-    result = await gw_scheduler.finish_now(_bot(request), giveaway.id)
+    try:
+        result = await gw_scheduler.finish_now(_bot(request), giveaway.id)
+    except Exception:  # записано в лог; бот сам доведёт дело до конца
+        return json_error(503, t(request["lang"], "manage.finish_later"))
     if result is None:
         return json_error(409, t(request["lang"], "manage.already_done"))
     return web.json_response({"ok": True, "winners": [_participant_json(w) for w in result.winners],

@@ -128,9 +128,14 @@ async def cb_finish(callback: CallbackQuery, callback_data: ManageCb, session: A
     if giveaway is None:
         return
     await callback.answer(t(lang, "manage.finishing"))
-    result = await gw_scheduler.finish_now(bot, giveaway.id)
-    if result is None and isinstance(callback.message, Message):
-        await callback.message.answer(t(lang, "manage.already_done"))
+    note = None
+    try:
+        if await gw_scheduler.finish_now(bot, giveaway.id) is None:
+            note = "manage.already_done"
+    except Exception:  # записано в лог; бот сам доведёт дело до конца
+        note = "manage.finish_later"
+    if note and isinstance(callback.message, Message):
+        await callback.message.answer(t(lang, note))
     giveaway = await crud.get_giveaway(session, giveaway.id)
     if giveaway:
         text, kb = await _details_view(session, giveaway, lang)

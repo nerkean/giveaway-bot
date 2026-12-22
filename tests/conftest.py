@@ -1,0 +1,191 @@
+"""Тесты не ходят в интернет: Telegram заменён объектом FakeTelegram.
+
+По умолчанию база — временный SQLite. Чтобы проверить на PostgreSQL: TEST_DATABASE_URL=postgresql://…
+(тесты полностью очищают эту базу, поэтому рабочую не указывайте).
+"""
+import datetime as dt
+import hashlib
+import hmac
+import itertools
+import json
+import os
+import sys
+import tempfile
+import time
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+TOKEN = "42:TESTTOKEN"
+os.environ.update(
+    BOT_TOKEN=TOKEN,
+    ADMIN_IDS="900",
+    WEB_PORT="0",
+    PUBLIC_URL="https://example.test",
+    SUPPORT_CONTACT="@support",
+    BROADCAST_DELAY="0",
+    COUNTER_UPDATE_INTERVAL="0",
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL")
+    or f"sqlite+aiosqlite:///{tempfile.mkdtemp()}/test.db",
+)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import aiohttp
+import pytest
+import pytest_asyncio
+from aiogram import Bot, methods
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+)
+from aiogram.types import (
+    Chat,
+    ChatMemberLeft,
+    ChatMemberMember,
+    Message,
+    PhotoSize,
+    User,
+)
+from aiohttp.test_utils import TestClient, TestServer
+
+from bot.database import crud
+from bot.database.engine import engine, init_db, session_maker
+from bot.database.models import Base
+from bot.services import antifraud
+from bot.services import scheduler as gw_scheduler
+from bot.services.giveaway_flow import publish_giveaway
+from bot.web.server import create_app
+
+OWNER, CHANNEL = 100, -1001
+
+
+class FakeTelegram(BaseSession):
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list[Any] = []
+        self.subscribers: set[int] = set(range(1, 60)) | {OWNER}
+        self.offline = False  # нет связи с Telegram
+        self.blocked: set[int] = set()  # кто заблокировал бота
+        self._ids = itertools.count(500)
+
+    async def close(self) -> None: ...
+
+    async def stream_content(self, *args: Any, **kwargs: Any) -> AsyncIterator[bytes]:
+        yield b"JPEG"
+
+    def sent(self, chat_id: int) -> list[str]:
+        """Тексты новых сообщений в чат."""
+        return [
+            getattr(c, "text", None) or c.caption for c in self.calls
+            if isinstance(c, (methods.SendMessage, methods.SendPhoto)) and c.chat_id == chat_id
+        ]
+
+    async def make_request(self, bot: Bot, method: Any, timeout: int | None = None) -> Any:
+        if isinstance(method, methods.GetMe):
+            return User(id=42, is_bot=True, first_name="K", username="klyaksaa_app")
+        if self.offline:
+            raise TelegramNetworkError(method=method, message="offline")
+        if getattr(method, "chat_id", None) in self.blocked:
+            raise TelegramForbiddenError(method=method, message="bot was blocked by the user")
+        self.calls.append(method)
+        now = dt.datetime.now(dt.UTC)
+        if isinstance(method, methods.GetChat):
+            raise TelegramBadRequest(method=method, message="chat not found")
+        if isinstance(method, methods.GetChatMember):
+            user = User(id=method.user_id, is_bot=False, first_name="u")
+            return ChatMemberMember(user=user) if user.id in self.subscribers else ChatMemberLeft(user=user)
+        if isinstance(method, (methods.SendPhoto, methods.SendMessage)):
+            chat = Chat(id=method.chat_id, type="private" if method.chat_id > 0 else "channel")
+            extra = (
+                {"photo": [PhotoSize(file_id="FILE", file_unique_id="u", width=1, height=1)]}
+                if isinstance(method, methods.SendPhoto) else {"text": method.text}
+            )
+            return Message(message_id=next(self._ids), date=now, chat=chat, **extra)
+        return True
+
+
+def init_data(user_id: int, lang: str = "ru", age: int = 0) -> str:
+    """Подписанные данные запуска, как их присылает Telegram."""
+    fields = {
+        "auth_date": str(int(time.time()) - age),
+        "user": json.dumps({"id": user_id, "first_name": f"u{user_id}", "username": f"u{user_id}", "language_code": lang}),
+    }
+    check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    secret = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
+    return urlencode({**fields, "hash": hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()})
+
+
+class Api:
+    def __init__(self, client: TestClient) -> None:
+        self.client = client
+
+    async def __call__(
+        self, method: str, path: str, user: int = OWNER, *, device: str | None = None, ip: str = "8.8.8.8", **kw: Any
+    ) -> tuple[int, Any, str | None]:
+        """(статус, JSON, выданная метка устройства)."""
+        headers = {"X-Telegram-Init-Data": init_data(user), "X-Forwarded-For": ip}
+        if device:
+            headers["X-Klyaksa-Device"] = device
+        response = await self.client.request(method, path, headers=headers, **kw)
+        return response.status, await response.json(), response.headers.get("X-Klyaksa-Device")
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def database() -> AsyncIterator[None]:
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await init_db()
+    yield
+    await gw_scheduler.close_background()
+    await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def fresh_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(antifraud, "challenges", antifraud.ChallengeStore())
+    monkeypatch.setattr("bot.web.join_api.challenges", antifraud.challenges)
+    monkeypatch.setattr(antifraud, "_locks", {})
+    monkeypatch.setattr(gw_scheduler, "CHECK_DELAY", 0)
+    # Таймеры в тестах не нужны: завершение вызываем сами.
+    monkeypatch.setattr("bot.services.giveaway_flow.schedule_finish", lambda *a, **k: None)
+
+
+@pytest.fixture
+def telegram() -> FakeTelegram:
+    return FakeTelegram()
+
+
+@pytest.fixture
+def bot(telegram: FakeTelegram) -> Bot:
+    return Bot(TOKEN, session=telegram, default=DefaultBotProperties(parse_mode="HTML"))
+
+
+@pytest_asyncio.fixture
+async def api(bot: Bot) -> AsyncIterator[Api]:
+    client = TestClient(TestServer(create_app(bot)), cookie_jar=aiohttp.DummyCookieJar())
+    await client.start_server()
+    yield Api(client)
+    await client.close()
+
+
+@pytest_asyncio.fixture
+async def giveaway(bot: Bot) -> int:
+    return await make_giveaway(bot)
+
+
+async def make_giveaway(bot: Bot, *, people: int = 5, winners: int = 1, protection: str = "standard") -> int:
+    """Опубликованный розыгрыш OWNER в канале CHANNEL с участниками 1…people."""
+    async with session_maker() as session:
+        await crud.upsert_user(session, OWNER, "owner", "O")
+        await crud.upsert_channel(session, OWNER, CHANNEL, "Канал", "testch")
+        item = await publish_giveaway(
+            bot, session, owner_tg_id=OWNER, lang="ru", channel_chat_id=CHANNEL, text="Приз", winners=winners,
+            end_at=dt.datetime.now(dt.UTC) + dt.timedelta(hours=3), required=[CHANNEL], protection=protection,
+        )
+        for user_id in range(1, people + 1):
+            await crud.add_participant(session, item.id, user_id, f"u{user_id}")
+    return item.id

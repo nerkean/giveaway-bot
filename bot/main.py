@@ -23,8 +23,14 @@ from bot.database.engine import dispose_db, init_db, session_maker
 from bot.handlers import get_routers
 from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
+from bot.services.alerts import setup_alerts
 from bot.services.giveaway_post import counter_updater
-from bot.services.scheduler import restore_jobs, scheduler
+from bot.services.scheduler import (
+    close_background,
+    restore_jobs,
+    scheduler,
+    start_scheduler,
+)
 from bot.web.server import WEBHOOK_PATH, start_web, webhook_secret
 
 logger = logging.getLogger("bot")
@@ -93,6 +99,7 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML, link_preview_is_disabled=True),
     )
     dp = create_dispatcher()
+    alerts = setup_alerts(bot)
 
     me = await bot.me()
     logger.info("Starting bot @%s (id=%s), admins: %s", me.username, me.id, settings.admin_ids)
@@ -105,13 +112,14 @@ async def main() -> None:
                 BotCommand(command="new", description=t(lang, "cmd.new")),
                 BotCommand(command="my", description=t(lang, "cmd.my")),
                 BotCommand(command="channels", description=t(lang, "cmd.channels")),
+                BotCommand(command="privacy", description=t(lang, "cmd.privacy")),
                 BotCommand(command="cancel", description=t(lang, "cmd.cancel")),
             ],
             language_code=lang_code,
         )
 
     # Планировщик стартует внутри работающего event loop, затем восстанавливаем задачи из БД.
-    scheduler.start()
+    start_scheduler(bot)
     await restore_jobs(bot)
 
     if settings.use_webhook and not (settings.public_url and settings.web_port):
@@ -130,7 +138,10 @@ async def main() -> None:
             await web_runner.cleanup()
         logger.info("Shutting down…")
         scheduler.shutdown(wait=False)
+        await close_background()
         await counter_updater.close()
+        if alerts:
+            await alerts.aclose()
         await bot.session.close()
         await dispose_db()
 

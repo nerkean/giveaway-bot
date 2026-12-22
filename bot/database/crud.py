@@ -1,8 +1,9 @@
 """Функции доступа к данным. Каждая функция, меняющая данные, сама делает commit."""
 from collections.abc import Sequence
 from datetime import datetime
+from itertools import pairwise
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,8 +13,10 @@ from bot.database.models import (
     Giveaway,
     GiveawayStatus,
     Participant,
+    Stage,
     User,
 )
+from bot.utils.time import utcnow
 
 # ---------------------------------------------------------------- users
 
@@ -194,8 +197,20 @@ async def search_participants(
     return list(rows), total
 
 
-async def participant_join_times(session: AsyncSession, giveaway_id: int) -> list[datetime]:
-    return list(await session.scalars(select(Participant.joined_at).where(Participant.giveaway_id == giveaway_id)))
+async def count_joins(
+    session: AsyncSession, edges: Sequence[datetime], *, giveaway_id: int | None = None, owner_tg_id: int | None = None
+) -> list[int]:
+    """Сколько человек вступило в каждый отрезок между соседними edges. Считает база, строки не выгружаются."""
+    counts = [
+        func.coalesce(func.sum(case(((Participant.joined_at >= a) & (Participant.joined_at < b), 1), else_=0)), 0)
+        for a, b in pairwise(edges)
+    ]
+    query = select(*counts).where(Participant.joined_at >= edges[0], Participant.joined_at < edges[-1])
+    if giveaway_id is not None:
+        query = query.where(Participant.giveaway_id == giveaway_id)
+    if owner_tg_id is not None:
+        query = query.join(Giveaway, Giveaway.id == Participant.giveaway_id).where(Giveaway.owner_tg_id == owner_tg_id)
+    return [int(n) for n in (await session.execute(query)).one()]
 
 
 async def list_active_giveaways(session: AsyncSession) -> list[Giveaway]:
@@ -220,6 +235,77 @@ async def change_status(
     )
     await session.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------- подведение итогов
+
+
+async def begin_finish(session: AsyncSession, giveaway_id: int) -> bool:
+    """active -> finished и одновременно «осталось выбрать победителей»."""
+    result = await session.execute(
+        update(Giveaway)
+        .where(Giveaway.id == giveaway_id, Giveaway.status == GiveawayStatus.ACTIVE)
+        .values(status=GiveawayStatus.FINISHED, stage=Stage.DRAWING, stage_at=utcnow())
+    )
+    await session.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def save_draw(session: AsyncSession, giveaway_id: int, winner_ids: Sequence[int], disqualified: int) -> bool:
+    """Одной транзакцией записывает победителей, стирает признаки устройств и переходит к публикации.
+
+    False — победителей уже записал другой процесс (например, старая копия бота во время обновления).
+    """
+    result = await session.execute(
+        update(Giveaway).where(Giveaway.id == giveaway_id, Giveaway.stage == Stage.DRAWING)
+        .values(stage=Stage.POSTING, stage_at=utcnow(), disqualified=disqualified)
+    )
+    if not result.rowcount:  # type: ignore[attr-defined]
+        await session.rollback()
+        return False
+    if winner_ids:
+        await session.execute(
+            update(Participant)
+            .where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id.in_(winner_ids))
+            .values(is_winner=True)
+        )
+    await wipe_signals(session, giveaway_id)
+    return True
+
+
+async def touch_stage(session: AsyncSession, giveaway_id: int) -> None:
+    """«Я ещё работаю»: другой процесс не подхватит розыгрыш, пока отметка свежая."""
+    await session.execute(
+        update(Giveaway).where(Giveaway.id == giveaway_id, Giveaway.stage.is_not(None)).values(stage_at=utcnow())
+    )
+    await session.commit()
+
+
+async def claim_unfinished(session: AsyncSession, idle_since: datetime) -> list[int]:
+    """Забирает розыгрыши, подведение итогов которых оборвалось. Каждый достанется только одному процессу."""
+    stale = (Giveaway.stage.is_not(None), Giveaway.stage_at < idle_since)
+    claimed = []
+    for giveaway_id in list(await session.scalars(select(Giveaway.id).where(*stale).order_by(Giveaway.id))):
+        result = await session.execute(
+            update(Giveaway).where(Giveaway.id == giveaway_id, *stale).values(stage_at=utcnow())
+        )
+        await session.commit()
+        if result.rowcount:  # type: ignore[attr-defined]
+            claimed.append(giveaway_id)
+    return claimed
+
+
+async def list_unnotified(session: AsyncSession, giveaway_id: int, limit: int) -> list[Participant]:
+    return list(await session.scalars(
+        select(Participant).where(
+            Participant.giveaway_id == giveaway_id, Participant.notify_lang.is_not(None), Participant.notified.is_(False),
+        ).order_by(Participant.is_winner.desc(), Participant.id).limit(limit)
+    ))
+
+
+async def mark_notified(session: AsyncSession, participant_id: int) -> None:
+    await session.execute(update(Participant).where(Participant.id == participant_id).values(notified=True))
+    await session.commit()
 
 
 # ---------------------------------------------------------------- participants
@@ -270,17 +356,6 @@ async def list_winners(session: AsyncSession, giveaway_id: int) -> list[Particip
         .order_by(Participant.id)
     )
     return list(result)
-
-
-async def mark_winners(session: AsyncSession, giveaway_id: int, user_tg_ids: Sequence[int]) -> None:
-    if not user_tg_ids:
-        return
-    await session.execute(
-        update(Participant)
-        .where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id.in_(user_tg_ids))
-        .values(is_winner=True)
-    )
-    await session.commit()
 
 
 async def replace_winner(
@@ -420,14 +495,6 @@ async def set_notify_lang(session: AsyncSession, participant: Participant, lang:
     await session.commit()
 
 
-async def joins_since(session: AsyncSession, owner_tg_id: int, since: datetime) -> list[datetime]:
-    """Когда вступали участники во все розыгрыши организатора."""
-    return list(await session.scalars(
-        select(Participant.joined_at).join(Giveaway, Giveaway.id == Participant.giveaway_id)
-        .where(Giveaway.owner_tg_id == owner_tg_id, Participant.joined_at >= since)
-    ))
-
-
 async def list_joined(
     session: AsyncSession, user_tg_id: int, finished_after: datetime, limit: int = 10
 ) -> list[tuple[Giveaway, bool]]:
@@ -454,3 +521,37 @@ async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]
         ).order_by(Participant.id)):
             result.setdefault(p.giveaway_id, []).append(p)
     return result
+
+
+# ---------------------------------------------------------------- удаление данных
+
+
+async def has_active_giveaways(session: AsyncSession, tg_id: int) -> bool:
+    """Идущие или ещё не до конца подведённые розыгрыши организатора."""
+    return await session.scalar(select(Giveaway.id).where(
+        Giveaway.owner_tg_id == tg_id, or_(Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.stage.is_not(None)),
+    ).limit(1)) is not None
+
+
+async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
+    """Стирает всё о человеке. Возвращает активные розыгрыши, где нужно обновить счётчик участников.
+
+    Отказ в участии хранится до конца идущего розыгрыша: иначе удалением данных можно было бы обойти защиту.
+    """
+    active = select(Giveaway.id).where(Giveaway.status == GiveawayStatus.ACTIVE)
+    left = list(await session.scalars(
+        select(Participant.giveaway_id).where(Participant.user_tg_id == tg_id, Participant.giveaway_id.in_(active))
+    ))
+    own = select(Giveaway.id).where(Giveaway.owner_tg_id == tg_id)
+    for table in (Participant, BlockedJoin):
+        await session.execute(delete(table).where(table.giveaway_id.in_(own)))
+    await session.execute(delete(Giveaway).where(Giveaway.owner_tg_id == tg_id))
+    await session.execute(delete(Participant).where(Participant.user_tg_id == tg_id))
+    await session.execute(update(Participant).where(Participant.similar_to == tg_id).values(similar_to=None))
+    await session.execute(delete(BlockedJoin).where(
+        BlockedJoin.user_tg_id == tg_id, BlockedJoin.giveaway_id.not_in(active)))
+    await session.execute(update(BlockedJoin).where(BlockedJoin.match_user_id == tg_id).values(match_user_id=None))
+    await session.execute(delete(Channel).where(Channel.owner_tg_id == tg_id))
+    await session.execute(delete(User).where(User.tg_id == tg_id))
+    await session.commit()
+    return left

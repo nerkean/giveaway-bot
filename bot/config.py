@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     use_webhook: bool = False
     # Заголовок с IP посетителя, если его ставит сам хостинг (Render за Cloudflare — CF-Connecting-IP).
     client_ip_header: str | None = None
+    # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.
+    support_contact: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.
     webapp_auth_ttl: int = 86400
 

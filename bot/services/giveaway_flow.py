@@ -18,7 +18,12 @@ from bot.database import crud
 from bot.database.models import Channel, Giveaway, GiveawayStatus
 from bot.i18n import t
 from bot.services.antifraud import Protection
-from bot.services.giveaway_post import publish_post, render_post, resolve_channel_refs
+from bot.services.giveaway_post import (
+    counter_updater,
+    publish_post,
+    render_post,
+    resolve_channel_refs,
+)
 from bot.services.scheduler import schedule_finish
 from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import CAPTION_MAX_LEN, TEXT_MAX_LEN, visible_len, visible_text
@@ -162,3 +167,13 @@ async def publish_giveaway(
     schedule_finish(bot, giveaway)
     logger.info("Giveaway #%s published in %s (msg %s), ends %s", giveaway.id, channel_chat_id, post.message_id, end_at)
     return giveaway
+
+
+async def erase_user(bot: Bot, session: AsyncSession, tg_id: int) -> bool:
+    """Удаляет все данные человека. False — у него есть незавершённый розыгрыш, а участники ждут итогов."""
+    if await crud.has_active_giveaways(session, tg_id):
+        return False
+    for giveaway_id in await crud.delete_user_data(session, tg_id):
+        counter_updater.request(bot, giveaway_id)
+    logger.info("User data was deleted on request")
+    return True

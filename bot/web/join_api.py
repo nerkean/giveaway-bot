@@ -92,6 +92,7 @@ async def join_view(request: web.Request) -> web.Response:
         "channel": channel.title if channel else "",
         "status": giveaway.status,
         "open": _is_open(giveaway),
+        "drawing": giveaway.is_drawing,
         "end_at": ensure_utc(giveaway.end_at).isoformat(),
         "participants": count,
         "winners_count": giveaway.winners_count,

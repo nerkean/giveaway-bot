@@ -250,6 +250,19 @@ def participate_kb(lang: str, giveaway_id: int, count: int, url: str | None = No
     return kb.as_markup()
 
 
+def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    if confirm:
+        kb.button(text=t(lang, "kb.privacy_confirm"), callback_data=MenuCb(action="privacy_delete"))
+        kb.button(text=t(lang, "kb.cancel"), callback_data=MenuCb(action="main"))
+    else:
+        if settings.public_url:
+            kb.button(text=t(lang, "kb.privacy_more"), url=settings.public_url.rstrip("/") + "/app/privacy.html")
+        kb.button(text=t(lang, "kb.privacy_delete"), callback_data=MenuCb(action="privacy_ask"))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
 def results_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.results"), url=url)

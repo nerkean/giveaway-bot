@@ -6,6 +6,7 @@ from bot.handlers import (
     giveaway_create,
     giveaway_manage,
     giveaway_participate,
+    privacy,
     start,
 )
 
@@ -14,6 +15,7 @@ def get_routers() -> list[Router]:
     # start — первым: /start и /cancel должны срабатывать в любом FSM-состоянии.
     return [
         start.router,
+        privacy.router,
         giveaway_participate.router,
         channels.router,
         giveaway_create.router,

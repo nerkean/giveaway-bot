@@ -51,7 +51,7 @@
         { k: "three", n: "Три везунчика", d: "3 победителя · 3 дня", w: 3, h: 72, t: "🏆 <b>Три приза, три победителя!</b>\n\n1. …\n2. …\n3. …\n\nЖми «Участвовать» и зови друзей." },
         { k: "big", n: "Большой розыгрыш", d: "5 победителей · неделя", w: 5, h: 168, t: "🎉 <b>Большой розыгрыш!</b>\n\nГлавный приз: …\nЕщё четырём победителям: …\n\nИтоги через неделю. Удачи!" }],
       repeat: "Повторить", photo_reused: "Фото из прошлого розыгрыша", repeat_fail: "Не смогла открыть прошлый розыгрыш",
-      drum_wait: "Мешаю имена…", drum_one: "Победитель", drum_many: "Победители", drum_none: "Победителей нет: условия никто не выполнил", drum_ok: "Мур, отлично!",
+      drum_wait: "Мешаю имена…", drawing: "Подвожу итоги…", data_link: "Какие данные я храню", data_del: "Удалить мои данные", data_ask: "Удалить профиль, каналы, розыгрыши и участие, в том числе выигрыши? Вернуть это нельзя.", data_done: "Готово, я всё забыла", drum_one: "Победитель", drum_many: "Победители", drum_none: "Победителей нет: условия никто не выполнил", drum_ok: "Мур, отлично!",
       j_invite: "Позвать друзей", j_invite_text: "Смотри, тут розыгрыш. Я уже участвую!", j_notify: "Сообщить об итогах", j_notify_on: "Напишу тебе об итогах", j_no_access: "Без разрешения я не смогу тебе написать.",
       next_up: "Ближайшие итоги", others: "Ещё идут", done_title: "Завершённые", people_total: "Участников всего",
       steps: ["Пост", "Условия", "Итоги", "Проверка"], next: "Дальше",
@@ -152,7 +152,7 @@
         { k: "three", n: "Lucky three", d: "3 winners · 3 days", w: 3, h: 72, t: "🏆 <b>Three prizes, three winners!</b>\n\n1. …\n2. …\n3. …\n\nTap “Join” and bring your friends." },
         { k: "big", n: "Big giveaway", d: "5 winners · 1 week", w: 5, h: 168, t: "🎉 <b>Big giveaway!</b>\n\nMain prize: …\nFour more winners get: …\n\nResults in a week. Good luck!" }],
       repeat: "Repeat", photo_reused: "Photo from the last giveaway", repeat_fail: "I couldn't open the past giveaway",
-      drum_wait: "Shuffling the names…", drum_one: "The winner", drum_many: "The winners", drum_none: "No winners: nobody met the conditions", drum_ok: "Purr-fect!",
+      drum_wait: "Shuffling the names…", drawing: "Picking the winners…", data_link: "What data I store", data_del: "Delete my data", data_ask: "Delete your profile, channels, giveaways and entries, including prizes you won? This can't be undone.", data_done: "Done, all forgotten", drum_one: "The winner", drum_many: "The winners", drum_none: "No winners: nobody met the conditions", drum_ok: "Purr-fect!",
       j_invite: "Invite friends", j_invite_text: "Look, a giveaway. I'm already in!", j_notify: "Message me the results", j_notify_on: "I'll message you the results", j_no_access: "I can't message you without permission.",
       next_up: "Ending next", others: "Also running", done_title: "Finished", people_total: "Total participants",
       steps: ["Post", "Conditions", "Draw", "Review"], next: "Next",
@@ -423,7 +423,13 @@
       <div class="section"><div class="section-title">${esc(L.ideas_title)}<span class="rule"></span></div><div class="ideas">${L.tpl.map((x) =>
         `<a class="idea" href="#/new?t=${x.k}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span>${ICON.arrow}</a>`).join("")}</div></div>
       <div id="done"></div>
-      <button type="button" class="tip" id="tip"><small>${esc(L.tip_title)}</small><span id="tipText"></span><u>${esc(L.tip_next)}</u></button>`);
+      <button type="button" class="tip" id="tip"><small>${esc(L.tip_title)}</small><span id="tipText"></span><u>${esc(L.tip_next)}</u></button>
+      <div class="foot-links"><a href="privacy.html" target="_blank" rel="noopener">${esc(L.data_link)}</a><button type="button" id="wipe">${esc(L.data_del)}</button></div>`);
+    $("#wipe", page).addEventListener("click", async () => {
+      if (!(await confirmBox(L.data_ask))) return;
+      try { await api("DELETE", "/api/me"); haptic("success"); toast(L.data_done); setTimeout(() => tg && tg.close && tg.close(), 1200); }
+      catch (e) { haptic("error"); alertBox(e.message); }
+    });
     API.home = true; // сюда можно вернуться кнопкой «Назад» со страницы участия
     let tipNo = Math.floor(Date.now() / 864e5) % L.tips.length;
     const showTip = () => { $("#tipText", page).textContent = L.tips[tipNo]; };
@@ -845,8 +851,8 @@
 
     function draw() {
       const active = g.status === "active", end = new Date(g.end_at);
-      const mood = active ? (isNew ? "win" : "hero") : g.status === "cancelled" || !g.winners.length ? "sad" : "win";
-      const sayText = active ? (isNew ? L.published : L.say_gw.active) : mood === "win" ? L.say_gw.win : L.say_gw.sad;
+      const mood = g.drawing ? "check" : active ? (isNew ? "win" : "hero") : g.status === "cancelled" || !g.winners.length ? "sad" : "win";
+      const sayText = g.drawing ? L.drawing : active ? (isNew ? L.published : L.say_gw.active) : mood === "win" ? L.say_gw.win : L.say_gw.sad;
       const pill = `<span class="pill ${active ? "live" : g.status === "cancelled" ? "off" : ""}">${esc(active ? L.st_active : g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span>`;
       const action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
       const guard = g.protection !== "off", alarms = g.blocked + g.flagged;
@@ -1017,10 +1023,10 @@
     every(1000, () => { if (g && g.status === "active") { const el = $("#left", page); if (el) el.textContent = fmtLeft(new Date(g.end_at) - Date.now()); } });
     // Живое обновление: счётчик участников и график, пока розыгрыш идёт.
     every(10000, async () => {
-      if (!g || g.status !== "active" || $(".sheet")) return;
+      if (!g || (g.status !== "active" && !g.drawing) || $(".sheet") || $(".drum")) return;
       try {
         const fresh = await api("GET", `/api/giveaways/${id}`);
-        if (fresh.status !== g.status) { g = fresh; draw(); return; }
+        if (fresh.status !== g.status || fresh.drawing !== g.drawing) { g = fresh; draw(); return; }
         const guardChanged = fresh.blocked !== g.blocked || fresh.flagged !== g.flagged;
         if (guardChanged) { loadGuard(); const n = $('[data-n="guard"]', page); if (n) n.textContent = fresh.blocked + fresh.flagged || ""; }
         if (fresh.participants === g.participants) g = fresh;
@@ -1119,6 +1125,7 @@
       let mood = "hero", text = L.j_need, main = [L.j_close, () => tg && tg.close && tg.close()];
       if (blocked) { mood = "sad"; text = blocked; }
       else if (g.status === "cancelled") { mood = "sad"; text = L.j_cancelled; }
+      else if (g.drawing) { mood = "check"; text = L.drawing; }
       else if (g.status === "finished") { mood = g.won ? "win" : g.joined ? "wave" : "hero"; text = g.won ? L.j_won : g.joined ? L.j_lost : L.j_closed; }
       else if (g.removed) { mood = "sad"; text = L.j_removed; }
       else if (g.joined) { mood = "win"; text = L.j_joined; }
@@ -1131,7 +1138,7 @@
           <button type="button" class="tile act" id="invite">${ICON.open}<strong>${esc(L.j_invite)}</strong></button></div>` : "";
       const showConditions = g.open && !g.joined && !g.removed && !blocked;
       $("#kick", page).textContent = g.channel;
-      const winners = g.status === "finished" ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
+      const winners = g.status === "finished" && !g.drawing ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
         ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
       $("#body", page).innerHTML = `${winners}${extras}

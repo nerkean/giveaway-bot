@@ -147,6 +147,8 @@ a.tile:hover, button.tile:hover { border-color: var(--ink); transform: translate
 .tip small { font-size: 13px; color: var(--muted); }
 .tip span { margin: 4px 0 8px; font-size: 16px; font-weight: 500; line-height: 1.4; }
 .tip u { font-size: 13px; text-underline-offset: 3px; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 28px; }
+.foot-links a, .foot-links button { padding: 10px 0; border: 0; background: none; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- барабан */
 .drum { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;

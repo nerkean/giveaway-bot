@@ -6,7 +6,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramNetworkError,
+    TelegramRetryAfter,
+    TelegramServerError,
+)
 from aiogram.types import InlineKeyboardMarkup, InputFile, Message, ReplyParameters
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -188,6 +194,8 @@ async def _reply_in_channel(
             return message.message_id
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
+        except (TelegramNetworkError, TelegramServerError):
+            raise  # Telegram временно недоступен: это не отказ, шаг повторят позже
         except TelegramAPIError as error:
             logger.warning("Cannot post to the channel of giveaway #%s: %s", giveaway.id, error)
             return None
@@ -241,7 +249,11 @@ async def publish_reroll(
         lang, "results.reroll",
         old=user_mention(old.user_tg_id, old.username, lang), new=user_mention(new.user_tg_id, new.username, lang),
     )
-    return await _reply_in_channel(bot, giveaway, text) is not None
+    try:
+        return await _reply_in_channel(bot, giveaway, text) is not None
+    except TelegramAPIError as error:
+        logger.warning("Cannot announce the new winner of giveaway #%s: %s", giveaway.id, error)
+        return False
 
 
 class CounterUpdater:
