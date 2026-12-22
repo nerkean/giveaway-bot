@@ -43,11 +43,6 @@ def app_url(path: str = "") -> str | None:
     return settings.public_url.rstrip("/") + "/app/" + path
 
 
-def connect_channel_url(bot_username: str) -> str:
-    """Ссылка «добавить бота админом в канал» с нужными правами."""
-    return f"https://t.me/{bot_username}?startchannel&admin=post_messages+invite_users"
-
-
 def main_menu_kb(lang: str, is_admin: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     if url := app_url():
@@ -70,11 +65,10 @@ def back_to_menu_kb(lang: str) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------- channels
 
 
-def channels_kb(lang: str, channels: Sequence[Channel], bot_username: str) -> InlineKeyboardMarkup:
+def channels_kb(lang: str, channels: Sequence[Channel]) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for channel in channels:
         kb.button(text=f"🗑 {channel.title}", callback_data=ChannelCb(action="del", channel_id=channel.id))
-    kb.button(text=t(lang, "kb.add_channel_one_tap"), url=connect_channel_url(bot_username))
     kb.button(text=t(lang, "kb.add_channel"), callback_data=ChannelCb(action="add"))
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(1)
@@ -90,21 +84,21 @@ def _admin_rights(**granted: bool) -> ChatAdministratorRights:
 PICK_CHANNEL_ID, PICK_GROUP_ID = 1, 2
 
 
-def pick_chat_kb(lang: str) -> ReplyKeyboardMarkup:
+def pick_channel_button(lang: str) -> KeyboardButton:
     """Системный выбор канала: Telegram покажет только те, где человек админ, и сам выдаст боту права."""
     rights = _admin_rights(can_invite_users=True, can_post_messages=True)
-    group_rights = _admin_rights(can_invite_users=True)
+    return KeyboardButton(text=t(lang, "kb.pick_channel"), request_chat=KeyboardButtonRequestChat(
+        request_id=PICK_CHANNEL_ID, chat_is_channel=True,
+        user_administrator_rights=rights, bot_administrator_rights=rights))
+
+
+def pick_chat_kb(lang: str) -> ReplyKeyboardMarkup:
+    rights = _admin_rights(can_invite_users=True)
+    group = KeyboardButton(text=t(lang, "kb.pick_group"), request_chat=KeyboardButtonRequestChat(
+        request_id=PICK_GROUP_ID, chat_is_channel=False,
+        user_administrator_rights=rights, bot_administrator_rights=rights))
     return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text=t(lang, "kb.pick_channel"), request_chat=KeyboardButtonRequestChat(
-                request_id=PICK_CHANNEL_ID, chat_is_channel=True,
-                user_administrator_rights=rights, bot_administrator_rights=rights))],
-            [KeyboardButton(text=t(lang, "kb.pick_group"), request_chat=KeyboardButtonRequestChat(
-                request_id=PICK_GROUP_ID, chat_is_channel=False,
-                user_administrator_rights=group_rights, bot_administrator_rights=group_rights))],
-        ],
-        resize_keyboard=True,
-        one_time_keyboard=True,
+        keyboard=[[pick_channel_button(lang)], [group]], resize_keyboard=True, one_time_keyboard=True
     )
 
 
@@ -114,9 +108,8 @@ def cancel_add_channel_kb(lang: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def no_channels_kb(lang: str, bot_username: str) -> InlineKeyboardMarkup:
+def no_channels_kb(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    kb.button(text=t(lang, "kb.add_channel_one_tap"), url=connect_channel_url(bot_username))
     kb.button(text=t(lang, "kb.connect_channel"), callback_data=ChannelCb(action="add"))
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(1)

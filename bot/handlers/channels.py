@@ -55,7 +55,7 @@ async def _channels_overview(
         text = t(lang, "channels.list", channels=lines)
     else:
         text = t(lang, "channels.empty")
-    return text, channels_kb(lang, channels, (await bot.me()).username or "")
+    return text, channels_kb(lang, channels)
 
 
 @router.message(Command("channels"))
@@ -213,12 +213,12 @@ async def on_channel_input(
     await _report_connected(message, session, state, bot, lang, key, title)
 
 
-# ---------------------------------------------------------------- подключение в одно касание
+# ---------------------------------------------------------------- бота добавили в настройках канала
 
 
 @router.my_chat_member(F.chat.type.in_(ALLOWED_CHAT_TYPES))
 async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot) -> None:
-    """Бота сделали админом канала/группы (например, по ссылке «Подключить в одно касание»).
+    """Бота сделали админом канала/группы (вручную, в настройках канала).
 
     Канал подключается тому, кто выдал права, — если у бота хватает прав и этот человек
     сам администратор. Об итоге бот пишет ему в личку.

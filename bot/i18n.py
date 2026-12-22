@@ -43,7 +43,6 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.to_menu": {"ru": "⬅️ В меню", "en": "⬅️ Menu"},
     "kb.add_channel": {"ru": "➕ Подключить канал", "en": "➕ Connect a channel"},
     "kb.open_app": {"ru": "🐾 Открыть приложение", "en": "🐾 Open the app"},
-    "kb.add_channel_one_tap": {"ru": "⚡ Подключить в одно касание", "en": "⚡ Connect in one tap"},
     "kb.pick_channel": {"ru": "📢 Выбрать канал", "en": "📢 Choose a channel"},
     "kb.pick_group": {"ru": "👥 Выбрать группу", "en": "👥 Choose a group"},
     "kb.connect_channel": {"ru": "📢 Подключить канал", "en": "📢 Connect a channel"},
@@ -395,6 +394,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "wa.photo_or_skip": {"ru": "Жду фото или кнопку «Без фото».", "en": "I'm waiting for a photo or the “No photo” button."},
 
+    "api.start_first": {"ru": "Сначала напиши мне в чат /start, а потом вернись сюда.", "en": "Send me /start in the chat first, then come back here."},
     "api.bad_photo": {"ru": "Нужна картинка JPG, PNG или WebP.", "en": "Please use a JPG, PNG or WebP image."},
     "api.photo_too_big": {"ru": "Картинка больше 10 МБ.", "en": "The image is larger than 10 MB."},
 

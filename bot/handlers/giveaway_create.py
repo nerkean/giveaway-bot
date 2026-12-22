@@ -91,8 +91,7 @@ async def _start_creation(user: User, state: FSMContext, session: AsyncSession, 
     await state.clear()
 
     if not channels:
-        bot_username = (await bot.me()).username or ""
-        await mascot.send(bot, user.id, "hero", t(lang, "create.need_channel"), no_channels_kb(lang, bot_username))
+        await mascot.send(bot, user.id, "hero", t(lang, "create.need_channel"), no_channels_kb(lang))
         return
 
     if url := app_url("?p=new"):

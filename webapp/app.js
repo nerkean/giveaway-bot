@@ -91,8 +91,8 @@
       // каналы
       ch_sub: "Каналы, где можно проводить розыгрыши и требовать подписку.",
       connect: "⚡ Подключить канал в одно касание",
-      connect_hint: "Telegram предложит выбрать канал и выдать мне права. Я подключу его сам и напишу тебе в чат.",
-      connect_alt: "Канал не появился?", connect_chat: "Подключить через чат",
+      connect_hint: "Telegram покажет твои каналы и выдаст мне права. Как только подключу, канал появится здесь.",
+      connect_alt: "Канал не появился?", connect_chat: "Подключить через чат", pick_sent: "Кнопка выбора ждёт в чате",
       remove: "Отключить", confirm_remove: (t) => `Отключить канал «${t}»?`, removed: "Канал отключён",
       no_channels: "Подключённых каналов пока нет.",
       // участие
@@ -172,8 +172,8 @@
       say_gw: { active: "Watching the participants", win: "Drawn fairly, paw on heart!", sad: "This giveaway didn't happen." },
       ch_sub: "Channels where you can run giveaways and require subscriptions.",
       connect: "⚡ Connect a channel in one tap",
-      connect_hint: "Telegram will ask you to pick a channel and grant me rights. I'll connect it and message you.",
-      connect_alt: "Channel didn't show up?", connect_chat: "Connect in chat",
+      connect_hint: "Telegram will list your channels and grant me the rights. The channel appears here once I connect it.",
+      connect_alt: "Channel didn't show up?", connect_chat: "Connect in chat", pick_sent: "The picker is waiting in the chat",
       remove: "Disconnect", confirm_remove: (t) => `Disconnect “${t}”?`, removed: "Channel disconnected",
       no_channels: "No connected channels yet.",
       j_loading: "Checking out this giveaway…", j_need: "Subscribe to the channels and I'll sign you up.", j_ready: "All done! Tap “Join”.",
@@ -887,14 +887,14 @@
   async function pageChannels() {
     const page = mount(`${sceneHtml(esc(L.channels))}<div class="grid2" id="list"><div class="skel"></div><div class="skel"></div></div>
       <p class="hint">${esc(L.connect_hint)}</p>
-      <p class="hint">${esc(L.connect_alt)} <a href="https://t.me/${esc(API.me.bot)}?start=connect" id="viaChat">${esc(L.connect_chat)}</a></p>`);
-    $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); openTg(e.currentTarget.href); });
+      <p class="hint">${esc(L.connect_alt)} <a href="#" id="viaChat">${esc(L.connect_chat)}</a></p>`);
+    $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); pickInChat().catch((err) => alertBox(err.message)); });
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero");
-    let count = -1;
+    let count = -1, poll = null;
     async function load() {
       const chans = await api("GET", "/api/channels");
-      if (count >= 0 && chans.length > count) { haptic("success"); cat.setMood("win", say, L.ch_new); }
-      else cat.setMood("hero", say, L.ch_say(chans.length));
+      if (count >= 0 && chans.length > count) { clearInterval(poll); haptic("success"); cat.setMood("win", say, L.ch_new); }
+      else if (chans.length !== count) cat.setMood("hero", say, L.ch_say(chans.length));
       count = chans.length;
       $("#list", page).innerHTML = chans.map((c) => `<div class="tile chan-tile"><div class="avatar fill">${initial(c.title)}</div>
           <button type="button" class="tile-x" data-del="${c.id}" data-title="${esc(c.title)}" aria-label="${esc(L.remove)}">${ICON.close}</button>
@@ -907,11 +907,29 @@
         catch (e) { alertBox(e.message); }
       }));
     }
-    function connect() {
-      openTg(API.me.connect_link);
-      // После возврата из выбора канала — обновляем список несколько раз, пока бот его подключает.
-      let n = 0; const id = setInterval(() => { n++; load().catch(() => {}); if (n > 20) clearInterval(id); }, 3000);
-      onLeave(() => clearInterval(id));
+    // Бот подключает канал, когда получит выбор от Telegram, — ждём его в списке.
+    function waitForChannel() {
+      let n = 0; clearInterval(poll);
+      poll = setInterval(() => { if (++n > 20) clearInterval(poll); load().catch(() => {}); }, 2000);
+    }
+    onLeave(() => clearInterval(poll));
+    async function pickInChat(done) {
+      if (!done) await api("POST", "/api/channels/pick?chat=1");
+      toast(L.pick_sent);
+      setTimeout(() => tg && tg.close && tg.close(), 900);
+    }
+    async function connect() {
+      const btn = $("#connect", page); btn.disabled = true;
+      try {
+        // Системный выбор канала прямо в приложении; в старых версиях Telegram — тот же выбор в чате.
+        if (tg && typeof tg.requestChat === "function") {
+          const { id } = await api("POST", "/api/channels/pick");
+          if (!id) return await pickInChat(true);
+          try { tg.requestChat(id, (ok) => { if (ok !== false) waitForChannel(); }); return; } catch (e) {}
+        }
+        await pickInChat();
+      } catch (e) { alertBox(e.message); }
+      finally { btn.disabled = false; }
     }
     const refresh = () => { if (!document.hidden) load().catch(() => {}); };
     document.addEventListener("visibilitychange", refresh);

@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, User
 from aiohttp import BodyPartReader, web
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
+from bot.keyboards.inline import pick_channel_button, pick_chat_kb
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason
 from bot.services.giveaway_flow import (
@@ -65,11 +67,6 @@ def _iso(value: datetime | None) -> str | None:
 def _plain(text: str, limit: int = 120) -> str:
     plain = " ".join(visible_text(text).split())
     return plain if len(plain) <= limit else plain[: limit - 1] + "…"
-
-
-def connect_link(bot_username: str) -> str:
-    """Ссылка «добавить бота в канал админом» с нужными правами — Telegram сам предложит выбрать канал."""
-    return f"https://t.me/{bot_username}?startchannel&admin=post_messages+invite_users"
 
 
 async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway | None:
@@ -164,7 +161,6 @@ async def me(request: web.Request) -> web.Response:
         "max_winners": settings.max_winners,
         "bot": bot_username,
         "signature": not premium,
-        "connect_link": connect_link(bot_username),
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
@@ -176,6 +172,25 @@ async def channels_list(request: web.Request) -> web.Response:
     async with session_maker() as session:
         channels = await crud.list_channels(session, _user(request).id)
     return web.json_response([{"id": c.id, "title": c.title, "username": c.username} for c in channels])
+
+
+@routes.post("/api/channels/pick")
+async def channels_pick(request: web.Request) -> web.Response:
+    """Системный выбор канала. Возвращает id кнопки для WebApp.requestChat, а с ?chat=1 (или если
+    подготовить её не вышло) присылает кнопки выбора в чат. Ответ Telegram ловит on_chat_shared."""
+    bot, user, lang = _bot(request), _user(request), request["lang"]
+    if not request.query.get("chat"):
+        try:
+            prepared = await bot.save_prepared_keyboard_button(user.id, pick_channel_button(lang))
+            return web.json_response({"id": prepared.id})
+        except TelegramAPIError as error:
+            logger.warning("Cannot prepare the channel picker: %s", error)
+    try:
+        await bot.send_message(user.id, t(lang, "channels.pick"), reply_markup=pick_chat_kb(lang))
+    except TelegramAPIError as error:
+        logger.info("Cannot send the channel picker: %s", error)
+        return json_error(409, t(lang, "api.start_first"))
+    return web.json_response({"id": None})
 
 
 @routes.delete("/api/channels/{cid}")
