@@ -2,7 +2,7 @@
 import html
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from aiogram import Bot
@@ -18,7 +18,7 @@ from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
 from bot.services import scheduler as gw_scheduler
-from bot.services.antifraud import Protection, Reason
+from bot.services.antifraud import Protection, Reason, giveaway_code
 from bot.services.giveaway_flow import (
     MAX_DURATION,
     MIN_DURATION,
@@ -129,6 +129,9 @@ async def _giveaway_json(
                 {"title": channels[c].title if c in channels else str(c), "username": channels[c].username if c in channels else None}
                 for c in giveaway.required_channels
             ],
+            # для «Повторить»: те же каналы, если они ещё подключены
+            "channel_id": channels[giveaway.channel_id].id if giveaway.channel_id in channels else None,
+            "required_ids": [channels[c].id for c in giveaway.required_channels if c in channels],
             "winners": [_participant_json(w) for w in winners],
             "timeline": _timeline(giveaway, joins),
             "protection": giveaway.protection,
@@ -213,8 +216,45 @@ async def giveaways_list(request: web.Request) -> web.Response:
     async with session_maker() as session:
         giveaways = await crud.list_owner_giveaways(session, _user(request).id, limit=50)
         counts = await crud.count_participants_bulk(session, [g.id for g in giveaways])
-        items = [await _giveaway_json(session, bot, g, counts.get(g.id, 0)) for g in giveaways]
+        winners = await crud.winners_by_giveaway(session, [g.id for g in giveaways])
+        items = [
+            {**await _giveaway_json(session, bot, g, counts.get(g.id, 0)),
+             "winners": [_participant_json(w) for w in winners.get(g.id, [])[:5]]}
+            for g in giveaways
+        ]
     return web.json_response(items)
+
+
+@routes.get("/api/home")
+async def home(request: web.Request) -> web.Response:
+    """Главная: участники за неделю по дням и розыгрыши, где участвует сам человек.
+
+    tz — смещение часового пояса в минутах (как getTimezoneOffset), чтобы дни совпадали с местными.
+    """
+    user = _user(request)
+    try:
+        offset = timedelta(minutes=max(-840, min(840, int(request.query.get("tz", 0)))))
+    except ValueError:
+        return json_error(400, "bad tz")
+    now = utcnow()
+    today = (now - offset).date()
+    async with session_maker() as session:
+        joins = await crud.joins_since(session, user.id, now - timedelta(days=8))
+        joined = await crud.list_joined(session, user.id, now - timedelta(days=7))
+        rows = []
+        for giveaway, won in joined:
+            channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+            channel = channels.get(giveaway.channel_id)
+            rows.append({
+                "code": giveaway_code(giveaway.id), "preview": _plain(giveaway.text, 80), "status": giveaway.status,
+                "end_at": _iso(giveaway.end_at), "won": won, "channel": channel.title if channel else "",
+            })
+    week = [0] * 7
+    for moment in joins:
+        ago = (today - (ensure_utc(moment) - offset).date()).days
+        if 0 <= ago < 7:
+            week[6 - ago] += 1
+    return web.json_response({"week": week, "joined": rows})
 
 
 @routes.get("/api/giveaways/{gid}")
@@ -277,8 +317,15 @@ async def giveaway_create(request: web.Request) -> web.Response:
             return json_error(400, t(lang, "wa.bad_data"))
 
     async with session_maker() as session:
+        # «Повторить» розыгрыш: фото берём из прошлого, если он принадлежит этому же человеку.
+        reused: str | None = None
+        source = payload.get("pf") if isinstance(payload, dict) else None
+        if photo is None and type(source) is int:
+            previous = await crud.get_giveaway(session, source)
+            if previous and previous.owner_tg_id == user.id:
+                reused = previous.photo_file_id
         try:
-            form = await validate_form(payload, session, user.id, lang, with_photo=photo is not None)
+            form = await validate_form(payload, session, user.id, lang, with_photo=bool(photo or reused))
         except FormError as error:
             return json_error(400, str(error))
         await crud.upsert_user(session, user.id, user.username, user.first_name)
@@ -287,12 +334,27 @@ async def giveaway_create(request: web.Request) -> web.Response:
             giveaway = await publish_giveaway(
                 bot, session,
                 owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
-                winners=form.winners, end_at=form.end_at, required=required, photo=photo,
+                winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
                 protection=form.protection,
             )
         except PublishError as error:
             return json_error(502, t(lang, "create.publish_failed", error=html.escape(str(error))))
         return web.json_response(await _giveaway_json(session, bot, giveaway, 0), status=201)
+
+
+@routes.get("/api/giveaways/{gid}/photo")
+async def giveaway_photo(request: web.Request) -> web.Response:
+    """Фото розыгрыша для «Повторить». Файл хранит Telegram, отдаём его только владельцу."""
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None or not giveaway.photo_file_id:
+        return json_error(404, t(request["lang"], "manage.not_found"))
+    try:
+        data = await _bot(request).download(giveaway.photo_file_id)
+    except TelegramAPIError as error:
+        logger.info("Cannot download a photo: %s", error)
+        return json_error(502, "photo")
+    return web.Response(body=data.read() if data else b"", content_type="image/jpeg")
 
 
 @routes.patch("/api/giveaways/{gid}")

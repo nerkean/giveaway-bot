@@ -410,3 +410,47 @@ async def wipe_signals(session: AsyncSession, giveaway_id: int) -> None:
         .values(device_hash=None, fp_hash=None, ip_hash=None)
     )
     await session.commit()
+
+
+# ---------------------------------------------------------------- главная Mini App
+
+
+async def set_notify_lang(session: AsyncSession, participant: Participant, lang: str) -> None:
+    participant.notify_lang = lang
+    await session.commit()
+
+
+async def joins_since(session: AsyncSession, owner_tg_id: int, since: datetime) -> list[datetime]:
+    """Когда вступали участники во все розыгрыши организатора."""
+    return list(await session.scalars(
+        select(Participant.joined_at).join(Giveaway, Giveaway.id == Participant.giveaway_id)
+        .where(Giveaway.owner_tg_id == owner_tg_id, Participant.joined_at >= since)
+    ))
+
+
+async def list_joined(
+    session: AsyncSession, user_tg_id: int, finished_after: datetime, limit: int = 10
+) -> list[tuple[Giveaway, bool]]:
+    """Розыгрыши, где человек участвует: идущие и недавно завершённые. Второе значение — победил ли."""
+    rows = await session.execute(
+        select(Giveaway, Participant.is_winner).join(Participant, Participant.giveaway_id == Giveaway.id)
+        .where(
+            Participant.user_tg_id == user_tg_id,
+            or_(
+                Giveaway.status == GiveawayStatus.ACTIVE,
+                (Giveaway.status == GiveawayStatus.FINISHED) & (Giveaway.end_at >= finished_after),
+            ),
+        )
+        .order_by(Giveaway.end_at).limit(limit)
+    )
+    return [(giveaway, bool(won)) for giveaway, won in rows.all()]
+
+
+async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]) -> dict[int, list[Participant]]:
+    result: dict[int, list[Participant]] = {}
+    if giveaway_ids:
+        for p in await session.scalars(select(Participant).where(
+            Participant.giveaway_id.in_(giveaway_ids), Participant.is_winner.is_(True)
+        ).order_by(Participant.id)):
+            result.setdefault(p.giveaway_id, []).append(p)
+    return result

@@ -95,6 +95,8 @@ class Giveaway(Base):
     owner_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger)
     message_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Сообщение с итогами — ответ на пост розыгрыша.
+    results_message_id: Mapped[int | None] = mapped_column(BigInteger)
     text: Mapped[str] = mapped_column(Text)
     photo_file_id: Mapped[str | None] = mapped_column(String(256))
     winners_count: Mapped[int] = mapped_column(Integer)
@@ -126,6 +128,8 @@ class Participant(Base):
     ip_hash: Mapped[str | None] = mapped_column(String(32))
     # Похож на другого участника (его ID) — подсказка организатору, не блокировка.
     similar_to: Mapped[int | None] = mapped_column(BigInteger)
+    # Язык личного сообщения об итогах; пусто — человек о нём не просил.
+    notify_lang: Mapped[str | None] = mapped_column(String(8))
 
 
 class BlockedJoin(Base):

@@ -30,6 +30,8 @@ _ADDED_COLUMNS = [
     ("participants", "fp_hash", "VARCHAR(32)"),
     ("participants", "ip_hash", "VARCHAR(32)"),
     ("participants", "similar_to", "BIGINT"),
+    ("participants", "notify_lang", "VARCHAR(8)"),
+    ("giveaways", "results_message_id", "BIGINT"),
 ]
 
 

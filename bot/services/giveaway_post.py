@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
-from aiogram.types import InlineKeyboardMarkup, InputFile, Message
+from aiogram.types import InlineKeyboardMarkup, InputFile, Message, ReplyParameters
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
@@ -15,12 +15,13 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
-from bot.keyboards.inline import participate_kb
+from bot.keyboards.inline import participate_kb, results_kb
 from bot.services.antifraud import giveaway_code
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
     TEXT_MAX_LEN,
     is_not_modified,
+    post_link,
     user_mention,
     visible_len,
 )
@@ -76,11 +77,14 @@ def post_limit(giveaway: Giveaway) -> int:
     return CAPTION_MAX_LEN if giveaway.photo_file_id else TEXT_MAX_LEN
 
 
-def results_block(lang: str, winners: Sequence[Participant]) -> str:
+def results_text(lang: str, winners: Sequence[Participant], participants: int) -> str:
+    """Сообщение с итогами — ответ на пост розыгрыша."""
     if not winners:
-        return t(lang, "post.finished_no_winners")
-    lines = [f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(winners, start=1)]
-    return t(lang, "post.finished_winners") + "\n".join(lines)
+        return t(lang, "results.nobody")
+    names = [user_mention(w.user_tg_id, w.username, lang) for w in winners]
+    key = "results.one" if len(names) == 1 else "results.many"
+    lines = names if len(names) == 1 else [f"{i}. {name}" for i, name in enumerate(names, start=1)]
+    return t(lang, key, winners="\n".join(lines), participants=participants)
 
 
 def render_post(
@@ -88,8 +92,7 @@ def render_post(
     refs: Sequence[ChannelRef],
     bot_username: str,
     *,
-    winners: Sequence[Participant] | None = None,
-    results_override: str | None = None,
+    results: str | None = None,
 ) -> str:
     """Собирает HTML поста. Блок итогов зависит от статуса розыгрыша."""
     lang = giveaway.lang or "ru"
@@ -100,7 +103,7 @@ def render_post(
         t(lang, "post.summary", winners=giveaway.winners_count, end=fmt_dt(giveaway.end_at)),
     ]
     if giveaway.status == GiveawayStatus.FINISHED:
-        parts.append(results_override or results_block(lang, winners or []))
+        parts.append(results or t(lang, "post.finished"))
     elif giveaway.status == GiveawayStatus.CANCELLED:
         parts.append(t(lang, "post.cancelled"))
     text = "\n\n".join(parts)
@@ -170,33 +173,75 @@ async def edit_post(
     return False
 
 
-async def show_results(
-    bot: Bot, giveaway: Giveaway, refs: Sequence[ChannelRef], bot_username: str, winners: Sequence[Participant]
-) -> bool:
-    """Публикует итоги в посте (кнопка участия убирается).
+async def _reply_in_channel(
+    bot: Bot, giveaway: Giveaway, text: str, markup: InlineKeyboardMarkup | None = None
+) -> int | None:
+    """Новое сообщение ответом на пост розыгрыша. None — если Telegram не дал отправить."""
+    assert giveaway.message_id is not None
+    for _ in range(3):
+        try:
+            message = await bot.send_message(
+                chat_id=giveaway.channel_id, text=text, reply_markup=markup,
+                # Пост могли удалить — итоги всё равно публикуем, просто без ответа.
+                reply_parameters=ReplyParameters(message_id=giveaway.message_id, allow_sending_without_reply=True),
+            )
+            return message.message_id
+        except TelegramRetryAfter as error:
+            await asyncio.sleep(error.retry_after)
+        except TelegramAPIError as error:
+            logger.warning("Cannot post to the channel of giveaway #%s: %s", giveaway.id, error)
+            return None
+    return None
 
-    Если итоги не помещаются в лимит подписи/текста — в посте остаётся короткая
-    пометка, а список победителей уходит отдельным сообщением-ответом.
+
+async def _results_markup(bot: Bot, giveaway: Giveaway) -> InlineKeyboardMarkup | None:
+    if not settings.public_url:
+        return None
+    return results_kb(giveaway.lang or "ru", await join_link(bot, giveaway.id))
+
+
+async def publish_results(
+    bot: Bot, giveaway: Giveaway, refs: Sequence[ChannelRef], channel_username: str | None,
+    winners: Sequence[Participant], participants: int,
+) -> tuple[bool, int | None]:
+    """Итоги новым сообщением в ответ на пост, а сам пост помечается завершённым со ссылкой на них.
+
+    Возвращает (обновлён ли пост, id сообщения с итогами). Если отправить сообщение не вышло,
+    победители вписываются прямо в пост, чтобы итоги не пропали.
     """
-    full_text = render_post(giveaway, refs, bot_username, winners=winners)
-    if visible_len(full_text) <= post_limit(giveaway):
-        return await edit_post(bot, giveaway, full_text)
+    lang = giveaway.lang or "ru"
+    bot_username = (await bot.me()).username or ""
+    text = results_text(lang, winners, participants)
+    results_id = await _reply_in_channel(bot, giveaway, text, await _results_markup(bot, giveaway))
+    if results_id:
+        link = post_link(giveaway.channel_id, results_id, channel_username)
+        status = t(lang, "post.finished_link", link=link)
+    else:
+        status = text
+    post = render_post(giveaway, refs, bot_username, results=status)
+    if visible_len(post) > post_limit(giveaway):  # не помещается — оставляем короткую пометку
+        post = render_post(giveaway, refs, bot_username)
+    return await edit_post(bot, giveaway, post), results_id
 
-    short = render_post(
-        giveaway, refs, bot_username,
-        results_override=t(giveaway.lang or "ru", "post.results_below"),
-    )
-    edited = await edit_post(bot, giveaway, short)
+
+async def publish_reroll(
+    bot: Bot, giveaway: Giveaway, old: Participant, new: Participant,
+    winners: Sequence[Participant], participants: int,
+) -> bool:
+    """Замена победителя: правим сообщение с итогами и пишем о замене новым ответом на пост."""
+    lang = giveaway.lang or "ru"
     try:
-        await bot.send_message(
-            chat_id=giveaway.channel_id,
-            text=results_block(giveaway.lang or "ru", winners),
-            reply_to_message_id=giveaway.message_id,
+        await bot.edit_message_text(
+            results_text(lang, winners, participants), chat_id=giveaway.channel_id,
+            message_id=giveaway.results_message_id, reply_markup=await _results_markup(bot, giveaway),
         )
     except TelegramAPIError as error:
-        logger.warning("Cannot send results message for giveaway #%s: %s", giveaway.id, error)
-        return False
-    return edited
+        logger.warning("Cannot edit results of giveaway #%s: %s", giveaway.id, error)
+    text = t(
+        lang, "results.reroll",
+        old=user_mention(old.user_tg_id, old.username, lang), new=user_mention(new.user_tg_id, new.username, lang),
+    )
+    return await _reply_in_channel(bot, giveaway, text) is not None
 
 
 class CounterUpdater:

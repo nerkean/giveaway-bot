@@ -10,6 +10,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
 from bot.database.engine import session_maker
@@ -18,13 +19,15 @@ from bot.i18n import t
 from bot.keyboards.inline import manage_link_kb
 from bot.services.giveaway_post import (
     edit_post,
+    publish_reroll,
+    publish_results,
     render_post,
     resolve_channel_refs,
-    show_results,
 )
+from bot.services.notify import send_letters
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
-from bot.utils.telegram import CAPTION_MAX_LEN, user_mention, visible_len
+from bot.utils.telegram import CAPTION_MAX_LEN, post_link, user_mention, visible_len
 from bot.utils.time import fmt_dt, utcnow
 
 logger = logging.getLogger(__name__)
@@ -134,6 +137,12 @@ async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int,
         logger.warning("Cannot notify owner %s: %s", owner_tg_id, error)
 
 
+async def _channel_username(session: AsyncSession, giveaway: Giveaway) -> str | None:
+    channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+    channel = channels.get(giveaway.channel_id)
+    return channel.username if channel else None
+
+
 async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
     """Подводит итоги. None — если розыгрыш уже не активен (завершён кем-то ещё)."""
     try:
@@ -154,8 +163,12 @@ async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
             await crud.wipe_signals(session, giveaway_id)
             refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
 
-        bot_username = (await bot.me()).username or ""
-        post_updated = await show_results(bot, giveaway, refs, bot_username, winners)
+            username = await _channel_username(session, giveaway)
+
+        post_updated, results_id = await publish_results(bot, giveaway, refs, username, winners, len(participants))
+        if results_id:
+            async with session_maker() as session:
+                await crud.update_giveaway(session, giveaway_id, results_message_id=results_id)
 
         logger.info(
             "Giveaway #%s finished: participants=%s winners=%s disqualified=%s",
@@ -174,6 +187,14 @@ async def finish_giveaway(bot: Bot, giveaway_id: int) -> FinishResult | None:
         )
         if not post_updated:
             summary += t(lang, "finish.post_not_updated")
+        won = {w.user_tg_id for w in winners}
+        assert giveaway.message_id is not None
+        send_letters(
+            bot,
+            [(p.user_tg_id, p.notify_lang, *(("win", "letter.won") if p.user_tg_id in won else ("hero", "letter.lost")))
+             for p in participants if p.notify_lang],
+            post_link(giveaway.channel_id, results_id or giveaway.message_id, username),
+        )
         await _notify_owner(bot, giveaway.owner_tg_id, summary, giveaway.id, lang, "win" if winners else "sad")
 
         return FinishResult(giveaway, len(participants), winners, disqualified, post_updated)
@@ -213,7 +234,8 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
         if giveaway is None or giveaway.status != GiveawayStatus.FINISHED:
             raise ValueError("not_finished")
         winners = await crud.list_winners(session, giveaway_id)
-        if old_winner_tg_id not in {w.user_tg_id for w in winners}:
+        old_winner = next((w for w in winners if w.user_tg_id == old_winner_tg_id), None)
+        if old_winner is None:
             raise ValueError("not_a_winner")
         candidates = await crud.list_participants(session, giveaway_id, only_non_winners=True)
 
@@ -227,7 +249,22 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
         winners = await crud.list_winners(session, giveaway_id)
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
 
-    bot_username = (await bot.me()).username or ""
-    await show_results(bot, giveaway, refs, bot_username, winners)
+        username = await _channel_username(session, giveaway)
+        participants = await crud.count_participants(session, giveaway_id)
+
+    results_id = giveaway.results_message_id
+    if results_id:
+        await publish_reroll(bot, giveaway, old_winner, new_winner, winners, participants)
+    else:  # розыгрыш завершён прежней версией бота: итоги ещё внутри поста
+        _, results_id = await publish_results(bot, giveaway, refs, username, winners, participants)
+        if results_id:
+            async with session_maker() as session:
+                await crud.update_giveaway(session, giveaway_id, results_message_id=results_id)
+    assert giveaway.message_id is not None
+    letters = [(new_winner, "win", "letter.won"), (old_winner, "sad", "letter.replaced")]
+    send_letters(
+        bot, [(p.user_tg_id, p.notify_lang, mood, key) for p, mood, key in letters if p.notify_lang],
+        post_link(giveaway.channel_id, results_id or giveaway.message_id, username),
+    )
     logger.info("Giveaway #%s: winner %s replaced by %s", giveaway_id, old_winner_tg_id, new_winner.user_tg_id)
     return new_winner

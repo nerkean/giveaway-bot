@@ -250,6 +250,12 @@ def participate_kb(lang: str, giveaway_id: int, count: int, url: str | None = No
     return kb.as_markup()
 
 
+def results_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.results"), url=url)
+    return kb.as_markup()
+
+
 # ---------------------------------------------------------------- management
 
 

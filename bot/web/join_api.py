@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import User
 from aiohttp import web
 
@@ -24,8 +25,9 @@ from bot.services.antifraud import (
     parse_giveaway_code,
     valid_device_token,
 )
-from bot.services.giveaway_post import counter_updater, resolve_channel_refs
+from bot.services.giveaway_post import counter_updater, join_link, resolve_channel_refs
 from bot.services.subscription import check_subscriptions
+from bot.utils import mascot
 from bot.utils.time import ensure_utc, utcnow
 from bot.web.auth import json_error
 
@@ -95,6 +97,8 @@ async def join_view(request: web.Request) -> web.Response:
         "winners_count": giveaway.winners_count,
         "conditions": conditions,
         "joined": participant is not None,
+        "notify": bool(participant and participant.notify_lang),
+        "link": await join_link(bot, giveaway.id),
         "won": bool(participant and participant.is_winner),
         "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
         "winners": [{"username": w.username, "me": w.user_tg_id == user.id} for w in winners],
@@ -108,6 +112,28 @@ async def join_view(request: web.Request) -> web.Response:
         response.set_cookie(DEVICE_COOKIE, token, max_age=180 * 86400, path="/api/join",
                             httponly=True, secure=True, samesite="None")
     return response
+
+
+@routes.post("/api/join/{code}/notify")
+async def join_notify(request: web.Request) -> web.Response:
+    """«Сообщить об итогах»: сразу пишем человеку — так видно, что он разрешил сообщения."""
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, t(lang, "join.not_found"))
+    async with session_maker() as session:
+        participant = await crud.get_participant(session, giveaway.id, user.id)
+        if participant is None or not _is_open(giveaway):
+            return _fail(409, "closed", t(lang, "join.finished"))
+        if participant.notify_lang is None:
+            try:
+                await mascot.send(request.app["bot"], user.id, "wave", t(lang, "letter.hello"))
+            except TelegramAPIError as error:
+                logger.info("Cannot message a participant: %s", error)
+                return _fail(409, "no_access", t(lang, "letter.no_access"))
+            await crud.set_notify_lang(session, participant, lang)
+    return web.json_response({"ok": True})
 
 
 @routes.post("/api/join/{code}/challenge")

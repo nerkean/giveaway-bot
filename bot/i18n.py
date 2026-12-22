@@ -58,6 +58,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.plus_3d": {"ru": "+3 дня", "en": "+3 days"},
     "kb.participate": {"ru": "Участвовать ({count})", "en": "Join ({count})"},
     "kb.join_app": {"ru": "🎁 Участвовать", "en": "🎁 Join"},
+    "kb.results": {"ru": "🐾 Проверить себя", "en": "🐾 Did I win?"},
     "kb.publish": {"ru": "🚀 Опубликовать", "en": "🚀 Publish"},
     "kb.finish_now": {"ru": "🏁 Завершить сейчас", "en": "🏁 Finish now"},
     "kb.cancel_giveaway": {"ru": "❌ Отменить розыгрыш", "en": "❌ Cancel giveaway"},
@@ -407,17 +408,46 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "🏆 Победителей: <b>{winners}</b>\n⏰ Итоги: <b>{end}</b>",
         "en": "🏆 Winners: <b>{winners}</b>\n⏰ Ends: <b>{end}</b>",
     },
-    "post.finished_no_winners": {
-        "ru": "✅ <b>Розыгрыш завершён!</b>\nПобедителей нет: никто из участников не выполнил условия.",
-        "en": "✅ <b>The giveaway is over!</b>\nNo winners: no participant met the conditions.",
+    "post.finished": {"ru": "✅ <b>Розыгрыш завершён!</b>", "en": "✅ <b>The giveaway is over!</b>"},
+    "post.finished_link": {
+        "ru": '✅ <b>Розыгрыш завершён!</b> <a href="{link}">Смотреть итоги</a>',
+        "en": '✅ <b>The giveaway is over!</b> <a href="{link}">See the results</a>',
     },
-    "post.finished_winners": {
-        "ru": "✅ <b>Розыгрыш завершён!</b>\n🏆 <b>Победители:</b>\n",
-        "en": "✅ <b>The giveaway is over!</b>\n🏆 <b>Winners:</b>\n",
+    "results.one": {
+        "ru": "🏆 <b>Итоги розыгрыша</b>\n\nПобедитель:\n{winners}\n\nУчаствовало: <b>{participants}</b>. Поздравляем!",
+        "en": "🏆 <b>Giveaway results</b>\n\nThe winner:\n{winners}\n\nParticipants: <b>{participants}</b>. Congratulations!",
     },
-    "post.results_below": {
-        "ru": "✅ <b>Розыгрыш завершён!</b> Победители — в сообщении ниже 👇",
-        "en": "✅ <b>The giveaway is over!</b> Winners are in the message below 👇",
+    "results.many": {
+        "ru": "🏆 <b>Итоги розыгрыша</b>\n\nПобедители:\n{winners}\n\nУчаствовало: <b>{participants}</b>. Поздравляем!",
+        "en": "🏆 <b>Giveaway results</b>\n\nThe winners:\n{winners}\n\nParticipants: <b>{participants}</b>. Congratulations!",
+    },
+    "results.nobody": {
+        "ru": "🏁 <b>Розыгрыш завершён</b>\n\nПобедителей нет: условия не выполнил ни один участник.",
+        "en": "🏁 <b>The giveaway is over</b>\n\nNo winners: no participant met the conditions.",
+    },
+    "results.reroll": {
+        "ru": "🔄 <b>Замена победителя</b>\n\nВместо {old} приз получает {new}. Поздравляем!",
+        "en": "🔄 <b>Winner replaced</b>\n\n{new} gets the prize instead of {old}. Congratulations!",
+    },
+    "letter.hello": {
+        "ru": "Договорились! Как только подведу итоги, сразу напишу тебе сюда.",
+        "en": "Deal! I'll message you here as soon as the results are in.",
+    },
+    "letter.won": {
+        "ru": 'Мяу-у-у! Ты победил! 🏆\n\nВот <a href="{link}">итоги</a>. Организатор свяжется с тобой, а можешь написать ему и сам.',
+        "en": 'Meow! You won! 🏆\n\nHere are the <a href="{link}">results</a>. The organizer will contact you, or you can write to them first.',
+    },
+    "letter.lost": {
+        "ru": 'Итоги готовы, и в этот раз не ты. Лапа на удачу в следующий раз!\n\n<a href="{link}">Посмотреть, кто победил</a>',
+        "en": 'The results are in, and it\'s not you this time. High paw for next time!\n\n<a href="{link}">See who won</a>',
+    },
+    "letter.replaced": {
+        "ru": 'Прости, организатор передал твой приз другому участнику. Если это ошибка, напиши ему.\n\n<a href="{link}">Итоги розыгрыша</a>',
+        "en": 'Sorry, the organizer passed your prize to another participant. If that\'s a mistake, contact them.\n\n<a href="{link}">Giveaway results</a>',
+    },
+    "letter.no_access": {
+        "ru": "Не могу тебе написать. Разреши мне сообщения или напиши боту /start.",
+        "en": "I can't message you. Allow messages from me or send the bot /start.",
     },
     "post.cancelled": {"ru": "❌ <b>Розыгрыш отменён организатором.</b>", "en": "❌ <b>The giveaway was cancelled by the organizer.</b>"},
     "post.signature": {"ru": "<i>Розыгрыш создан через @{bot}</i>", "en": "<i>Giveaway made with @{bot}</i>"},
@@ -551,8 +581,8 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "manage.rerolled_toast": {"ru": "Готово, вытянула другого!", "en": "Done, I drew someone else!"},
     "manage.rerolled": {
-        "ru": "🔄 Новый победитель: {winner}. Пост в канале уже обновила.",
-        "en": "🔄 New winner: {winner}. The channel post is already updated.",
+        "ru": "🔄 Новый победитель: {winner}. В канале об этом уже написала.",
+        "en": "🔄 New winner: {winner}. I've already announced it in the channel.",
     },
 
     # ------------------------------------------------------------ рассылка

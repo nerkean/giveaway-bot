@@ -36,6 +36,23 @@
       brand: "Клякса", channels: "Каналы", back: "Назад",
       hello: (n) => `Привет${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} ${plural(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")}, я слежу` : "Тихо тут. Запустим розыгрыш?",
+      week_title: "Участники за неделю", week_total: "за 7 дней", week_empty: "За эту неделю новых участников нет", today: "сегодня",
+      ideas_title: "Быстрый старт", my_title: "Ты участвуешь", my_won: "победа", my_lost: "не в этот раз",
+      tip_title: "Совет Кляксы", tip_next: "Ещё совет",
+      tips: ["Перед выбором победителя я ещё раз проверяю подписки. Кто отписался, приз не получит.",
+        "Победитель молчит? Открой завершённый розыгрыш и нажми «Переиграть»: выберу другого.",
+        "Понравился прошлый розыгрыш? Открой его и нажми «Повторить»: всё заполню за тебя.",
+        "Напиши в посте, как победитель получит приз. Меньше вопросов в личке.",
+        "Участник может попросить меня написать ему об итогах, и он точно их не пропустит.",
+        "Ошибка в посте? Нажми «Изменить» на странице розыгрыша: поправлю прямо в канале."],
+      tpl: [
+        { k: "flash", n: "Молния", d: "1 победитель · 1 час", w: 1, h: 1, t: "⚡ <b>Розыгрыш-молния!</b>\n\nПриз: …\n\nИтоги уже через час. Жми «Участвовать»!" },
+        { k: "day", n: "Приз дня", d: "1 победитель · сутки", w: 1, h: 24, t: "🎁 <b>Приз дня</b>\n\nРазыгрываем: …\n\nПодпишись и жми «Участвовать». Итоги завтра!" },
+        { k: "three", n: "Три везунчика", d: "3 победителя · 3 дня", w: 3, h: 72, t: "🏆 <b>Три приза, три победителя!</b>\n\n1. …\n2. …\n3. …\n\nЖми «Участвовать» и зови друзей." },
+        { k: "big", n: "Большой розыгрыш", d: "5 победителей · неделя", w: 5, h: 168, t: "🎉 <b>Большой розыгрыш!</b>\n\nГлавный приз: …\nЕщё четырём победителям: …\n\nИтоги через неделю. Удачи!" }],
+      repeat: "Повторить", photo_reused: "Фото из прошлого розыгрыша", repeat_fail: "Не смогла открыть прошлый розыгрыш",
+      drum_wait: "Мешаю имена…", drum_one: "Победитель", drum_many: "Победители", drum_none: "Победителей нет: условия никто не выполнил", drum_ok: "Мур, отлично!",
+      j_invite: "Позвать друзей", j_invite_text: "Смотри, тут розыгрыш. Я уже участвую!", j_notify: "Сообщить об итогах", j_notify_on: "Напишу тебе об итогах", j_no_access: "Без разрешения я не смогу тебе написать.",
       next_up: "Ближайшие итоги", others: "Ещё идут", done_title: "Завершённые", people_total: "Участников всего",
       steps: ["Пост", "Условия", "Итоги", "Проверка"], next: "Дальше",
       say_step: ["Что разыгрываем?", "Кто сможет участвовать?", "Сколько победителей и когда итоги?", "Всё верно? Тогда публикую!"],
@@ -50,7 +67,7 @@
       no_channels_title: "Сначала подключи канал", no_channels_text: "Добавь меня админом в канал — это одно касание.",
       left: "осталось", ends_in: "До итогов", ended: "Итоги подведены", cancelled: "Отменён",
       st_active: "идёт", st_finished: "завершён", st_cancelled: "отменён",
-      people: "участников", winners_n: "победителей",
+      people: (n) => plural(n, "участник", "участника", "участников"), winners_n: "победителей",
       d: "д",
       // создание
       sub: "Заполни форму — я покажу, как будет выглядеть пост.",
@@ -120,6 +137,23 @@
       brand: "Klyaksa", channels: "Channels", back: "Back",
       hello: (n) => `Hi${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} giveaway${k === 1 ? "" : "s"} running, I'm watching` : "It's quiet here. Shall we start a giveaway?",
+      week_title: "Participants this week", week_total: "in 7 days", week_empty: "No new participants this week", today: "today",
+      ideas_title: "Quick start", my_title: "You're taking part", my_won: "won", my_lost: "not this time",
+      tip_title: "Klyaksa's tip", tip_next: "Another tip",
+      tips: ["I check subscriptions again before picking a winner. Anyone who unsubscribed gets no prize.",
+        "Winner gone silent? Open the finished giveaway and tap “Reroll”: I'll pick someone else.",
+        "Liked a past giveaway? Open it and tap “Repeat”: I'll fill everything in for you.",
+        "Say in the post how the winner gets the prize. Fewer questions in your inbox.",
+        "Participants can ask me to message them the results, so they never miss them.",
+        "Mistake in the post? Tap “Edit” on the giveaway page: I'll fix it right in the channel."],
+      tpl: [
+        { k: "flash", n: "Flash", d: "1 winner · 1 hour", w: 1, h: 1, t: "⚡ <b>Flash giveaway!</b>\n\nPrize: …\n\nResults in just an hour. Tap “Join”!" },
+        { k: "day", n: "Prize of the day", d: "1 winner · 1 day", w: 1, h: 24, t: "🎁 <b>Prize of the day</b>\n\nWe're giving away: …\n\nSubscribe and tap “Join”. Results tomorrow!" },
+        { k: "three", n: "Lucky three", d: "3 winners · 3 days", w: 3, h: 72, t: "🏆 <b>Three prizes, three winners!</b>\n\n1. …\n2. …\n3. …\n\nTap “Join” and bring your friends." },
+        { k: "big", n: "Big giveaway", d: "5 winners · 1 week", w: 5, h: 168, t: "🎉 <b>Big giveaway!</b>\n\nMain prize: …\nFour more winners get: …\n\nResults in a week. Good luck!" }],
+      repeat: "Repeat", photo_reused: "Photo from the last giveaway", repeat_fail: "I couldn't open the past giveaway",
+      drum_wait: "Shuffling the names…", drum_one: "The winner", drum_many: "The winners", drum_none: "No winners: nobody met the conditions", drum_ok: "Purr-fect!",
+      j_invite: "Invite friends", j_invite_text: "Look, a giveaway. I'm already in!", j_notify: "Message me the results", j_notify_on: "I'll message you the results", j_no_access: "I can't message you without permission.",
       next_up: "Ending next", others: "Also running", done_title: "Finished", people_total: "Total participants",
       steps: ["Post", "Conditions", "Draw", "Review"], next: "Next",
       say_step: ["What's the prize?", "Who can join?", "How many winners, and when?", "All good? Then I'll publish!"],
@@ -134,7 +168,7 @@
       no_channels_title: "Connect a channel first", no_channels_text: "Add me as a channel admin — it takes one tap.",
       left: "left", ends_in: "Ends in", ended: "Winners picked", cancelled: "Cancelled",
       st_active: "live", st_finished: "finished", st_cancelled: "cancelled",
-      people: "participants", winners_n: "winners",
+      people: (n) => n === 1 ? "participant" : "participants", winners_n: "winners",
       d: "d",
       sub: "Fill in the form — I'll show how the post will look.",
       sec_channel: "Publish in", sec_text: "Post text", sec_required: "Required subscriptions",
@@ -258,6 +292,9 @@
   }
   const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
+    bell: svgIcon('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4"/>'),
+    check: svgIcon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+    repeat: svgIcon('<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>'),
     open: svgIcon('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     edit: svgIcon('<path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/>'),
     flag: svgIcon('<path d="M5 21V4M5 4h13l-3 4.5L18 13H5"/>'),
@@ -284,6 +321,7 @@
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
     const res = await fetch(path, opts);
     if (isJoin && res.headers.get("X-Klyaksa-Device")) device.set(res.headers.get("X-Klyaksa-Device"));
+    if (res.ok && /^image\//.test(res.headers.get("Content-Type") || "")) return res.blob();
     let data = null;
     try { data = await res.json(); } catch (e) {}
     if (!res.ok) { const err = new Error((data && data.error) || `HTTP ${res.status}`); err.status = res.status; err.code = data && data.code; throw err; }
@@ -358,10 +396,10 @@
     const isHome = !API.ok || path === "";
     if (tg && tg.BackButton) { isHome && path !== "new" ? tg.BackButton.hide() : tg.BackButton.show(); }
     if (!API.ok) return legacy ? pageCreate() : pageOffline();
-    if (path === "new") return pageCreate();
+    if (path === "new") return pageCreate(params);
     if (path === "channels") return pageChannels();
     const j = path.match(/^j\/([\w-]+)$/);
-    if (j) { if (tg && tg.BackButton) tg.BackButton.hide(); return pageJoin(j[1]); }
+    if (j) { if (tg && tg.BackButton && !API.home) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
     if (g) return pageGiveaway(Number(g[1]), params.get("new") === "1");
     return pageHome();
@@ -381,19 +419,50 @@
     const page = mount(`${sceneHtml(esc(L.hello(firstName)))}<div id="setup"></div><div id="feature"><div class="skel"></div></div>
       <div class="duo"><a class="tile" href="#/channels"><span class="tile-ico">${ICON.chan}</span><b id="nCh">·</b><span>${esc(L.channels)}</span></a>
         <div class="tile"><b id="nPeople">·</b><span>${esc(L.people_total)}</span></div></div>
-      <div id="others"></div><div id="done"></div>`);
+      <div id="mine"></div><div id="week"></div><div id="others"></div>
+      <div class="section"><div class="section-title">${esc(L.ideas_title)}<span class="rule"></span></div><div class="ideas">${L.tpl.map((x) =>
+        `<a class="idea" href="#/new?t=${x.k}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span>${ICON.arrow}</a>`).join("")}</div></div>
+      <div id="done"></div>
+      <button type="button" class="tip" id="tip"><small>${esc(L.tip_title)}</small><span id="tipText"></span><u>${esc(L.tip_next)}</u></button>`);
+    API.home = true; // сюда можно вернуться кнопкой «Назад» со страницы участия
+    let tipNo = Math.floor(Date.now() / 864e5) % L.tips.length;
+    const showTip = () => { $("#tipText", page).textContent = L.tips[tipNo]; };
+    showTip();
+    $("#tip", page).addEventListener("click", () => { tipNo = (tipNo + 1) % L.tips.length; haptic("select"); showTip(); });
     const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("wave");
     setMain(L.create_btn, () => navigate("#/new"));
-    let items = [], showAll = false;
+    let items = [], showAll = false, picked = null, weekShown = "";
+    // Участники по дням: нажатие на столбик показывает его день вместо суммы за неделю.
+    function drawWeek(week) {
+      const box = $("#week", page), sum = week.reduce((a, b) => a + b, 0), max = Math.max(1, ...week);
+      const shown = JSON.stringify([week, picked]);
+      if (shown === weekShown) return;
+      weekShown = shown;
+      if (!items.length) { box.innerHTML = ""; return; }
+      const loc = LANG === "ru" ? "ru-RU" : "en-GB";
+      const day = (i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; };
+      const full = (i) => i === 6 ? L.today : day(i).toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short" });
+      box.innerHTML = `<div class="section"><div class="section-title">${esc(L.week_title)}<span class="rule"></span></div><div class="card week">
+        <div class="week-head"><b class="mono">${picked === null ? sum : week[picked]}</b><span>${esc(picked === null ? (sum ? L.week_total : L.week_empty) : full(picked))}</span></div>
+        <div class="bars">${week.map((n, i) => `<button type="button" data-day="${i}" class="${i === picked ? "on" : picked === null ? "" : "dim"}" aria-pressed="${i === picked}" aria-label="${esc(full(i))}: ${n}">
+          <i style="height:${n ? Math.max(4, Math.round(n / max * 84)) : 0}px"></i><span>${esc(day(i).toLocaleDateString(loc, { weekday: "short" }))}</span></button>`).join("")}</div></div></div>`;
+      box.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
+        const i = Number(b.dataset.day); picked = picked === i ? null : i; haptic("select"); drawWeek(week);
+      }));
+    }
+    const mineLine = (g) => `<a class="line" href="#/j/${esc(g.code)}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${esc(g.channel)}</small></span>
+        ${g.status === "active" ? `<span class="mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</span>`
+          : g.won ? `<span class="winner-tag">${esc(L.my_won)}</span>` : `<span class="line-date">${esc(L.my_lost)}</span>`}</a>`;
+    const names = (g) => (g.winners || []).map((w) => w.username ? "@" + w.username : `ID ${w.user_id}`).join(", ");
     const progress = (g) => Math.min(100, Math.max(0, (Date.now() - new Date(g.created_at)) / (new Date(g.end_at) - new Date(g.created_at)) * 100));
 
     const feature = (g) => `<a class="feature" href="#/g/${g.id}">
         <div class="feature-top"><span>${esc(L.next_up)}</span><span>${esc(g.channel.title)}</span></div>
         <div class="feature-time mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</div>
         <div class="feature-text">${esc(g.preview) || "—"}</div>
-        <div class="feature-foot"><span><b class="mono">${g.participants}</b> ${esc(L.people)}</span>${ICON.arrow}</div>
+        <div class="feature-foot"><span><b class="mono">${g.participants}</b> ${esc(L.people(g.participants))}</span>${ICON.arrow}</div>
         <i class="feature-bar" style="width:${progress(g)}%"></i></a>`;
-    const line = (g) => `<a class="line" href="#/g/${g.id}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${esc(g.channel.title)} · ${g.participants} ${esc(L.people)}</small></span>
+    const line = (g) => `<a class="line" href="#/g/${g.id}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${g.status === "finished" && g.winners.length ? "🏆 " + esc(names(g)) : `${esc(g.channel.title)} · ${g.participants} ${esc(L.people(g.participants))}`}</small></span>
         ${g.status === "active" ? `<span class="mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</span>`
           : g.status === "cancelled" ? `<span class="pill off">${esc(L.st_cancelled)}</span>` : `<span class="line-date">${esc(fmtShort(new Date(g.end_at)))}</span>`}</a>`;
     const block = (title, list, more) => list.length ? `<div class="section"><div class="section-title">${esc(title)}<span class="rule"></span><span class="aside">${list.length}</span></div>
@@ -411,12 +480,16 @@
     }
     async function load() {
       try {
-        const [gs, chans] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels")]);
+        const [gs, chans, extra] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels"),
+          api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}`)]);
         items = gs;
         $("#nCh", page).textContent = chans.length;
         $("#nPeople", page).textContent = gs.reduce((sum, g) => sum + g.participants, 0);
         $("#setup", page).innerHTML = chans.length ? "" : `<div class="card pad section"><b>${esc(L.no_channels_title)}</b>
           <p class="hint" style="margin:4px 0 12px">${esc(L.no_channels_text)}</p><a class="btn block" href="#/channels">${esc(L.connect)}</a></div>`;
+        $("#mine", page).innerHTML = extra.joined.length ? `<div class="section"><div class="section-title">${esc(L.my_title)}<span class="rule"></span></div>
+          <div class="card">${extra.joined.map(mineLine).join("")}</div></div>` : "";
+        drawWeek(extra.week);
         draw();
       } catch (e) { if (!items.length) { $("#feature", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); } }
     }
@@ -444,7 +517,7 @@
   }
 
   // ================================================================ СОЗДАНИЕ
-  async function pageCreate() {
+  async function pageCreate(params = new URLSearchParams()) {
     const online = API.ok;
     let me, channels;
     if (online) {
@@ -498,13 +571,31 @@
     const state = {
       channel: channels.length ? channels[0].id : null,
       required: new Set(channels.length ? [channels[0].id] : []),
-      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, guard: "standard",
+      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, photoFrom: null, guard: "standard",
     };
+    const setHours = (h) => { state.endAt = roundMin(new Date(Date.now() + h * 3600e3)); state.quick = [1, 24, 72, 168].includes(h) ? h : null; };
+    const template = L.tpl.find((x) => x.k === params.get("t"));
+    if (template) { ta.value = template.t; state.winners = template.w; setHours(template.h); }
+    // «Повторить»: берём всё из прошлого розыгрыша, срок — такой же длины.
+    async function fillFrom(id) {
+      const old = await api("GET", `/api/giveaways/${id}`);
+      ta.value = old.text; state.winners = Math.min(old.winners_count, maxWinners);
+      if (old.channel_id && channels.some((c) => c.id === old.channel_id)) state.channel = old.channel_id;
+      const req = old.required_ids.slice(0, limit || undefined);
+      if (req.length) state.required = new Set(req);
+      if (guardOn) state.guard = old.protection;
+      setHours(Math.max(1, Math.round((new Date(old.end_at) - new Date(old.created_at)) / 3600e3)));
+      if (old.has_photo) {
+        state.photoFrom = id;
+        try { state.photoUrl = URL.createObjectURL(await api("GET", `/api/giveaways/${id}/photo`)); } catch (e) {} // без превью тоже можно
+      }
+    }
+    if (online && params.get("from")) await fillFrom(params.get("from")).catch(() => toast(L.repeat_fail));
     const LAST = 3;
     let step = 0;
     const triedStep = [false, false, false, false];
     let lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
-    const textLimit = () => (state.photo ? me.caption_limit : me.text_limit) || 3796;
+    const textLimit = () => (state.photo || state.photoFrom ? me.caption_limit : me.text_limit) || 3796;
 
     const avatar = (c, fill) => `<div class="avatar${fill ? " fill" : ""}">${initial(c.title)}</div>`;
     function rowsHtml(isReq) {
@@ -567,11 +658,11 @@
         try { f = await preparePhoto(picked); } catch (e) {}
         if (!f || f.size > MAX_PHOTO) { haptic("error"); toast(f ? L.err_photo_size : L.err_photo_type); render(false); return; }
         if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-        state.photo = f; state.photoUrl = URL.createObjectURL(f); haptic(); render();
+        state.photo = f; state.photoFrom = null; state.photoUrl = URL.createObjectURL(f); haptic(); render();
       });
       $("#photoRemove", page).addEventListener("click", (e) => {
         e.preventDefault(); if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-        state.photo = null; state.photoUrl = null; render();
+        state.photo = null; state.photoFrom = null; state.photoUrl = null; render();
       });
       onLeave(() => state.photoUrl && URL.revokeObjectURL(state.photoUrl));
     }
@@ -591,6 +682,7 @@
     function payload() {
       const data = { v: 1, ch: state.channel, t: ta.value.trim(), r: [...state.required], w: state.winners, e: state.endAt.toISOString() };
       if (guardOn) data.p = state.guard;
+      if (state.photoFrom) data.pf = Number(state.photoFrom);
       return data;
     }
     // Ошибки по шагам: каждый шаг проверяется, когда с него уходят.
@@ -663,10 +755,10 @@
       ta.style.height = "auto"; ta.style.height = Math.max(136, ta.scrollHeight) + "px";
       if (online) {
         const th = $("#thumb", page);
-        th.classList.toggle("has", !!state.photo); th.style.backgroundImage = state.photoUrl ? `url("${state.photoUrl}")` : "";
-        $("#photoTitle", page).textContent = state.photo ? state.photo.name : L.photo_add;
+        th.classList.toggle("has", !!state.photoUrl); th.style.backgroundImage = state.photoUrl ? `url("${state.photoUrl}")` : "";
+        $("#photoTitle", page).textContent = state.photo ? state.photo.name : state.photoFrom ? L.photo_reused : L.photo_add;
         $("#photoHint", page).textContent = state.photo ? (state.photo.size < 1048576 ? `${Math.max(1, Math.round(state.photo.size / 1024))} KB` : `${(state.photo.size / 1048576).toFixed(1)} MB`) : L.photo_hint;
-        $("#photoRemove", page).hidden = !state.photo;
+        $("#photoRemove", page).hidden = !(state.photo || state.photoFrom);
       }
       const img = $("#previewImg", page); img.hidden = !state.photoUrl; if (state.photoUrl) img.src = state.photoUrl;
       const ch = channels.find((c) => c.id === state.channel);
@@ -763,7 +855,7 @@
       page.innerHTML = `
         ${sceneHtml(`${pill}<span>${esc(g.channel.title)}</span>`, `<div class="scene-big ${active ? "mono" : ""}" id="left">${active ? fmtLeft(end - Date.now()) : esc(g.status === "cancelled" ? L.cancelled_title : L.finished_title)}</div>`)}
         <h2 class="gtitle">${esc(g.preview) || "—"}</h2>
-        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : ""}</div>
+        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : action("repeat", ICON.repeat, L.repeat)}</div>
         <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="mono" data-n="${k}">${c}</span></button>`).join("")}</div>
         <div data-pane="overview">
           ${g.winners.length ? `<div class="card section">${g.winners.map((w, i) => `<div class="row person">
@@ -788,11 +880,15 @@
       const on = (sel, fn) => { const el = $(sel, page); if (el) el.addEventListener("click", fn); };
       on("#openPost", () => openTg(g.post_url));
       on("#edit", openEditor);
+      on("#repeat", () => navigate(`#/new?from=${id}`));
       on("#finish", async () => {
         if (!(await confirmBox(L.confirm_finish))) return;
         cat.setMood("check", $("#say", page), L.say.check);
-        try { await api("POST", `/api/giveaways/${id}/finish`); haptic("success"); toast(L.finished_toast); isNew = false; await load(); }
-        catch (e) { haptic("error"); alertBox(e.message); await load(); }
+        const drum = openDrum(people.map(personName));
+        try {
+          await api("POST", `/api/giveaways/${id}/finish`);
+          isNew = false; await load(); await drum.reveal(g.winners.map(personName));
+        } catch (e) { drum.close(); haptic("error"); alertBox(e.message); await load(); }
       });
       on("#cancel", async () => {
         if (!(await confirmBox(L.confirm_cancel))) return;
@@ -811,7 +907,43 @@
       loadPeople(true); loadGuard();
     }
 
-    const personName = (p) => (p.username ? "@" + p.username : String(p.user_id));
+    // Барабан: пока сервер выбирает победителей, крутим имена, потом показываем тех, кого он выбрал.
+    function openDrum(names) {
+      const box = document.createElement("div"); box.className = "drum"; box.setAttribute("role", "dialog"); box.setAttribute("aria-live", "polite");
+      box.innerHTML = `<div class="drum-cat"></div><p id="drumSay">${esc(L.drum_wait)}</p><div class="drum-win"><span id="drumName">🐾</span></div>
+        <ol id="drumList" hidden></ol><button type="button" class="btn block" id="drumOk" hidden>${esc(L.drum_ok)}</button>`;
+      const cat = klyaksa(); $(".drum-cat", box).appendChild(cat); cat.setMood("check");
+      document.body.appendChild(box); hideMain();
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, el = $("#drumName", box), started = Date.now();
+      // Лента: имена дважды подряд, одна непрерывная прокрутка на половину высоты — стык не виден.
+      if (!calm && names.length > 1) {
+        el.className = "reel"; el.style.animationDuration = `${names.length * 0.1}s`;
+        el.innerHTML = names.concat(names, names[0]).map((n) => `<b>${esc(n)}</b>`).join("");
+        el.style.setProperty("--shift", `${names.length * -34}px`);
+      }
+      const close = () => box.remove();
+      onLeave(close);
+      $("#drumOk", box).addEventListener("click", close);
+      return {
+        close,
+        async reveal(winners) {
+          await new Promise((done) => setTimeout(done, calm ? 0 : Math.max(0, 2200 - (Date.now() - started))));
+          el.className = ""; if (calm || names.length > 1) el.textContent = "🐾";
+          haptic(winners.length ? "success" : "warning");
+          cat.setMood(winners.length ? "win" : "sad");
+          $("#drumSay", box).textContent = !winners.length ? L.drum_none : winners.length === 1 ? L.drum_one : L.drum_many;
+          if (winners.length === 1) { el.textContent = winners[0]; box.classList.add("hit"); }
+          else {
+            $(".drum-win", box).hidden = true;
+            const list = $("#drumList", box); list.hidden = !winners.length;
+            list.innerHTML = winners.map((w, n) => `<li style="animation-delay:${Math.min(n, 10) * 120}ms">${esc(w)}</li>`).join("");
+          }
+          $("#drumOk", box).hidden = false;
+        },
+      };
+    }
+
+    const personName = (p) => (p.username ? "@" + p.username : `ID ${p.user_id}`);
     async function loadGuard() {
       const box = $("#guardBox", page);
       if (!box) return;
@@ -995,12 +1127,14 @@
       else main = [L.j_check, recheck];
       cat.setMood(mood, say, text);
       setMain(...main);
+      const extras = g.joined && g.open && !blocked ? `<div class="duo"><button type="button" class="tile act" id="notify" ${g.notify ? "disabled" : ""}>${ICON[g.notify ? "check" : "bell"]}<strong>${esc(g.notify ? L.j_notify_on : L.j_notify)}</strong></button>
+          <button type="button" class="tile act" id="invite">${ICON.open}<strong>${esc(L.j_invite)}</strong></button></div>` : "";
       const showConditions = g.open && !g.joined && !g.removed && !blocked;
       $("#kick", page).textContent = g.channel;
       const winners = g.status === "finished" ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
         ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
-      $("#body", page).innerHTML = `${winners}
+      $("#body", page).innerHTML = `${winners}${extras}
         <div class="ticket section"><div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
           <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
           <div class="trio ticket-stub"><div><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
@@ -1009,6 +1143,10 @@
           <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
             ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div>
           ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}`;
+      if (extras) {
+        $("#notify", page).addEventListener("click", askNotify);
+        $("#invite", page).addEventListener("click", () => { haptic(); openTg(`https://t.me/share/url?url=${encodeURIComponent(g.link)}&text=${encodeURIComponent(L.j_invite_text)}`); });
+      }
       const tb = $("#tbody", page), un = $("#unfold", page);
       un.hidden = unfolded || tb.scrollHeight <= tb.clientHeight + 4;
       un.addEventListener("click", () => { unfolded = true; tb.classList.remove("fold"); un.hidden = true; });
@@ -1016,6 +1154,18 @@
     }
 
     async function load() { g = await api("GET", url); draw(); }
+    async function askNotify() {
+      const btn = $("#notify", page); btn.disabled = true;
+      try {
+        // Разрешение писать первым даёт сам Telegram; старые версии этого не умеют — тогда просто пробуем.
+        if (tg && inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")) {
+          const ok = await new Promise((resolve) => tg.requestWriteAccess(resolve));
+          if (!ok) { toast(L.j_no_access); btn.disabled = false; return; }
+        }
+        await api("POST", `${url}/notify`);
+        g.notify = true; haptic("success"); draw();
+      } catch (e) { haptic("error"); alertBox(e.message); btn.disabled = false; }
+    }
     async function recheck() {
       if (busy) return;
       busy = true; mainProgress(true); cat.setMood("check", say, L.say.check);
