@@ -9,6 +9,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Participant
 from bot.services import antifraud as af
 from bot.services import scheduler as gw
+from bot.web.api import _plain
 from bot.web.limits import CAPACITY, REFILL, RateLimiter
 
 
@@ -131,3 +132,9 @@ async def test_thousands_of_participants(bot, api, telegram):
     assert details["participants"] == sum(details["timeline"]["buckets"]) == 10_000
     result = await gw.finish_now(bot, gid)
     assert len(result.winners) == 100 and any("Итоги" in t for t in telegram.sent(CHANNEL))
+
+
+def test_list_title_is_the_first_line():
+    assert _plain("🎁 <b>Приз дня</b>\n\nРазыгрываем худи") == "🎁 Приз дня"
+    assert _plain("🎁\n\nХуди с котом") == "🎁 Худи с котом"
+    assert _plain("Очень длинно " * 20, 20).endswith("…")

@@ -36,6 +36,17 @@
       brand: "Клякса", channels: "Каналы", back: "Назад",
       hello: (n) => `Привет${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} ${plural(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")}, я слежу` : "Тихо тут. Запустим розыгрыш?",
+      nav: { home: "Главная", list: "Розыгрыши", add: "Создать", channels: "Каналы", me: "Профиль" },
+      hm_quiet: "Тихо тут. Запустим розыгрыш?", hm_first: "Давай начнём!", hm_next: "Скоро итоги", hm_mine: "Ты участвуешь", hm_all: "Все розыгрыши", hm_also: "Ещё идут",
+      hm_new: "Создать розыгрыш", hm_new_t: "Займёт минуту: текст, канал, срок. Остальное сделаю я.", hm_ideas: "Или начни с шаблона",
+      hm_steps_title: "Три шага до розыгрыша", hm_steps: [["Подключи канал", "Одно касание, права выдаст Telegram"], ["Создай розыгрыш", "Есть готовые шаблоны"], ["Отдыхай", "Итоги я подведу сама и вовремя"]], hm_connect: "Подключить канал",
+      hm_own: "Проведи свой розыгрыш", hm_own_t: "Подключи канал, и я помогу", hm_week: (n) => `${plural(n, "новый участник", "новых участника", "новых участников")} за неделю`, cat_tap: "Клякса. Нажми, чтобы получить совет",
+      ls_run: "Идут", ls_done: "Завершены", ls_mine: "Участвую", ls_empty_run: "Сейчас ничего не идёт", ls_empty_run_t: "Нажми «Создать» внизу, и я прослежу за всем.", ls_empty_done: "Итогов пока не было", ls_empty_done_t: "Здесь останутся все завершённые розыгрыши и победители.",
+      ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
+      me_free: "Бесплатный тариф", me_pm: "Premium", me_pm_t: "Больше каналов, без подписи бота и подробный анализ", me_pm_from: (n) => `от ${n} ⭐`, me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_buys: "Premium и покупки", me_total: "Розыгрышей",
+      ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
+      more: "Ещё", gw_until: "До итогов", gw_at: (d) => `Итоги ${d}`, gw_was: (d) => `Итоги подведены ${d}`, gw_more_w: (n) => `Ещё ${n}`, gw_nobody: "Пока никого", gw_nobody_t: "Перешли пост друзьям или в другие чаты: первые участники приходят оттуда.", gw_fair_t: "Любой может пересчитать итоги", gw_guard: (x) => `Защита от твинков: ${x}`,
+      tpl_title: "Заполнить по шаблону", cr_nochan: "Сначала подключи канал", 
       pm_title: "Premium", pm_say: "Для тех, кому важен результат", pm_say_on: "Premium включён. Мур!", pm_one: "Один розыгрыш", pm_month: "Месяц", pm_month_t: "все розыгрыши, продлевается само",
       pm_one_t: "разовая оплата", pm_buy: "Купить", pm_have: (n) => `Куплено и ждёт: ${n}`, pm_what: "Что внутри", pm_free: "Защита от твинков и проверка честности бесплатны для всех.",
       pm_list: [["Любое число каналов", "без Premium — до 2"], ["Пост без подписи бота", "только твой текст"], ["Подробный анализ", "сколько подписчиков пришло и осталось"]],
@@ -64,11 +75,11 @@
         { k: "big", n: "Большой розыгрыш", d: "5 победителей · неделя", w: 5, h: 168, t: "🎉 <b>Большой розыгрыш!</b>\n\nГлавный приз: …\nЕщё четырём победителям: …\n\nИтоги через неделю. Удачи!" }],
       repeat: "Повторить", photo_reused: "Фото из прошлого розыгрыша", repeat_fail: "Не смогла открыть прошлый розыгрыш",
       drum_wait: "Мешаю имена…", drawing: "Подвожу итоги…", data_link: "Какие данные я храню", data_del: "Удалить мои данные", data_ask: "Удалить профиль, каналы, розыгрыши и участие, в том числе выигрыши? Вернуть это нельзя.", data_done: "Готово, я всё забыла", drum_one: "Победитель", drum_many: "Победители", drum_none: "Победителей нет: условия никто не выполнил", drum_ok: "Мур, отлично!",
-      j_ticket: "Твой билет", a_verify: "Проверка", j_verify: "Проверить честность", j_fair: "Победителя определит публичный маяк случайности. После итогов любой сможет пересчитать результат.",
+      j_ticket: "Твой билет", prize_1: "победитель", prize_2: "победителя", prize_5: "победителей", a_verify: "Проверка", j_verify: "Проверить честность", j_fair: "Победителя определит публичный маяк случайности. После итогов любой сможет пересчитать результат.",
       j_invite: "Позвать друзей", j_invite_text: "Смотри, тут розыгрыш. Я уже участвую!", j_notify: "Сообщить об итогах", j_notify_on: "Напишу тебе об итогах", j_no_access: "Без разрешения я не смогу тебе написать.",
       next_up: "Ближайшие итоги", others: "Ещё идут", done_title: "Завершённые", people_total: "Участников всего",
-      steps: ["Пост", "Условия", "Итоги", "Проверка"], next: "Дальше",
-      say_step: ["Что разыгрываем?", "Кто сможет участвовать?", "Сколько победителей и когда итоги?", "Всё верно? Тогда публикую!"],
+      steps: ["Пост", "Канал", "Итоги", "Проверка"], next: "Дальше",
+      say_step: ["Что разыгрываем?", "Где и на каких условиях?", "Когда итоги и сколько победителей?", "Всё верно? Тогда публикую!"],
       say_step_legacy: "Всё верно? Тогда отправляй!", say_ok: "Отлично, идём дальше!", say_fix: "Ой, тут кое-чего не хватает",
       t_overview: "Обзор", t_guard: "Защита", a_post: "Пост", finished_title: "Итоги подведены", cancelled_title: "Розыгрыш отменён",
       show_all: "Показать полностью", ch_say: (n) => n ? `${n} ${plural(n, "канал", "канала", "каналов")} под моей лапой` : "Куда будем публиковать?",
@@ -90,7 +101,7 @@
       text_ph: "Например: Разыгрываем 3 подписки Premium! 🎉\n\nВыдели слово и нажми Ж, чтобы сделать его жирным.",
       photo_add: "Добавить фото", photo_hint: "Из галереи телефона", photo_wait: "Готовлю картинку…", photo_remove: "Убрать",
       photo_legacy: "Фото можно прислать боту после этого шага",
-      count: "Количество", tz_hint: "Время в твоём часовом поясе, бот хранит его в UTC.",
+      count: "Количество", tz_hint: "Время по твоим часам.", tz_post: "В посте будет", 
       join_btn: "Участвовать (0)", publish: "Опубликовать", continue: "Продолжить",
       limit_of: (n, l) => `${n} из ${l}`, premium: "Premium · без лимита",
       limit_alert: (l) => `В бесплатном режиме можно выбрать не более ${l} каналов.`,
@@ -109,7 +120,7 @@
              win: "Красота! Жми «Опубликовать» внизу", sad: "Ой, кое-что не так — смотри ниже", sending: "Публикую…" },
       published: "Опубликовано!",
       // страница розыгрыша
-      open_post: "Открыть пост", edit: "Изменить", finish_now: "Завершить", cancel_gw: "Отменить",
+      open_post: "Открыть пост", edit: "Изменить", finish_now: "Завершить и выбрать победителей", cancel_gw: "Отменить розыгрыш",
       confirm_finish: "Завершить розыгрыш сейчас и выбрать победителей?", confirm_cancel: "Отменить розыгрыш без выбора победителей?",
       confirm_reroll: (n) => `Заменить победителя ${n}? Он выбывает из розыгрыша.`,
       reroll: "Переиграть", sec_dynamics: "Динамика участников", sec_winners_list: "Победители", sec_people: "Участники",
@@ -150,6 +161,17 @@
       brand: "Klyaksa", channels: "Channels", back: "Back",
       hello: (n) => `Hi${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} giveaway${k === 1 ? "" : "s"} running, I'm watching` : "It's quiet here. Shall we start a giveaway?",
+      nav: { home: "Home", list: "Giveaways", add: "Create", channels: "Channels", me: "Profile" },
+      hm_quiet: "It's quiet here. Shall we start a giveaway?", hm_first: "Let's get started!", hm_next: "Ending soon", hm_mine: "You're in", hm_all: "All giveaways", hm_also: "Also running",
+      hm_new: "Create a giveaway", hm_new_t: "Takes a minute: text, channel, end time. I do the rest.", hm_ideas: "Or start from a template",
+      hm_steps_title: "Three steps to a giveaway", hm_steps: [["Connect a channel", "One tap, Telegram grants the rights"], ["Create a giveaway", "Templates included"], ["Relax", "I'll pick the winners on time"]], hm_connect: "Connect a channel",
+      hm_own: "Run your own giveaway", hm_own_t: "Connect a channel and I'll help", hm_week: (n) => `new participant${n === 1 ? "" : "s"} this week`, cat_tap: "Klyaksa. Tap for a tip",
+      ls_run: "Running", ls_done: "Finished", ls_mine: "Joined", ls_empty_run: "Nothing is running", ls_empty_run_t: "Tap “Create” below and I'll look after everything.", ls_empty_done: "No results yet", ls_empty_done_t: "Finished giveaways and their winners will stay here.",
+      ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
+      me_free: "Free plan", me_pm: "Premium", me_pm_t: "More channels, no bot signature and a detailed analysis", me_pm_from: (n) => `from ${n} ⭐`, me_tips: "Klyaksa's tips", me_support: "Contact support", me_buys: "Premium and purchases", me_total: "Giveaways",
+      ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
+      more: "More", gw_until: "Ends in", gw_at: (d) => `Results ${d}`, gw_was: (d) => `Finished ${d}`, gw_more_w: (n) => `${n} more`, gw_nobody: "Nobody yet", gw_nobody_t: "Forward the post to friends or other chats: that's where the first participants come from.", gw_fair_t: "Anyone can recalculate the results", gw_guard: (x) => `Alt protection: ${x}`,
+      tpl_title: "Fill from a template", cr_nochan: "Connect a channel first", 
       pm_title: "Premium", pm_say: "For those who care about results", pm_say_on: "Premium is on. Purr!", pm_one: "One giveaway", pm_month: "A month", pm_month_t: "all giveaways, renews by itself",
       pm_one_t: "one-time payment", pm_buy: "Buy", pm_have: (n) => `Bought and waiting: ${n}`, pm_what: "What's inside", pm_free: "Alt protection and the fairness check are free for everyone.",
       pm_list: [["Any number of channels", "up to 2 without Premium"], ["No bot signature", "just your text"], ["Detailed analysis", "how many subscribers came and stayed"]],
@@ -178,10 +200,10 @@
         { k: "big", n: "Big giveaway", d: "5 winners · 1 week", w: 5, h: 168, t: "🎉 <b>Big giveaway!</b>\n\nMain prize: …\nFour more winners get: …\n\nResults in a week. Good luck!" }],
       repeat: "Repeat", photo_reused: "Photo from the last giveaway", repeat_fail: "I couldn't open the past giveaway",
       drum_wait: "Shuffling the names…", drawing: "Picking the winners…", data_link: "What data I store", data_del: "Delete my data", data_ask: "Delete your profile, channels, giveaways and entries, including prizes you won? This can't be undone.", data_done: "Done, all forgotten", drum_one: "The winner", drum_many: "The winners", drum_none: "No winners: nobody met the conditions", drum_ok: "Purr-fect!",
-      j_ticket: "Your ticket", a_verify: "Check", j_verify: "Check fairness", j_fair: "A public randomness beacon picks the winner. After the results anyone can recalculate them.",
+      j_ticket: "Your ticket", prize_1: "winner", prize_2: "winners", prize_5: "winners", a_verify: "Check", j_verify: "Check fairness", j_fair: "A public randomness beacon picks the winner. After the results anyone can recalculate them.",
       j_invite: "Invite friends", j_invite_text: "Look, a giveaway. I'm already in!", j_notify: "Message me the results", j_notify_on: "I'll message you the results", j_no_access: "I can't message you without permission.",
       next_up: "Ending next", others: "Also running", done_title: "Finished", people_total: "Total participants",
-      steps: ["Post", "Conditions", "Draw", "Review"], next: "Next",
+      steps: ["Post", "Channel", "Draw", "Review"], next: "Next",
       say_step: ["What's the prize?", "Who can join?", "How many winners, and when?", "All good? Then I'll publish!"],
       say_step_legacy: "All good? Send it over!", say_ok: "Great, let's move on!", say_fix: "Oops, something's missing here",
       t_overview: "Overview", t_guard: "Protection", a_post: "Post", finished_title: "Winners picked", cancelled_title: "Giveaway cancelled",
@@ -203,7 +225,7 @@
       text_ph: "For example: We're giving away 3 Premium subscriptions! 🎉\n\nSelect a word and tap B to make it bold.",
       photo_add: "Add a photo", photo_hint: "From your gallery", photo_wait: "Preparing the picture…", photo_remove: "Remove",
       photo_legacy: "You can send a photo to the bot after this step",
-      count: "Number of winners", tz_hint: "Time is in your time zone; the bot stores it in UTC.",
+      count: "Number of winners", tz_hint: "Your local time.", tz_post: "The post will say",
       join_btn: "Join (0)", publish: "Publish", continue: "Continue",
       limit_of: (n, l) => `${n} of ${l}`, premium: "Premium · no limit",
       limit_alert: (l) => `The free plan allows up to ${l} channels.`,
@@ -221,7 +243,7 @@
       say: { wave: "Hi! Shall we start with the post text?", check: "Hmm, let me see…", hero: "Good progress. What's next?",
              win: "Looks great! Tap “Publish” below", sad: "Oops, something's off — see below", sending: "Publishing…" },
       published: "Published!",
-      open_post: "Open post", edit: "Edit", finish_now: "Finish", cancel_gw: "Cancel",
+      open_post: "Open post", edit: "Edit", finish_now: "Finish and pick the winners", cancel_gw: "Cancel the giveaway",
       confirm_finish: "End the giveaway now and pick the winners?", confirm_cancel: "Cancel the giveaway without picking winners?",
       confirm_reroll: (n) => `Replace winner ${n}? They'll be removed from the giveaway.`,
       reroll: "Reroll", sec_dynamics: "Participants over time", sec_winners_list: "Winners", sec_people: "Participants",
@@ -311,6 +333,35 @@
     const hms = `${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
     return days ? `${days}${L.d} ${hms}` : hms;
   }
+  // Для списков и крупного таймера: «2 д 4 ч», а в последние сутки — с секундами.
+  function fmtIn(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000)), days = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+    const [D, H, M] = LANG === "ru" ? ["д", "ч", "мин"] : ["d", "h", "min"];
+    return days ? `${days} ${D}${h ? ` ${h} ${H}` : ""}` : h ? `${h} ${H} ${m % 60} ${M}` : `${m} ${M}`;
+  }
+  const fmtBig = (ms) => (ms >= 864e5 ? fmtIn(ms) : fmtLeft(ms));
+  const timer = (end, big) => `<span data-end="${esc(end)}"${big ? " data-big" : ""}>${(big ? fmtBig : fmtIn)(new Date(end) - Date.now())}</span>`;
+  const tick = (page) => every(1000, () => page.querySelectorAll("[data-end]").forEach((el) => {
+    const text = ("big" in el.dataset ? fmtBig : fmtIn)(new Date(el.dataset.end) - Date.now());
+    if (el.textContent !== text) el.textContent = text;
+  }));
+  // Шторка снизу. Возвращает { el, close }.
+  function openSheet(html, label) {
+    const bg = document.createElement("div"); bg.className = "sheet-bg";
+    const el = document.createElement("div"); el.className = "sheet"; el.setAttribute("role", "dialog"); if (label) el.setAttribute("aria-label", label);
+    el.innerHTML = `<div class="grab"></div>${html}`;
+    document.body.append(bg, el);
+    requestAnimationFrame(() => { bg.classList.add("show"); el.classList.add("show"); });
+    const remove = () => { bg.remove(); el.remove(); };
+    const close = () => { bg.classList.remove("show"); el.classList.remove("show"); setTimeout(remove, 300); };
+    bg.addEventListener("click", close); onLeave(remove);
+    return { el, close };
+  }
+  // Меню действий: [иконка, название, обработчик, опасное?]
+  function openMenu(title, items) {
+    const sh = openSheet(`${title ? `<h2>${esc(title)}</h2>` : ""}<div class="menu">${items.map(([icon, name, , danger], i) => `<button type="button" class="${danger ? "danger" : ""}" data-i="${i}">${icon}<span>${esc(name)}</span></button>`).join("")}</div>`, title || L.more);
+    sh.el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { haptic(); sh.close(); items[Number(b.dataset.i)][2](); }));
+  }
   function visibleLength(html) { const d = document.createElement("div"); d.innerHTML = html.replace(/<[^>]+>/g, ""); return d.textContent.length; }
   // Предпросмотр: всё экранируем и возвращаем только разрешённые теги (бот всё равно чистит текст сам).
   function renderUserHtml(src) {
@@ -321,7 +372,25 @@
     return s;
   }
   const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const DECOR = window.DECOR || {};
+  const decor = (name, cls = "") => `<span class="decor ${name} ${cls}" aria-hidden="true">${DECOR[name] || ""}</span>`;
+  const inkSpot = `<div class="bg" aria-hidden="true">${decor("splat")}</div>`; // большое бледное пятно за Кляксой
+  const paws = `<div class="paws" aria-hidden="true">${(DECOR.paw || "").repeat(4)}</div>`;
   const ICON = {
+    quote: svgIcon('<path d="M10 7H5v5h4c0 3-1.5 4.5-3.5 5M19 7h-5v5h4c0 3-1.5 4.5-3.5 5"/>'),
+    link: svgIcon('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+    hide: svgIcon('<path d="M4 4l16 16M9.8 6.3A9 9 0 0 1 12 6c5 0 8 4.5 9 6a16 16 0 0 1-2.7 3.3M6.2 8.2A15 15 0 0 0 3 12c1 1.5 4 6 9 6a9 9 0 0 0 3.8-.8M10 10.2a2.7 2.7 0 0 0 3.8 3.8"/>'),
+    home: svgIcon('<path d="M4 11.5 5.5 5l4 3.2h5L18.5 5 20 11.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6.5Z"/><path d="M9.5 20v-4.5h5V20"/>'),
+    ticket: svgIcon('<path d="M3.5 8.5a1.5 1.5 0 0 1 1.5-1.5h14a1.5 1.5 0 0 1 1.5 1.5v1.700a2 2 0 0 0 0 3.700v1.600a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-1.600a2 2 0 0 0 0-3.700V8.5Z"/><path d="M14.5 7.5v1.5M14.5 11.2v1.600M14.5 15v1.5"/>'),
+    cat: svgIcon('<path d="M5 9.5 5.5 4l4.2 3a9 9 0 0 1 4.600 0l4.2-3 .5 5.5c1 5.5-2 10.5-7 10.5S4 15 5 9.5Z"/><path d="M9.3 12.5v.8M14.700 12.5v.8M11 16c.6.6 1.400.6 2 0"/>'),
+    dots: svgIcon('<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/>'),
+    next: svgIcon('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>'),
+    star: svgIcon('<path d="m12 4 2.3 5 5.400.6-4 3.700 1.100 5.400L12 16l-4.800 2.700 1.100-5.400-4-3.700 5.400-.6L12 4Z"/>'),
+    lock: svgIcon('<path d="M6 11h12v8.5H6V11ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
+    doc: svgIcon('<path d="M7 3.5h7l4 4v13H7v-17ZM14 3.5v4h4M10 12.5h5M10 16h5"/>'),
+    chat: svgIcon('<path d="M4 5.5h16v11h-9l-4.5 4v-4H4v-11Z"/>'),
+    trash: svgIcon('<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.400L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
+    bulb: svgIcon('<path d="M9 17.5c0-2.5-3-3.800-3-7.5a6 6 0 0 1 12 0c0 3.700-3 5-3 7.5H9ZM10 20.5h4"/>'),
     shield: svgIcon('<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.50 7-10V6l-7-3ZM9 12l2.2 2.2L15.5 10"/>'),
     bell: svgIcon('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4"/>'),
     check: svgIcon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
@@ -382,12 +451,13 @@
   }
   if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
   let backHandler = null; // экран может перехватить «Назад» (шаги создания)
+  let trail = []; // путь по экранам: вкладка начинает его заново
   function goBack() {
     if (backHandler && backHandler()) return;
-    if (history.length > 1 && sessionStorage.getItem("kl_nav")) history.back(); else navigate("#/"); }
+    location.replace(trail.length > 1 ? trail[trail.length - 2] : "#/");
+  }
   function navigate(hash, replace) {
-    sessionStorage.setItem("kl_nav", "1");
-    if (replace) location.replace(hash); else location.hash = hash;
+    if (replace) { trail.pop(); location.replace(hash); } else location.hash = hash;
   }
 
   // ---------------------------------------------------------------- Клякса
@@ -399,21 +469,52 @@
     disc.setAttribute("role", "img"); disc.setAttribute("aria-label", L.brand);
     disc.innerHTML = Object.entries(window.KLYAKSA || {}).map(([m, svg]) => `<div class="pose" data-mood="${m}">${svg}</div>`).join("");
     let current = null;
+    // Нажатие — совет: Клякса говорит его вместо обычной фразы.
+    disc.tips = (sayEl) => {
+      let no = Math.floor(Date.now() / 864e5), timerId;
+      const box = disc.parentElement;
+      box.setAttribute("role", "button"); box.setAttribute("tabindex", "0"); box.setAttribute("aria-label", L.cat_tap);
+      const tell = () => {
+        haptic(); disc.classList.remove("poke"); void disc.offsetWidth; disc.classList.add("poke");
+        const before = disc.said; clearTimeout(timerId);
+        if (!disc.telling) disc.back = [current, before];
+        disc.telling = true; disc.pose("wave"); disc.speak(sayEl, L.tips[no++ % L.tips.length]);
+        timerId = setTimeout(() => { disc.telling = false; disc.pose(disc.back[0]); disc.speak(sayEl, disc.back[1]); }, 7000);
+      };
+      box.addEventListener("click", tell);
+      box.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tell(); } });
+      onLeave(() => clearTimeout(timerId));
+    };
+    disc.pose = (mood) => { current = mood; disc.querySelectorAll(".pose").forEach((p) => p.classList.toggle("on", p.dataset.mood === mood)); };
+    disc.speak = (sayEl, text) => {
+      if (sayEl.dataset.text === text) return;
+      sayEl.dataset.text = disc.said = text; sayEl.classList.toggle("long", text.length > 44); sayEl.classList.toggle("tale", text.length > 74);
+      sayEl.classList.add("swap");
+      setTimeout(() => { sayEl.textContent = text; sayEl.classList.remove("swap"); }, 160);
+    };
     disc.setMood = (mood, sayEl, text) => {
-      if (mood !== current) {
-        current = mood;
-        disc.querySelectorAll(".pose").forEach((p) => p.classList.toggle("on", p.dataset.mood === mood));
-      }
-      if (sayEl && text !== undefined && sayEl.dataset.text !== text) {
-        sayEl.dataset.text = text; sayEl.classList.toggle("long", text.length > 60);
-        sayEl.classList.add("swap");
-        setTimeout(() => { sayEl.textContent = text; sayEl.classList.remove("swap"); }, 160);
-      }
+      if (disc.telling) { disc.back = [mood, text === undefined ? disc.back[1] : text]; return; } // договорит совет — вернётся
+      if (mood !== current) disc.pose(mood);
+      if (sayEl && text !== undefined) disc.speak(sayEl, text);
     };
     return disc;
   }
 
   // ---------------------------------------------------------------- роутер
+  const TABS = [["home", "", ICON.home], ["list", "list", ICON.ticket], ["add", "new", ICON.plus], ["channels", "channels", ICON.chan], ["me", "me", ICON.cat]];
+  const nav = document.createElement("nav");
+  nav.className = "nav"; nav.hidden = true;
+  nav.innerHTML = TABS.map(([key, path, icon]) => `<a href="#/${path}" data-nav="${key}">${key === "add" ? decor("blot") : ""}<i>${icon}</i><span>${esc(L.nav[key])}</span></a>`).join("");
+  document.body.appendChild(nav);
+  nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault(); haptic("select");
+    if (a.getAttribute("aria-current")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    navigate(a.getAttribute("href"), a.dataset.nav !== "add"); // вкладки не копятся в истории: «Назад» ведёт из розыгрыша в список
+  }));
+  function setNav(tab) {
+    nav.hidden = !tab; document.body.classList.toggle("has-nav", !!tab);
+    nav.querySelectorAll("a").forEach((a) => (a.dataset.nav === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  }
   let cleanups = [];
   const onLeave = (fn) => cleanups.push(fn);
   const every = (ms, fn) => { const id = setInterval(fn, ms); onLeave(() => clearInterval(id)); };
@@ -424,14 +525,21 @@
     const [path, query] = h.split("?");
     const params = new URLSearchParams(query || "");
     app.innerHTML = "";
-    const isHome = !API.ok || path === "";
-    if (tg && tg.BackButton) { isHome && path !== "new" ? tg.BackButton.hide() : tg.BackButton.show(); }
+    const tab = API.ok ? { "": "home", list: "list", channels: "channels", me: "me" }[path] : null;
+    setNav(tab);
+    const here = location.hash;
+    if (tab) trail = [here];
+    else if (trail[trail.length - 2] === here) trail.pop();
+    else if (trail[trail.length - 1] !== here) trail.push(here);
+    if (tg && tg.BackButton) { tab || !API.ok ? tg.BackButton.hide() : tg.BackButton.show(); }
     if (!API.ok) return legacy ? pageCreate() : pageOffline();
     if (path === "new") return pageCreate(params);
+    if (path === "list") return pageList();
     if (path === "channels") return pageChannels();
+    if (path === "me") return pageProfile();
     if (path === "premium") return pagePremium();
     const j = path.match(/^j\/([\w-]+)$/);
-    if (j) { if (tg && tg.BackButton && !API.home) tg.BackButton.hide(); return pageJoin(j[1]); }
+    if (j) { if (tg && tg.BackButton && trail.length < 2) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
     if (g) return pageGiveaway(Number(g[1]), params.get("new") === "1");
     return pageHome();
@@ -446,95 +554,137 @@
   }
 
   // ================================================================ ГЛАВНАЯ
+  // Отвечает на один вопрос: что сейчас важно и что сделать дальше.
+  const winnersLine = (g) => (g.winners || []).map((w) => w.username ? "@" + w.username : `ID ${w.user_id}`).join(", ");
+  const progress = (g) => Math.min(100, Math.max(2, (Date.now() - new Date(g.created_at)) / (new Date(g.end_at) - new Date(g.created_at)) * 100));
+  const heading = (text, link) => `<div class="heading"><h2>${esc(text)}</h2>${link || ""}</div>`;
+  const templates = () => `<div class="tpls">${L.tpl.map((x) => `<a href="#/new?t=${x.k}"><b>${esc(x.n)}</b><small>${esc(x.d)}</small></a>`).join("")}</div>`;
+
+  // Билет в списке: слева что разыгрываем, справа на корешке — главное число.
+  function ticket(g, kind) {
+    const mine = kind === "mine", live = g.status === "active";
+    const stub = live ? `${timer(g.end_at)}<small>${esc(L.left)}</small>`
+      : mine ? (g.won ? `${decor("crown")}<small>${esc(L.ls_won)}</small>` : `<small>${esc(L.ls_lost)}</small>`)
+        : g.status === "cancelled" ? `<small>${esc(L.st_cancelled)}</small>` : `<b>${g.participants}</b><small>${esc(L.people(g.participants))}</small>`;
+    const sub = mine ? `<span>${esc(g.channel)}</span>` : g.status === "finished" && g.winners.length ? `${ICON.star}<span>${esc(winnersLine(g))}</span>`
+      : `<span>${esc(g.channel.title)}</span>${live ? `<i>· ${g.participants} ${esc(L.people(g.participants))}</i>` : ""}`;
+    return `<a class="tk ${live ? "live" : ""} ${mine && g.won ? "won" : ""}" href="#/${mine ? "j/" + esc(g.code) : "g/" + g.id}">
+      <span class="tk-main"><b>${esc(g.preview) || "—"}</b><small>${sub}</small></span><span class="tk-stub">${stub}</span></a>`;
+  }
+
   async function pageHome() {
     const firstName = (API.me.user && API.me.user.first_name) || "";
-    const page = mount(`${sceneHtml(esc(L.hello(firstName)))}<div id="setup"></div><div id="feature"><div class="skel"></div></div>
-      <div class="duo"><a class="tile" href="#/channels"><span class="tile-ico">${ICON.chan}</span><b id="nCh">·</b><span>${esc(L.channels)}</span></a>
-        <div class="tile"><b id="nPeople">·</b><span>${esc(L.people_total)}</span></div></div>
-      <div id="mine"></div><div id="week"></div><div id="others"></div>
-      <div class="section"><div class="section-title">${esc(L.ideas_title)}<span class="rule"></span></div><div class="ideas">${L.tpl.map((x) =>
-        `<a class="idea" href="#/new?t=${x.k}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span>${ICON.arrow}</a>`).join("")}</div></div>
-      <div id="done"></div>
-      <a class="pmline section" href="#/premium"><b>Premium</b><span>${esc(API.me.premium ? L.pm_say_on : L.pm_home)}</span>${ICON.arrow}</a>
-      <button type="button" class="tip" id="tip"><small>${esc(L.tip_title)}</small><span id="tipText"></span><u>${esc(L.tip_next)}</u></button>
-      <div class="foot-links"><a href="privacy.html" target="_blank" rel="noopener">${esc(L.data_link)}</a><button type="button" id="wipe">${esc(L.data_del)}</button></div>`);
-    $("#wipe", page).addEventListener("click", async () => {
+    const page = mount(`${inkSpot}${sceneHtml(esc(L.hello(firstName)))}<div id="hero"><div class="skel" style="height:190px"></div></div><div id="rest"></div>`);
+    const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("wave"); cat.tips(say);
+
+    const inkGiveaway = (g, mine) => `<a class="ink hero" href="#/${mine ? "j/" + esc(g.code) : "g/" + g.id}">${decor("splat2")}
+        <span class="hero-kick">${esc(mine ? L.hm_mine : L.hm_next)}</span>
+        <span class="hero-time">${timer(g.end_at, true)}</span>
+        <span class="hero-name">${esc(g.preview) || "—"}</span>
+        <span class="hero-foot"><span>${mine ? esc(g.channel) : `<b>${g.participants}</b> ${esc(L.people(g.participants))}`}</span>${ICON.arrow}</span>
+        ${mine ? "" : `<i class="hero-bar"><i style="width:${progress(g)}%"></i></i>`}${decor("drips")}</a>`;
+    const inkCreate = () => `<a class="ink hero" href="#/new">${decor("splat2")}<span class="hero-title">${esc(L.hm_new)}</span><span class="hero-name plain">${esc(L.hm_new_t)}</span>
+        <span class="hero-foot"><span class="btn paper">${ICON.plus}${esc(L.nav.add)}</span></span>${decor("drips")}</a>`;
+    const inkSteps = () => `<div class="ink hero">${decor("splat2")}<span class="hero-title">${esc(L.hm_steps_title)}</span>
+        <ol class="way">${L.hm_steps.map(([a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join("")}</ol>
+        <a class="btn paper block" href="#/channels">${esc(L.hm_connect)}</a>${decor("drips")}</div>`;
+    const week = (days) => {
+      const sum = days.reduce((a, b) => a + b, 0), max = Math.max(1, ...days);
+      if (!sum) return "";
+      const name = (i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d.toLocaleDateString(LANG === "ru" ? "ru-RU" : "en-GB", { weekday: "short" }); };
+      return `<div class="weekly"><div><b>${sum}</b><span>${esc(L.hm_week(sum))}</span></div>
+        <div class="weekly-bars" role="img" aria-label="${days.map((n, i) => `${esc(name(i))}: ${n}`).join(", ")}">${days.map((n, i) => `<span class="${i === 6 ? "now" : ""}"><i style="height:${n ? Math.max(4, Math.round(n / max * 52)) : 2}px"></i>${esc(name(i))}</span>`).join("")}</div></div>`;
+    };
+    const allLink = `<a href="#/list">${esc(L.hm_all)}</a>`;
+
+    async function load() {
+      const [items, chans, extra] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels"),
+        api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}`)]);
+      const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
+      const joined = extra.joined.filter((g) => g.status === "active" || g.won);
+      let hero, rest = "", mood = "hero", text;
+      if (act.length) {
+        hero = inkGiveaway(act[0]); text = L.hello_active(act.length);
+        if (act.length > 1) rest += `${heading(L.hm_also, allLink)}<div class="tks">${act.slice(1, 3).map((g) => ticket(g)).join("")}</div>`;
+        rest += week(extra.week);
+        if (joined.length) rest += `${heading(L.hm_mine)}<div class="tks">${joined.slice(0, 2).map((g) => ticket(g, "mine")).join("")}</div>`;
+      } else if (joined.length && !items.length) { // пришёл как участник
+        const first = joined.find((g) => g.status === "active");
+        hero = first ? inkGiveaway(first, true) : inkCreate(); text = first ? L.j_joined : L.j_won; mood = "win";
+        const others = joined.filter((g) => g !== first);
+        if (others.length) rest += `<div class="tks">${others.slice(0, 3).map((g) => ticket(g, "mine")).join("")}</div>`;
+        rest += `<a class="invite" href="#/channels">${decor("paw")}<span><b>${esc(L.hm_own)}</b><small>${esc(L.hm_own_t)}</small></span>${ICON.next}</a>`;
+      } else if (!chans.length) { hero = inkSteps(); text = L.hm_first; mood = "wave"; }
+      else {
+        hero = inkCreate(); text = L.hm_quiet; mood = "wave";
+        rest += `${heading(L.hm_ideas)}${templates()}`;
+        if (items.length) rest += `${heading(L.done_title, allLink)}<div class="tks">${items.slice(0, 2).map((g) => ticket(g)).join("")}</div>`;
+      }
+      const html = hero + "|" + rest;
+      if (page.dataset.html !== html) { page.dataset.html = html; $("#hero", page).innerHTML = hero; $("#rest", page).innerHTML = rest + paws; }
+      cat.setMood(mood, say, text);
+    }
+    await load().catch((e) => { $("#hero", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+    tick(page);
+    every(15000, () => load().catch(() => {}));
+  }
+
+  // ================================================================ СПИСОК РОЗЫГРЫШЕЙ
+  async function pageList() {
+    const page = mount(`<h1 class="pagetitle">${esc(L.nav.list)}${decor("stroke")}</h1><div class="tabs" role="tablist" id="seg"></div><div id="list"><div class="skel"></div><div class="skel"></div></div>`);
+    let items = [], joined = [];
+    const lists = () => [["run", L.ls_run, items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at))],
+      ["done", L.ls_done, items.filter((g) => g.status !== "active")], ["mine", L.ls_mine, joined]];
+    function draw() {
+      const all = lists(), now = API.listTab || (all[0][2].length || !all[1][2].length && !all[2][2].length ? "run" : all[1][2].length ? "done" : "mine");
+      $("#seg", page).innerHTML = all.map(([k, n, l]) => `<button type="button" class="tab ${k === now ? "on" : ""}" role="tab" aria-selected="${k === now}" data-seg="${k}">${esc(n)}<span class="n">${l.length || ""}</span></button>`).join("");
+      $("#seg", page).querySelectorAll("[data-seg]").forEach((b) => b.addEventListener("click", () => { API.listTab = b.dataset.seg; haptic("select"); draw(); }));
+      const list = all.find((x) => x[0] === now)[2];
+      $("#list", page).innerHTML = list.length ? `<div class="tks">${list.map((g) => ticket(g, now === "mine" ? "mine" : "")).join("")}</div>${paws}`
+        : `<div class="nothing">${decor("splat2")}<div id="cat"></div><b>${esc(L["ls_empty_" + now])}</b><p>${esc(L["ls_empty_" + now + "_t"])}</p></div>`;
+      if (!list.length) { const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood(now === "run" ? "wave" : "check"); }
+    }
+    async function load() {
+      const [gs, extra] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/home?tz=0")]);
+      const fresh = JSON.stringify([gs, extra.joined]);
+      if (page.dataset.data === fresh) return;
+      page.dataset.data = fresh; items = gs; joined = extra.joined; draw();
+    }
+    await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; });
+    tick(page);
+    every(15000, () => load().catch(() => {}));
+  }
+
+  // ================================================================ ПРОФИЛЬ
+  async function pageProfile() {
+    const user = API.me.user || {}, name = user.first_name || L.brand;
+    const page = mount(`<div class="who"><div class="avatar big fill">${initial(name)}</div><div><h1>${esc(name)}</h1><span>${esc(API.me.premium ? L.pm_say_on : L.me_free)}</span></div></div>
+      <a class="ink promo" href="#/premium">${decor("splat2")}<b>${esc(L.me_pm)}</b><span>${esc(L.me_pm_t)}</span><i class="btn paper sm">${esc(API.me.premium ? L.me_buys : L.me_pm_from(API.me.prices.post))}</i></a>
+      <div class="facts" id="facts"><div><b>·</b><span>${esc(L.me_total)}</span></div><div><b>·</b><span>${esc(L.people_total)}</span></div><div><b>·</b><span>${esc(L.channels)}</span></div></div>
+      <div class="menu card" id="menu"></div>${paws}`);
+    const menu = [[ICON.bulb, L.me_tips, showTips],
+      ...(API.me.support ? [[ICON.chat, L.me_support, contact]] : []),
+      [ICON.lock, L.data_link, () => openPage(new URL("privacy.html", location.href).href)], [ICON.doc, L.pm_terms, () => openPage(new URL("terms.html", location.href).href)],
+      [ICON.trash, L.data_del, wipe, true]];
+    $("#menu", page).innerHTML = menu.map(([icon, text, , danger], i) => `<button type="button" class="${danger ? "danger" : ""}" data-i="${i}">${icon}<span>${esc(text)}</span>${ICON.next}</button>`).join("");
+    page.querySelectorAll("#menu [data-i]").forEach((b) => b.addEventListener("click", () => { haptic(); menu[Number(b.dataset.i)][2](); }));
+    function contact() {
+      const c = API.me.support;
+      if (c.startsWith("@")) openTg(`https://t.me/${c.slice(1)}`); else alertBox(c);
+    }
+    function showTips() {
+      openSheet(`<h2>${esc(L.me_tips)}</h2><ul class="tips">${L.tips.map((x) => `<li>${decor("paw")}<span>${esc(x)}</span></li>`).join("")}</ul>`, L.me_tips);
+    }
+    async function wipe() {
       if (!(await confirmBox(L.data_ask))) return;
       try { await api("DELETE", "/api/me"); haptic("success"); toast(L.data_done); setTimeout(() => tg && tg.close && tg.close(), 1200); }
       catch (e) { haptic("error"); alertBox(e.message); }
-    });
-    API.home = true; // сюда можно вернуться кнопкой «Назад» со страницы участия
-    let tipNo = Math.floor(Date.now() / 864e5) % L.tips.length;
-    const showTip = () => { $("#tipText", page).textContent = L.tips[tipNo]; };
-    showTip();
-    $("#tip", page).addEventListener("click", () => { tipNo = (tipNo + 1) % L.tips.length; haptic("select"); showTip(); });
-    const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("wave");
-    setMain(L.create_btn, () => navigate("#/new"));
-    let items = [], showAll = false, picked = null, weekShown = "";
-    // Участники по дням: нажатие на столбик показывает его день вместо суммы за неделю.
-    function drawWeek(week) {
-      const box = $("#week", page), sum = week.reduce((a, b) => a + b, 0), max = Math.max(1, ...week);
-      const shown = JSON.stringify([week, picked]);
-      if (shown === weekShown) return;
-      weekShown = shown;
-      if (!items.length) { box.innerHTML = ""; return; }
-      const loc = LANG === "ru" ? "ru-RU" : "en-GB";
-      const day = (i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; };
-      const full = (i) => i === 6 ? L.today : day(i).toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short" });
-      box.innerHTML = `<div class="section"><div class="section-title">${esc(L.week_title)}<span class="rule"></span></div><div class="card week">
-        <div class="week-head"><b class="mono">${picked === null ? sum : week[picked]}</b><span>${esc(picked === null ? (sum ? L.week_total : L.week_empty) : full(picked))}</span></div>
-        <div class="bars">${week.map((n, i) => `<button type="button" data-day="${i}" class="${i === picked ? "on" : picked === null ? "" : "dim"}" aria-pressed="${i === picked}" aria-label="${esc(full(i))}: ${n}">
-          <i style="height:${n ? Math.max(4, Math.round(n / max * 84)) : 0}px"></i><span>${esc(day(i).toLocaleDateString(loc, { weekday: "short" }))}</span></button>`).join("")}</div></div></div>`;
-      box.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
-        const i = Number(b.dataset.day); picked = picked === i ? null : i; haptic("select"); drawWeek(week);
-      }));
     }
-    const mineLine = (g) => `<a class="line" href="#/j/${esc(g.code)}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${esc(g.channel)}</small></span>
-        ${g.status === "active" ? `<span class="mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</span>`
-          : g.won ? `<span class="winner-tag">${esc(L.my_won)}</span>` : `<span class="line-date">${esc(L.my_lost)}</span>`}</a>`;
-    const names = (g) => (g.winners || []).map((w) => w.username ? "@" + w.username : `ID ${w.user_id}`).join(", ");
-    const progress = (g) => Math.min(100, Math.max(0, (Date.now() - new Date(g.created_at)) / (new Date(g.end_at) - new Date(g.created_at)) * 100));
-
-    const feature = (g) => `<a class="feature" href="#/g/${g.id}">
-        <div class="feature-top"><span>${esc(L.next_up)}</span><span>${esc(g.channel.title)}</span></div>
-        <div class="feature-time mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</div>
-        <div class="feature-text">${esc(g.preview) || "—"}</div>
-        <div class="feature-foot"><span><b class="mono">${g.participants}</b> ${esc(L.people(g.participants))}</span>${ICON.arrow}</div>
-        <i class="feature-bar" style="width:${progress(g)}%"></i></a>`;
-    const line = (g) => `<a class="line" href="#/g/${g.id}"><span class="line-main"><b>${esc(g.preview) || "—"}</b><small>${g.status === "finished" && g.winners.length ? "🏆 " + esc(names(g)) : `${esc(g.channel.title)} · ${g.participants} ${esc(L.people(g.participants))}`}</small></span>
-        ${g.status === "active" ? `<span class="mono" data-end="${esc(g.end_at)}">${fmtLeft(new Date(g.end_at) - Date.now())}</span>`
-          : g.status === "cancelled" ? `<span class="pill off">${esc(L.st_cancelled)}</span>` : `<span class="line-date">${esc(fmtShort(new Date(g.end_at)))}</span>`}</a>`;
-    const block = (title, list, more) => list.length ? `<div class="section"><div class="section-title">${esc(title)}<span class="rule"></span><span class="aside">${list.length}</span></div>
-        <div class="card">${(more ? list.slice(0, 4) : list).map(line).join("")}${more ? `<button class="more" id="moreDone">${esc(L.load_more)}</button>` : ""}</div></div>` : "";
-
-    function draw() {
-      const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
-      const done = items.filter((g) => g.status !== "active");
-      $("#feature", page).innerHTML = act.length ? feature(act[0]) : "";
-      $("#others", page).innerHTML = block(L.others, act.slice(1), false);
-      $("#done", page).innerHTML = block(L.done_title, done, !showAll && done.length > 4);
-      const more = $("#moreDone", page);
-      if (more) more.addEventListener("click", () => { showAll = true; draw(); });
-      cat.setMood(act.length ? "hero" : "wave", $("#say", page), L.hello_active(act.length));
-    }
-    async function load() {
-      try {
-        const [gs, chans, extra] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels"),
-          api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}`)]);
-        items = gs;
-        $("#nCh", page).textContent = chans.length;
-        $("#nPeople", page).textContent = gs.reduce((sum, g) => sum + g.participants, 0);
-        $("#setup", page).innerHTML = chans.length ? "" : `<div class="card pad section"><b>${esc(L.no_channels_title)}</b>
-          <p class="hint" style="margin:4px 0 12px">${esc(L.no_channels_text)}</p><a class="btn block" href="#/channels">${esc(L.connect)}</a></div>`;
-        $("#mine", page).innerHTML = extra.joined.length ? `<div class="section"><div class="section-title">${esc(L.my_title)}<span class="rule"></span></div>
-          <div class="card">${extra.joined.map(mineLine).join("")}</div></div>` : "";
-        drawWeek(extra.week);
-        draw();
-      } catch (e) { if (!items.length) { $("#feature", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); } }
-    }
-    await load();
-    every(1000, () => page.querySelectorAll("[data-end]").forEach((el) => { el.textContent = fmtLeft(new Date(el.dataset.end) - Date.now()); }));
-    every(15000, load);
+    try {
+      const [gs, chans] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels")]);
+      const values = [gs.length, gs.reduce((sum, g) => sum + g.participants, 0), chans.length];
+      page.querySelectorAll("#facts b").forEach((b, i) => { b.textContent = values[i]; });
+    } catch (e) {}
   }
 
   // ================================================================ PREMIUM
@@ -557,7 +707,7 @@
   }
 
   async function pagePremium() {
-    const page = mount(`${sceneHtml(esc(L.pm_title))}<div id="body"><div class="skel"></div></div>`);
+    const page = mount(`${inkSpot}${sceneHtml(esc(L.pm_title))}<div id="body"><div class="skel"></div></div>`);
     const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("hero");
     const fmtDay = (iso) => new Date(iso).toLocaleDateString(LANG === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" });
     const act = async (btn, work) => {
@@ -568,16 +718,16 @@
     async function load() {
       const d = await api("GET", "/api/premium");
       cat.setMood(d.active || d.credits ? "win" : "hero", $("#say", page), d.active ? L.pm_say_on : L.pm_say);
-      const offer = (kind, name, text, dark) => `<button type="button" class="offer ${dark ? "dark" : ""}" data-buy="${kind}"><span>${esc(name)}</span><b class="mono">${d.prices[kind]} ⭐</b><small>${esc(text)}</small><i>${esc(L.pm_buy)}</i></button>`;
+      const offer = (kind, name, text, dark) => `<button type="button" class="offer ${dark ? "dark" : ""}" data-buy="${kind}">${dark ? decor("splat2") : ""}<span>${esc(name)}</span><b class="mono">${d.prices[kind]} ⭐</b><small>${esc(text)}</small><i>${esc(L.pm_buy)}</i></button>`;
       $("#body", page).innerHTML = `
         ${d.active ? `<div class="fair section"><div><b>${esc(d.until ? L.pm_until(fmtDay(d.until)) : L.pm_say_on)}</b>${d.manageable ? `<small>${esc(d.renewing ? L.pm_renews : L.pm_norenew)}</small>` : ""}</div>
             ${d.manageable ? `<button type="button" class="btn sm ghost" id="renew">${esc(d.renewing ? L.pm_off : L.pm_on)}</button>` : ""}</div>`
           : `<div class="offers">${offer("post", L.pm_one, d.credits ? L.pm_have(d.credits) : L.pm_one_t, true)}${offer("sub", L.pm_month, L.pm_month_t, false)}</div>`}
-        <div class="section"><div class="section-title">${esc(L.pm_what)}<span class="rule"></span></div>
+        <div class="section">${heading(L.pm_what)}
           <ul class="perks">${L.pm_list.map(([a, b]) => `<li>${ICON.check}<div><b>${esc(a)}</b><span>${esc(b)}</span></div></li>`).join("")}</ul><p class="hint">${esc(L.pm_free)}</p></div>
-        ${d.payments.length ? `<div class="section"><div class="section-title">${esc(L.pm_history)}<span class="rule"></span></div><div class="card">${d.payments.map((p) => `<div class="row"><div class="title">${esc(L.pm_kind[p.kind])}<small>${esc(fmtShort(new Date(p.date)))} · ${p.stars} ⭐</small></div>
+        ${d.payments.length ? `<div class="section">${heading(L.pm_history)}<div class="card">${d.payments.map((p) => `<div class="row"><div class="title">${esc(L.pm_kind[p.kind])}<small>${esc(fmtShort(new Date(p.date)))} · ${p.stars} ⭐</small></div>
           ${p.kind === "post" && p.status === "paid" ? `<button type="button" class="btn sm ghost" data-refund="${p.id}">${esc(L.pm_refund)}</button>` : p.kind === "post" || p.status === "refunded" ? `<span class="meta">${esc(L.pm_status[p.status])}</span>` : ""}</div>`).join("")}</div></div>` : ""}
-        <div class="foot-links"><a href="terms.html" target="_blank" rel="noopener">${esc(L.pm_terms)}</a></div>`;
+        <p class="hint center"><a href="terms.html" target="_blank" rel="noopener">${esc(L.pm_terms)}</a></p>`;
       page.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => act(b, () => buy(b.dataset.buy))));
       page.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", async () => {
         if (await confirmBox(L.pm_refund_ask)) act(b, async () => { await api("POST", `/api/premium/refund/${b.dataset.refund}`); API.me = await api("GET", "/api/me"); haptic("success"); toast(L.pm_refunded); });
@@ -625,18 +775,23 @@
     const freeLimit = me.limit || 0, plans = online && !!freeLimit && !!me.prices;
     let limit = freeLimit; // 0 — без лимита: подписка или премиум-пост
     const maxWinners = me.max_winners || 100;
-    const label = (text, aside = "") => `<div class="section-title">${esc(text)}<span class="rule"></span>${aside}</div>`;
+    if (online && !channels.length) { // без канала публиковать некуда — говорим об этом сразу, а не в конце
+      const page = mount(`<div class="nothing tall">${decor("splat2")}<div id="cat"></div><b>${esc(L.cr_nochan)}</b><p>${esc(L.no_channels_text)}</p></div><button type="button" class="btn block" id="fallbackMain" hidden></button>`);
+      const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("wave");
+      setMain(L.hm_connect, () => navigate("#/channels", true));
+      return;
+    }
+    const label = (text, aside = "") => `<div class="heading"><h2>${esc(text)}</h2>${aside}</div>`;
     const page = mount(`${sceneHtml(esc(L.new_giveaway))}
-      <nav class="steps">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i></i><span>${esc(n)}</span></button>`).join("")}</nav>
+      <nav class="steps">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i>${decor("stroke")}</i><span>${esc(n)}</span></button>`).join("")}</nav>
       ${!inTelegram ? `<div class="hint" style="margin:0 0 18px;text-align:center">${esc(L.demo)}</div>` : ""}
       <div class="step" data-panel="0">
-        <div class="section">${label(L.sec_channel)}<div class="chanpick" id="channels" role="radiogroup"></div></div>
-        <div class="section">${label(L.sec_text)}<div class="card">
+        <div class="section"><div class="card">
           <div class="toolbar">
             <button type="button" data-tag="b"><b>${L.tb_b}</b></button><button type="button" data-tag="i"><i>${L.tb_i}</i></button>
             <button type="button" data-tag="u"><u>${L.tb_u}</u></button><button type="button" data-tag="s"><s>${L.tb_s}</s></button>
-            <button type="button" data-tag="tg-spoiler">${esc(L.tb_spoiler)}</button><button type="button" data-tag="blockquote">❝</button>
-            <button type="button" id="linkBtn">${esc(L.tb_link)}</button>
+            <button type="button" data-tag="blockquote" aria-label="❝">${ICON.quote}</button><button type="button" id="linkBtn" aria-label="${esc(L.tb_link)}">${ICON.link}</button>
+            <button type="button" data-tag="tg-spoiler" aria-label="${esc(L.tb_spoiler)}">${ICON.hide}</button>
           </div>
           <div class="linkbar" id="linkbar" hidden><input class="field" id="linkUrl" type="url" inputmode="url" placeholder="https://…"><button type="button" class="btn sm" id="linkApply">OK</button></div>
           <textarea id="text" placeholder="${esc(L.text_ph)}"></textarea>
@@ -645,8 +800,10 @@
           ${online ? `<div class="photo"><input type="file" id="photo" class="file" accept="image/*">
             <label for="photo"><span class="thumb" id="thumb">＋</span><span class="info"><b id="photoTitle">${esc(L.photo_add)}</b><span id="photoHint">${esc(L.photo_hint)}</span></span></label>
             <button type="button" class="btn sm ghost" id="photoRemove" hidden>${esc(L.photo_remove)}</button></div>` : ""}
-        </div></div></div>
+        </div></div>
+        <div class="section" id="tpls">${label(L.tpl_title)}<div class="chips">${L.tpl.map((x) => `<button type="button" class="chip" data-tpl="${x.k}">${esc(x.n)}</button>`).join("")}</div></div></div>
       <div class="step" data-panel="1" hidden>
+        <div class="section">${label(L.sec_channel)}<div class="chanpick" id="channels" role="radiogroup"></div></div>
         <div class="section">${label(L.sec_required, '<span class="aside" id="limitNote"></span>')}<div class="card" id="required"></div></div>
         ${guardOn ? `<div class="section">${label(L.sec_guard)}<div class="tabs" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="tab" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
           <p class="hint" id="guardHint"></p></div>` : ""}</div>
@@ -672,8 +829,14 @@
     const setPlan = (premium) => { state.premium = premium; limit = premium ? 0 : freeLimit; };
     if (plans && me.credits) setPlan(true); // уже оплачен — используем его
     const setHours = (h) => { state.endAt = roundMin(new Date(Date.now() + h * 3600e3)); state.quick = [1, 24, 72, 168].includes(h) ? h : null; };
-    const template = L.tpl.find((x) => x.k === params.get("t"));
-    if (template) { ta.value = template.t; state.winners = template.w; setHours(template.h); }
+    const useTemplate = (key) => {
+      const x = L.tpl.find((one) => one.k === key);
+      if (x) { ta.value = x.t; state.winners = x.w; setHours(x.h); }
+    };
+    useTemplate(params.get("t"));
+    const wanted = Number(params.get("ch")); // «Провести здесь розыгрыш»
+    if (channels.some((c) => c.id === wanted)) { state.channel = wanted; state.required = new Set([wanted]); }
+    page.querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => { useTemplate(b.dataset.tpl); haptic("select"); render(); }));
     // «Повторить»: берём всё из прошлого розыгрыша, срок — такой же длины.
     async function fillFrom(id) {
       const old = await api("GET", `/api/giveaways/${id}`);
@@ -792,12 +955,12 @@
     function stepErrors(i) {
       const errs = [], text = ta.value.trim();
       if (i === 0) {
-        if (!channels.length) errs.push(L.err_channel);
         if (!text) errs.push(L.err_text);
         if (visibleLength(text) > textLimit()) errs.push(L.err_long(textLimit()));
         if (!online && new TextEncoder().encode(JSON.stringify(payload())).length > MAX_PAYLOAD_BYTES) errs.push(L.err_bytes);
       } else if (i === 1) {
-        if (!state.required.size) errs.push(L.err_required);
+        if (!channels.length) errs.push(L.err_channel);
+        else if (!state.required.size) errs.push(L.err_required);
       } else if (i === 2) {
         if (state.endAt.getTime() < Date.now() + 60e3) errs.push(L.err_past);
         if (state.endAt.getTime() > Date.now() + 365 * 864e5) errs.push(L.err_far);
@@ -862,11 +1025,15 @@
       $("#minus", page).disabled = state.winners <= 1; $("#plus", page).disabled = state.winners >= maxWinners;
       $("#quick", page).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", Number(c.dataset.h) === state.quick));
       const endInput = $("#endAt", page); endInput.value = toLocalInput(state.endAt); endInput.min = toLocalInput(new Date(Date.now() + 60e3));
-      $("#utc", page).innerHTML = `${esc(L.tz_hint)}<br>${esc(L.ends_short)} <b class="mono">${fmtUtc(state.endAt)}</b>`;
+      $("#utc", page).innerHTML = `${esc(L.tz_hint)} ${esc(L.tz_post)}: ${fmtUtc(state.endAt)}`;
       if (guardOn) {
         page.querySelectorAll("[data-guard]").forEach((b) => { const on = b.dataset.guard === state.guard; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
         $("#guardHint", page).textContent = L.guard_hint[state.guard];
       }
+      // Шаблоны предлагаем, пока человек не начал писать своё.
+      const own = ta.value.trim() && !L.tpl.some((x) => x.t.trim() === ta.value.trim());
+      $("#tpls", page).hidden = !!own;
+      page.querySelectorAll("[data-tpl]").forEach((b) => b.classList.toggle("on", L.tpl.some((x) => x.k === b.dataset.tpl && x.t.trim() === ta.value.trim())));
       const len = visibleLength(ta.value.trim()), lim = textLimit();
       $("#count", page).innerHTML = len > lim ? `<span class="over">${len} / ${lim}</span>` : `${len} / ${lim}`;
       $("#meter", page).classList.toggle("over", len > lim);
@@ -888,7 +1055,7 @@
         `\n\n${L.conditions}\n${cond}\n\n${L.winners} <b>${state.winners}</b>\n${L.ends} <b>${fmtUtc(state.endAt)}</b>`;
       if (me.signature && !state.premium) html += `\n\n<i class="sig">${esc(L.signature(me.bot || "bot"))}</i>`;
       $("#preview", page).innerHTML = html;
-      const recap = [[0, L.sec_channel, ch ? ch.title : "—"], [1, L.sec_required, String(req.length)], [2, L.sec_winners, String(state.winners)], [2, L.sec_end, fmtShort(state.endAt)]];
+      const recap = [[1, L.sec_channel, ch ? ch.title : "—"], [1, L.sec_required, String(req.length)], [2, L.sec_winners, String(state.winners)], [2, L.sec_end, fmtShort(state.endAt)]];
       if (guardOn) recap.push([1, L.sec_guard, L.guard[state.guard]]);
       const rc = $("#recap", page);
       rc.innerHTML = recap.map(([n, k, v]) => `<button type="button" data-go="${n}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join("");
@@ -957,7 +1124,7 @@
       <div class="avatar${p.is_winner ? " fill" : ""}">${initial(p.username || String(p.user_id))}</div>
       <div class="title">${p.username ? "@" + esc(p.username) : `<span class="mono">${p.user_id}</span>`}</div>
       ${p.flagged ? `<span class="pill off">${esc(L.g_flag)}</span>` : ""}
-      ${p.is_winner ? `<span class="winner-tag">${esc(L.winner)}</span>` : `<span class="when">${esc(fmtShort(new Date(p.joined_at)))}</span>`}</div>`;
+      ${p.is_winner ? `<button type="button" class="btn sm ghost" data-reroll="${p.user_id}" data-name="${esc(personName(p))}">${esc(L.reroll)}</button>` : `<span class="when">${esc(fmtShort(new Date(p.joined_at)))}</span>`}</div>`;
 
     async function loadPeople(reset) {
       if (reset) { offset = 0; people = []; }
@@ -966,74 +1133,82 @@
       const box = $("#people", page);
       if (!box) return;
       box.innerHTML = people.length ? people.map(personRow).join("") : `<div class="empty">${esc(query ? L.nobody_found : L.nobody)}</div>`;
-      $("#more", page).hidden = people.length >= total;
+      $("#morePeople", page).hidden = people.length >= total; bindReroll(box);
     }
 
+    // График — когда есть что показать; пустому розыгрышу полезнее подсказка.
+    const chartBox = () => g.participants ? `<div class="card chart">${chart(g.timeline, g.participants)}</div>`
+      : `<div class="nothing small">${decor("paw")}<b>${esc(L.gw_nobody)}</b>${g.status === "active" ? `<p>${esc(L.gw_nobody_t)}</p>` : ""}</div>`;
     function draw() {
       const active = g.status === "active", end = new Date(g.end_at);
       const mood = g.drawing ? "check" : active ? (isNew ? "win" : "hero") : g.status === "cancelled" || !g.winners.length ? "sad" : "win";
       const sayText = g.drawing ? L.drawing : active ? (isNew ? L.published : L.say_gw.active) : mood === "win" ? L.say_gw.win : L.say_gw.sad;
-      const pill = `<span class="pill ${active ? "live" : g.status === "cancelled" ? "off" : ""}">${esc(active ? L.st_active : g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span>`;
       const action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
-      const guard = g.protection !== "off", alarms = g.blocked + g.flagged;
-      const tabs = [["overview", L.t_overview, ""], ["people", L.sec_people, g.participants], ["insight", L.t_insight, ""], ...(guard ? [["guard", L.t_guard, alarms || ""]] : [])];
+      const guard = g.protection !== "off", alarms = g.blocked + g.flagged, finished = g.status === "finished" && !g.drawing;
+      const tabs = [["overview", L.t_overview, ""], ["people", L.sec_people, g.participants], ["insight", L.t_insight, ""]];
       if (!tabs.some((x) => x[0] === tab)) tab = "overview";
-      page.innerHTML = `
-        ${sceneHtml(`${pill}<span>${esc(g.channel.title)}</span>`, `<div class="scene-big ${active ? "mono" : ""}" id="left">${active ? fmtLeft(end - Date.now()) : esc(g.status === "cancelled" ? L.cancelled_title : L.finished_title)}</div>`)}
-        <h2 class="gtitle">${esc(g.preview) || "—"}</h2>
-        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : (g.verify ? action("verify", ICON.shield, L.a_verify) : "") + action("repeat", ICON.repeat, L.repeat)}</div>
-        <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="mono" data-n="${k}">${c}</span></button>`).join("")}</div>
+      const kick = g.drawing ? L.drawing : active ? L.gw_until : g.status === "cancelled" ? L.cancelled_title : g.winners.length ? (g.winners.length > 1 ? L.drum_many : L.drum_one) : L.finished_title;
+      const inside = active ? `<span class="hero-time">${timer(g.end_at, true)}</span><span class="hero-foot"><span>${esc(L.gw_at(fmtShort(end)))}</span></span><i class="hero-bar"><i style="width:${progress(g)}%"></i></i>`
+        : finished && g.winners.length ? `<div class="winners">${g.winners.slice(0, 3).map((w) => `<div><span>${esc(personName(w))}</span><button type="button" data-reroll="${w.user_id}" data-name="${esc(personName(w))}" aria-label="${esc(L.reroll)}">${ICON.repeat}<small>${esc(L.reroll)}</small></button></div>`).join("")}
+            ${g.winners.length > 3 ? `<button type="button" class="more-w" id="allWinners">${esc(L.gw_more_w(g.winners.length - 3))}${ICON.next}</button>` : ""}</div>`
+          : `<span class="hero-name plain">${esc(g.drawing ? "" : g.status === "cancelled" ? L.say_gw.sad : L.drum_none)}</span>`;
+      const acts = (g.post_url ? action("openPost", ICON.open, L.a_post) : "")
+        + (active ? action("edit", ICON.edit, L.edit) + action("more", ICON.dots, L.more) : (g.verify ? action("verify", ICON.shield, L.a_verify) : "") + action("repeat", ICON.repeat, L.repeat));
+      page.innerHTML = `${sceneHtml(`<span class="dot ${active ? "live" : ""}"></span><span>${esc(g.channel.title)}</span>`)}
+        <div class="ink hero ${finished && g.winners.length ? "won" : ""}">${decor("splat2")}<span class="hero-kick">${finished && g.winners.length ? decor("crown") : ""}${esc(kick)}</span>${inside}${decor("drips")}</div>
+        <h1 class="gtitle">${esc(g.preview) || "—"}</h1>
+        <div class="dock section">${acts}</div>
+        <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="n" data-n="${k}">${c}</span>${k === "people" ? `<i class="alarm" id="alarm" ${alarms ? "" : "hidden"}></i>` : ""}</button>`).join("")}</div>
         <div data-pane="overview">
-          ${g.winners.length ? `<div class="card section">${g.winners.map((w, i) => `<div class="row person">
-            <div class="avatar fill">${i + 1}</div>
-            <div class="title">${w.username ? "@" + esc(w.username) : `<span class="mono">${w.user_id}</span>`}</div>
-            ${w.flagged ? `<span class="pill off">${esc(L.g_flag)}</span>` : ""}
-            ${g.status === "finished" ? `<button class="btn sm ghost" data-reroll="${w.user_id}" data-name="${esc(w.username ? "@" + w.username : w.user_id)}">${esc(L.reroll)}</button>` : ""}</div>`).join("")}</div>` : ""}
-          <div class="card">
-            <div class="trio"><div><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div><div><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
-            <div class="chart" id="chart">${chart(g.timeline, g.participants)}</div>
-            <div class="foot">${esc(active ? L.ends_in : L.ends_short.replace(":", ""))}<b class="mono">${esc(fmtUtc(end))}</b></div></div></div>
-        <div data-pane="people" class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
-            <div id="people"><div class="empty">…</div></div><button class="more" id="more" hidden>${esc(L.load_more)}</button></div>
-        <div data-pane="insight" id="insight"><div class="skel"></div></div>
-        ${guard ? `<div data-pane="guard"><div class="card" id="guardBox"><div class="empty">…</div></div><p class="hint">${esc(L.guard[g.protection])}: ${esc(L.guard_hint[g.protection])}</p></div>` : ""}`;
+          <div class="facts"><div><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div><div><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
+          <div id="chartBox">${chartBox()}</div>
+          <p class="hint center">${esc(active ? L.gw_at(fmtShort(end)) : L.gw_was(fmtShort(end)))} · ${esc(L.gw_guard(L.guard[g.protection]))}</p></div>
+        <div data-pane="people">${guard ? `<div id="guardBox"></div>` : ""}<div class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
+            <div id="people"><div class="empty">…</div></div><button class="more" id="morePeople" hidden>${esc(L.load_more)}</button></div>
+          ${guard ? `<p class="hint">${esc(L.guard[g.protection])}: ${esc(L.guard_hint[g.protection])}</p>` : ""}</div>
+        <div data-pane="insight" id="insight"><div class="skel"></div></div>`;
       const showTab = () => {
         page.querySelectorAll("[data-tab]").forEach((b) => { const sel = b.dataset.tab === tab; b.classList.toggle("on", sel); b.setAttribute("aria-selected", sel); });
         page.querySelectorAll("[data-pane]").forEach((el) => { el.hidden = el.dataset.pane !== tab; });
       };
       page.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; haptic("select"); showTab(); if (tab === "insight") loadInsight(); }));
       showTab();
-      const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood(mood, $("#say", page), sayText);
+      const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood(mood, $("#say", page), sayText); cat.tips($("#say", page));
       const on = (sel, fn) => { const el = $(sel, page); if (el) el.addEventListener("click", fn); };
       on("#openPost", () => openTg(g.post_url));
       on("#edit", openEditor);
       on("#verify", () => openPage(g.verify));
       on("#repeat", () => navigate(`#/new?from=${id}`));
-      on("#finish", async () => {
+      on("#more", () => openMenu(g.preview, [[ICON.flag, L.finish_now, finishNow], [ICON.close, L.cancel_gw, cancelNow, true]]));
+      on("#allWinners", () => { tab = "people"; showTab(); });
+      const finishNow = async () => {
         if (!(await confirmBox(L.confirm_finish))) return;
         cat.setMood("check", $("#say", page), L.say.check);
         const drum = openDrum(people.map(personName));
         try {
           await api("POST", `/api/giveaways/${id}/finish`);
-          isNew = false; await load(); await drum.reveal(g.winners.map(personName));
+          isNew = false; tab = "overview"; await load(); await drum.reveal(g.winners.map(personName));
         } catch (e) { drum.close(); haptic("error"); alertBox(e.message); await load(); }
-      });
-      on("#cancel", async () => {
+      };
+      const cancelNow = async () => {
         if (!(await confirmBox(L.confirm_cancel))) return;
         try { await api("POST", `/api/giveaways/${id}/cancel`); haptic("warning"); toast(L.cancelled_toast); await load(); }
         catch (e) { alertBox(e.message); }
-      });
-      page.querySelectorAll("[data-reroll]").forEach((b) => b.addEventListener("click", async () => {
+      };
+      bindReroll(page);
+      let debounce;
+      $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true); }, 300); });
+      on("#morePeople", () => loadPeople(false));
+      loadPeople(true); loadGuard();
+      if (tab === "insight") loadInsight();
+    }
+    function bindReroll(root) {
+      root.querySelectorAll("[data-reroll]:not([data-bound])").forEach((b) => { b.dataset.bound = 1; b.addEventListener("click", async () => {
         if (!(await confirmBox(L.confirm_reroll(b.dataset.name)))) return;
         b.disabled = true;
         try { await api("POST", `/api/giveaways/${id}/reroll`, { user_id: Number(b.dataset.reroll) }); haptic("success"); toast(L.rerolled_toast); await load(); }
         catch (e) { b.disabled = false; alertBox(e.message); }
-      }));
-      let debounce;
-      $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true); }, 300); });
-      on("#more", () => loadPeople(false));
-      loadPeople(true); loadGuard();
-      if (tab === "insight") loadInsight();
+      }); });
     }
 
     async function loadInsight() {
@@ -1065,9 +1240,9 @@
           ${total ? d.channels.map((c) => `<div class="gain"><div><span>${esc(c.title)}</span><b class="mono">+${c.gained}</b></div>${bar(c.gained, top)}
             ${c.checked ? `<small>${esc(L.in_stay(c.stayed, c.checked))} · ${pct(c.stayed, c.checked)}%</small>` : ""}</div>`).join("") : `<p class="hint">${esc(L.in_none)}</p>`}
           ${total && d.retention_due ? `<p class="hint">${esc(L.in_due(new Date(Math.max(new Date(d.retention_due), Date.now())).toLocaleDateString(LANG === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" })))}</p>` : ""}</div>
-        ${d.opened ? `<div class="section"><div class="section-title">${esc(L.in_funnel)}<span class="rule"></span><span class="aside">${pct(d.joined, d.opened)}%</span></div>
+        ${d.opened ? `<div class="section">${heading(L.in_funnel, `<span class="aside">${pct(d.joined, d.opened)}%</span>`)}
           <div class="funnel"><div><span>${esc(L.in_opened)}</span>${bar(d.opened, d.opened)}<b class="mono">${d.opened}</b></div><div><span>${esc(L.in_joined)}</span>${bar(d.joined, d.opened)}<b class="mono">${d.joined}</b></div></div></div>` : ""}
-        ${most ? `<div class="section"><div class="section-title">${esc(L.in_hours)}<span class="rule"></span></div><div class="card pad"><p class="hours-say" id="hourSay" aria-live="polite"></p>
+        ${most ? `<div class="section">${heading(L.in_hours)}<div class="card pad"><p class="hours-say" id="hourSay" aria-live="polite"></p>
           <div class="hours">${d.hours.map((n, h) => `<button type="button" data-h="${h}" class="${n === most ? "top" : ""}" aria-label="${hh(h)}–${hh(h + 1)}: ${n}"><i style="height:${n ? Math.max(4, Math.round(n / most * 72)) : 0}px"></i></button>`).join("")}</div>
           <div class="hours-axis mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div></div>` : ""}`;
       const sayHour = (h) => { $("#hourSay", box).textContent = h === null ? L.in_best(hh(best), hh(best + 1)) : `${hh(h)}–${hh(h + 1)}: ${d.hours[h]}`; };
@@ -1130,7 +1305,8 @@
           ? `<button class="btn sm danger" data-act="exclude" data-uid="${p.user_id}" data-name="${esc(personName(p))}">${esc(L.g_exclude)}</button>` : "")))
         + group(L.g_blocked, data.blocked.map((p) => row(p, p.reason, p.allowed ? `<span class="pill">${esc(L.g_allowed)}</span>` : active
           ? `<button class="btn sm ghost" data-act="allow" data-uid="${p.user_id}">${esc(L.g_allow)}</button>` : ""))))
-        || `<div class="empty">${esc(L.g_none)}</div>`;
+        || "";
+      box.className = box.innerHTML ? "card section" : ""; // подозрительных нет — и карточки нет
       box.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", async () => {
         const act = b.dataset.act;
         if (act === "exclude" && !(await confirmBox(L.g_confirm_exclude(b.dataset.name)))) return;
@@ -1144,19 +1320,12 @@
     }
 
     function openEditor() {
-      const bg = document.createElement("div"); bg.className = "sheet-bg";
-      const sh = document.createElement("div"); sh.className = "sheet"; sh.setAttribute("role", "dialog");
-      sh.innerHTML = `<div class="grab"></div><h2>${esc(L.edit_title)}</h2>
+      const { el: sh, close } = openSheet(`<h2>${esc(L.edit_title)}</h2>
         <div class="card section"><textarea id="eText">${esc(g.text)}</textarea><div class="meter" id="eMeter"><i></i></div>
-          <div class="counter"><span></span><span class="mono" id="eCount"></span></div></div>
+          <div class="counter"><span></span><span id="eCount"></span></div></div>
         <div class="card section"><div class="pad"><input class="field" type="datetime-local" id="eEnd"></div><div class="utc" id="eUtc"></div></div>
         <div class="errors" id="eErr" hidden></div>
-        <button class="btn block" id="eSave">${esc(L.save)}</button>`;
-      document.body.append(bg, sh);
-      requestAnimationFrame(() => { bg.classList.add("show"); sh.classList.add("show"); });
-      const close = () => { bg.classList.remove("show"); sh.classList.remove("show"); setTimeout(() => { bg.remove(); sh.remove(); }, 300); hideMain(); };
-      bg.addEventListener("click", close);
-      onLeave(() => { bg.remove(); sh.remove(); });
+        <button class="btn block" id="eSave">${esc(L.save)}</button>`, L.edit_title);
       const et = $("#eText", sh), ee = $("#eEnd", sh);
       let end = new Date(g.end_at);
       ee.value = toLocalInput(end); ee.min = toLocalInput(new Date(Date.now() + 60e3));
@@ -1187,7 +1356,7 @@
       catch (e) { page.innerHTML = `<div class="errors">${esc(e.message)}</div>`; }
     }
     await load();
-    every(1000, () => { if (g && g.status === "active") { const el = $("#left", page); if (el) el.textContent = fmtLeft(new Date(g.end_at) - Date.now()); } });
+    tick(page);
     // Живое обновление: счётчик участников и график, пока розыгрыш идёт.
     every(10000, async () => {
       if (!g || (g.status !== "active" && !g.drawing) || $(".sheet") || $(".drum")) return;
@@ -1195,12 +1364,12 @@
         const fresh = await api("GET", `/api/giveaways/${id}`);
         if (fresh.status !== g.status || fresh.drawing !== g.drawing) { g = fresh; draw(); return; }
         const guardChanged = fresh.blocked !== g.blocked || fresh.flagged !== g.flagged;
-        if (guardChanged) { loadGuard(); const n = $('[data-n="guard"]', page); if (n) n.textContent = fresh.blocked + fresh.flagged || ""; }
+        if (guardChanged) { loadGuard(); const n = $("#alarm", page); if (n) n.hidden = !(fresh.blocked + fresh.flagged); }
         if (fresh.participants === g.participants) g = fresh;
         else {
           g = fresh;
           const c = $("#cnt", page); c.textContent = g.participants; c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
-          $("#chart", page).innerHTML = chart(g.timeline, g.participants);
+          $("#chartBox", page).innerHTML = chartBox();
           $('[data-n="people"]', page).textContent = g.participants;
           if (!query && offset <= 30) loadPeople(true);
         }
@@ -1210,26 +1379,30 @@
 
   // ================================================================ КАНАЛЫ
   async function pageChannels() {
-    const page = mount(`${sceneHtml(esc(L.channels))}<div class="grid2" id="list"><div class="skel"></div><div class="skel"></div></div>
-      <p class="hint">${esc(L.connect_hint)}</p>
-      <p class="hint">${esc(L.connect_alt)} <a href="#" id="viaChat">${esc(L.connect_chat)}</a></p>`);
+    const page = mount(`${inkSpot}${sceneHtml(esc(L.channels))}<div class="card" id="list"><div class="skel"></div></div>
+      <button type="button" class="add" id="connect">${decor("blot")}<i>${ICON.plus}</i><span><b>${esc(L.hm_connect)}</b><small>${esc(L.connect_hint)}</small></span></button>
+      <p class="hint center">${esc(L.ch_help)} <a href="#" id="viaChat">${esc(L.connect_chat)}</a></p>`);
     $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); pickInChat().catch((err) => alertBox(err.message)); });
-    const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero");
+    $("#connect", page).addEventListener("click", () => connect());
+    const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero"); cat.tips(say);
     let count = -1, poll = null;
     async function load() {
       const chans = await api("GET", "/api/channels");
       if (count >= 0 && chans.length > count) { clearInterval(poll); haptic("success"); cat.setMood("win", say, L.ch_new); }
-      else if (chans.length !== count) cat.setMood("hero", say, L.ch_say(chans.length));
+      else if (chans.length !== count) cat.setMood(chans.length ? "hero" : "wave", say, L.ch_say(chans.length));
       count = chans.length;
-      $("#list", page).innerHTML = chans.map((c) => `<div class="tile chan-tile"><div class="avatar fill">${initial(c.title)}</div>
-          <button type="button" class="tile-x" data-del="${c.id}" data-title="${esc(c.title)}" aria-label="${esc(L.remove)}">${ICON.close}</button>
-          <strong>${esc(c.title)}</strong><span>${c.username ? "@" + esc(c.username) : "&nbsp;"}</span></div>`).join("")
-        + `<button type="button" class="tile tile-add" id="connect">${ICON.plus}<strong>${esc(L.ch_add)}</strong></button>`;
-      $("#connect", page).addEventListener("click", connect);
-      page.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
-        if (!(await confirmBox(L.confirm_remove(b.dataset.title)))) return;
-        try { await api("DELETE", `/api/channels/${b.dataset.del}`); toast(L.removed); haptic("warning"); await load(); }
-        catch (e) { alertBox(e.message); }
+      const box = $("#list", page);
+      box.classList.toggle("bare", !count);
+      box.innerHTML = chans.map((c, i) => `<button type="button" class="row go" data-i="${i}"><span class="avatar fill">${initial(c.title)}</span>
+          <span class="title">${esc(c.title)}<small>${c.username ? "@" + esc(c.username) : esc(L.ch_private)}</small></span>${ICON.dots}</button>`).join("");
+      box.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
+        const c = chans[Number(b.dataset.i)]; haptic();
+        openMenu(c.title, [[ICON.ticket, L.ch_run, () => navigate(`#/new?ch=${c.id}`)], ...(c.username ? [[ICON.open, L.ch_open, () => openTg(`https://t.me/${c.username}`)]] : []),
+          [ICON.trash, L.remove, async () => {
+            if (!(await confirmBox(L.confirm_remove(c.title)))) return;
+            try { await api("DELETE", `/api/channels/${c.id}`); toast(L.removed); haptic("warning"); await load(); }
+            catch (e) { alertBox(e.message); }
+          }, true]]);
       }));
     }
     // Бот подключает канал, когда получит выбор от Telegram, — ждём его в списке.
@@ -1279,7 +1452,7 @@
   }
 
   async function pageJoin(code) {
-    const page = mount(`${sceneHtml()}<div id="body"><div class="skel"></div></div>
+    const page = mount(`${inkSpot}${sceneHtml()}<div id="body"><div class="skel"></div></div>
       <button type="button" class="btn block" id="fallbackMain" hidden></button>`);
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat);
     cat.setMood("check", say, L.j_loading);
@@ -1301,24 +1474,26 @@
       else main = [L.j_check, recheck];
       cat.setMood(mood, say, text);
       setMain(...main);
-      const extras = g.joined && g.open && !blocked ? `<div class="duo"><button type="button" class="tile act" id="notify" ${g.notify ? "disabled" : ""}>${ICON[g.notify ? "check" : "bell"]}<strong>${esc(g.notify ? L.j_notify_on : L.j_notify)}</strong></button>
-          <button type="button" class="tile act" id="invite">${ICON.open}<strong>${esc(L.j_invite)}</strong></button></div>` : "";
-      const ticket = g.ticket || g.verify ? `<div class="fair section">${g.ticket ? `<div><small>${esc(L.j_ticket)}</small><b class="mono">${esc(g.ticket)}</b></div>` : ""}
-          ${g.verify ? `<button type="button" class="btn sm" id="verify">${esc(L.j_verify)}</button>` : `<p>${esc(L.j_fair)}</p>`}</div>` : "";
-      const showConditions = g.open && !g.joined && !g.removed && !blocked;
+      const extras = g.joined && g.open && !blocked ? `<div class="pair"><button type="button" id="notify" ${g.notify ? "disabled" : ""}>${ICON[g.notify ? "check" : "bell"]}<span>${esc(g.notify ? L.j_notify_on : L.j_notify)}</span></button>
+          <button type="button" id="invite">${ICON.open}<span>${esc(L.j_invite)}</span></button></div>` : "";
+      const showConditions = g.open && !g.joined && !g.removed && !blocked, done = g.status === "finished" && !g.drawing;
       $("#kick", page).textContent = g.channel;
-      const winners = g.status === "finished" && !g.drawing ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
+      const winners = done ? `<div class="section">${heading(L.sec_winners_list)}<div class="card">${g.winners.length
         ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
-      $("#body", page).innerHTML = `${winners}${extras}${ticket}
-        <div class="ticket section"><div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
+      $("#body", page).innerHTML = `
+        <div class="ticket section ${g.joined && g.open ? "in" : ""} ${g.won ? "won" : ""}">${g.won ? decor("splat2") : ""}<div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
           <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
-          <div class="trio ticket-stub"><div><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
-            <div><b id="jleft">${g.open ? fmtLeft(end - Date.now()) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div></div>
-        ${showConditions ? `<div class="section"><div class="section-title">${esc(L.j_conditions)}<span class="rule"></span><span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length))}</span></div>
+          <div class="ticket-stub"><div class="facts"><div><b>${g.participants}</b><span>${esc(L.people(g.participants))}</span></div><div><b>${g.winners_count}</b><span>${esc(plural(g.winners_count, L.prize_1, L.prize_2, L.prize_5))}</span></div>
+            <div><b>${g.open ? timer(g.end_at) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div>
+            ${g.ticket ? `<div class="ticket-id"><small>${esc(L.j_ticket)}</small><b class="mono">${esc(g.ticket)}</b></div>` : ""}</div>
+          ${g.joined && g.open ? `<span class="stamp" aria-hidden="true">${DECOR.paw || ""}</span>` : ""}</div>
+        ${extras}${winners}
+        ${showConditions ? `<div class="section">${heading(L.j_conditions, `<span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length))}</span>`)}
           <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
-            ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div>
-          ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}`;
+            ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div></div>` : ""}
+        ${g.verify ? `<button type="button" class="proof" id="verify">${ICON.shield}<span><b>${esc(L.j_verify)}</b><small>${esc(L.gw_fair_t)}</small></span>${ICON.next}</button>` : g.open ? `<p class="hint">${esc(L.j_fair)}</p>` : ""}
+        ${showConditions && g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}`;
       if (g.verify) $("#verify", page).addEventListener("click", () => openPage(g.verify + (g.ticket ? `&t=${g.ticket}` : "")));
       if (extras) {
         $("#notify", page).addEventListener("click", askNotify);
@@ -1361,16 +1536,9 @@
 
     function openChallenge(ch, note) {
       const old = $(".toast"); if (old) old.classList.remove("show");
-      const bg = document.createElement("div"); bg.className = "sheet-bg";
-      const sh = document.createElement("div"); sh.className = "sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", L.ch_title);
-      sh.innerHTML = `<div class="grab"></div><p class="hint" style="margin:0 0 4px">${note ? `<b>${esc(note)}</b>` : esc(L.ch_title)}</p><h2>${esc(L.ch_mood[ch.mood])}</h2>
+      const { el: sh, close } = openSheet(`<p class="hint" style="margin:0 0 4px">${note ? `<b>${esc(note)}</b>` : esc(L.ch_title)}</p><h2>${esc(L.ch_mood[ch.mood])}</h2>
         <div class="catgrid">${ch.options.map((svg, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}">${svg}</button>`).join("")}</div>
-        <p class="hint" style="text-align:center">${esc(L.ch_hint)}</p>`;
-      document.body.append(bg, sh);
-      requestAnimationFrame(() => { bg.classList.add("show"); sh.classList.add("show"); });
-      const remove = () => { bg.remove(); sh.remove(); };
-      const close = () => { bg.classList.remove("show"); sh.classList.remove("show"); setTimeout(remove, 300); };
-      bg.addEventListener("click", close); onLeave(remove);
+        <p class="hint center">${esc(L.ch_hint)}</p>`, L.ch_title);
       sh.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
         if (busy) return;
         b.classList.add("on"); haptic("select"); close();
@@ -1404,7 +1572,7 @@
     onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
     try { await load(); }
     catch (e) { cat.setMood("sad", say, e.message); $("#body", page).innerHTML = ""; return; }
-    every(1000, () => { const el = $("#jleft", page); if (el && g.open) el.textContent = fmtLeft(new Date(g.end_at) - Date.now()); });
+    tick(page);
   }
 
   // ================================================================ НЕТ СВЯЗИ

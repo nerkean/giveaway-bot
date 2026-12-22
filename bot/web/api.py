@@ -69,7 +69,9 @@ def _iso(value: datetime | None) -> str | None:
 
 
 def _plain(text: str, limit: int = 120) -> str:
-    plain = " ".join(visible_text(text).split())
+    """Заголовок для списков — первая строка поста, а если она совсем короткая («🎁»), то весь текст."""
+    lines = [" ".join(line.split()) for line in visible_text(text).splitlines() if line.strip()]
+    plain = lines[0] if lines and len(lines[0]) >= 4 else " ".join(lines)
     return plain if len(plain) <= limit else plain[: limit - 1] + "…"
 
 
@@ -172,6 +174,7 @@ async def me(request: web.Request) -> web.Response:
         "bot": bot_username,
         "signature": not premium,
         "credits": credits,
+        "support": settings.support_contact,
         "prices": {"post": settings.price_post, "sub": settings.price_subscription},
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
