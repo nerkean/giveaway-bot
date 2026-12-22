@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.handlers.channels import start_adding
 from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
 from bot.keyboards.inline import app_url, join_app_kb, main_menu_kb
@@ -41,6 +42,11 @@ async def cmd_start(
             await mascot.send(bot, user.id, "wave", t(lang, "join.open_app"), join_app_kb(lang, url))
         else:
             await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
+        return
+
+    # Из Mini App: t.me/бот?start=connect — подключить канал через чат
+    if command.args == "connect":
+        await start_adding(bot, user.id, state, lang)
         return
 
     await mascot.send(bot, user.id, "wave", t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(user.id)))

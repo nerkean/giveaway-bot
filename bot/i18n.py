@@ -44,6 +44,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.add_channel": {"ru": "➕ Подключить канал", "en": "➕ Connect a channel"},
     "kb.open_app": {"ru": "🐾 Открыть приложение", "en": "🐾 Open the app"},
     "kb.add_channel_one_tap": {"ru": "⚡ Подключить в одно касание", "en": "⚡ Connect in one tap"},
+    "kb.pick_channel": {"ru": "📢 Выбрать канал", "en": "📢 Choose a channel"},
+    "kb.pick_group": {"ru": "👥 Выбрать группу", "en": "👥 Choose a group"},
     "kb.connect_channel": {"ru": "📢 Подключить канал", "en": "📢 Connect a channel"},
     "kb.cancel": {"ru": "✖️ Отмена", "en": "✖️ Cancel"},
     "kb.cancel_create": {"ru": "✖️ Отменить создание", "en": "✖️ Cancel"},
@@ -134,6 +136,10 @@ TEXTS: dict[str, dict[str, str]] = {
             "2. Forward me any message from the channel. Its @username, a t.me/… link or ID (e.g. <code>-1001234567890</code>) works too.\n\n"
             "For a group, send its @username or ID. I need to be an admin there as well."
         ),
+    },
+    "channels.pick": {
+        "ru": "Жми «Выбрать канал» внизу экрана: Telegram покажет твои каналы и сам выдаст мне права. Сработает, даже если я там уже админ.",
+        "en": "Tap “Choose a channel” at the bottom: Telegram will list your channels and grant me the rights. It works even if I'm already an admin there.",
     },
     "channels.deleted": {"ru": "Канал отключён", "en": "Channel disconnected"},
     "channels.not_found": {"ru": "Канал не найден", "en": "Channel not found"},

@@ -1,4 +1,5 @@
 """Подключение и удаление каналов/чатов пользователя."""
+import asyncio
 import html
 import logging
 import re
@@ -19,13 +20,14 @@ from aiogram.types import (
     Message,
     MessageOriginChannel,
     MessageOriginChat,
+    ReplyKeyboardRemove,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
 from bot.i18n import detect_lang, t
 from bot.keyboards.callbacks import ChannelCb, MenuCb
-from bot.keyboards.inline import cancel_add_channel_kb, channels_kb
+from bot.keyboards.inline import cancel_add_channel_kb, channels_kb, pick_chat_kb
 from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
 
@@ -73,19 +75,26 @@ async def cb_channels(callback: CallbackQuery, session: AsyncSession, state: FSM
     await callback.answer()
 
 
-@router.callback_query(ChannelCb.filter(F.action == "add"))
-async def cb_add_channel(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
+async def start_adding(bot: Bot, user_id: int, state: FSMContext, lang: str) -> None:
+    """Кнопки системного выбора канала. Пересланное сообщение, @username и ID тоже принимаются."""
     await state.set_state(AddChannel.waiting_channel)
+    await bot.send_message(user_id, t(lang, "channels.pick"), reply_markup=pick_chat_kb(lang))
+
+
+@router.callback_query(ChannelCb.filter(F.action == "add"))
+async def cb_add_channel(callback: CallbackQuery, state: FSMContext, bot: Bot, lang: str) -> None:
     await edit_or_send(callback, t(lang, "channels.add_help"), cancel_add_channel_kb(lang), "check")
     await callback.answer()
+    await start_adding(bot, callback.from_user.id, state, lang)
 
 
 @router.callback_query(ChannelCb.filter(F.action == "cancel_add"))
 async def cb_cancel_add(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
     await state.clear()
+    await callback.answer()
+    await bot.send_message(callback.from_user.id, t(lang, "start.cancelled"), reply_markup=ReplyKeyboardRemove())
     text, kb = await _channels_overview(session, callback.from_user.id, lang, bot)
     await edit_or_send(callback, text, kb, "hero")
-    await callback.answer(t(lang, "common.cancelled"))
 
 
 @router.callback_query(ChannelCb.filter(F.action == "del"))
@@ -142,45 +151,66 @@ async def _check_user_is_admin(bot: Bot, chat_id: int, user_id: int) -> bool:
     return member.status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}
 
 
-@router.message(AddChannel.waiting_channel)
-async def on_channel_input(
-    message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
-) -> None:
-    if message.from_user is None:
-        return
-    chat_ref = _extract_chat_ref(message)
-    if chat_ref is None:
-        await message.answer(t(lang, "channels.err_unrecognized"), reply_markup=cancel_add_channel_kb(lang))
-        return
-
+async def _connect(bot: Bot, session: AsyncSession, user_id: int, chat_ref: int | str) -> tuple[str | None, str, bool]:
+    """Проверяет и подключает канал. Возвращает (ключ ошибки или None, название, новый ли он)."""
     try:
         chat = await bot.get_chat(chat_ref)
     except TelegramAPIError as error:
         logger.info("get_chat(%s) failed: %s", chat_ref, error)
-        await message.answer(t(lang, "channels.err_not_found"), reply_markup=cancel_add_channel_kb(lang))
-        return
-
+        return "channels.err_not_found", "", False
     if chat.type not in ALLOWED_CHAT_TYPES:
-        await message.answer(t(lang, "channels.err_wrong_type"), reply_markup=cancel_add_channel_kb(lang))
-        return
-
+        return "channels.err_wrong_type", "", False
     if error_key := await _check_bot_rights(bot, chat):
-        await message.answer("⚠️ " + t(lang, error_key), reply_markup=cancel_add_channel_kb(lang))
-        return
-
+        return error_key, "", False
     # Защита: подключить канал может только его администратор.
-    if not await _check_user_is_admin(bot, chat.id, message.from_user.id):
-        await message.answer(t(lang, "channels.err_user_not_admin"), reply_markup=cancel_add_channel_kb(lang))
-        return
-
+    if not await _check_user_is_admin(bot, chat.id, user_id):
+        return "channels.err_user_not_admin", "", False
     title = chat.title or str(chat.id)
-    _, created = await crud.upsert_channel(session, message.from_user.id, chat.id, title, chat.username)
-    await state.clear()
-    logger.info("User %s connected chat %s (%s)", message.from_user.id, chat.id, title)
+    _, created = await crud.upsert_channel(session, user_id, chat.id, title, chat.username)
+    logger.info("User %s connected chat %s (%s)", user_id, chat.id, title)
+    return None, title, created
 
-    text, kb = await _channels_overview(session, message.from_user.id, lang, bot)
+
+async def _report_connected(
+    message: Message, session: AsyncSession, state: FSMContext, bot: Bot, lang: str, key: str, title: str
+) -> None:
+    await state.clear()
+    await message.answer(t(lang, key, title=html.escape(title)), reply_markup=ReplyKeyboardRemove())
+    text, kb = await _channels_overview(session, message.chat.id, lang, bot)
+    await message.answer(text, reply_markup=kb)
+
+
+@router.message(F.chat_shared)
+async def on_chat_shared(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
+    """Канал выбран системной кнопкой. Права Telegram выдаёт в тот же момент, поэтому даём им дойти."""
+    assert message.chat_shared is not None
+    error_key: str | None = None
+    for attempt in range(4):
+        if attempt:
+            await asyncio.sleep(1)
+        error_key, title, _ = await _connect(bot, session, message.chat.id, message.chat_shared.chat_id)
+        if error_key is None:
+            await _report_connected(message, session, state, bot, lang, "channels.connected", title)
+            return
+    logger.warning("Shared chat %s was not connected: %s", message.chat_shared.chat_id, error_key)
+    assert error_key is not None
+    await message.answer("⚠️ " + t(lang, error_key).removeprefix("⚠️ "), reply_markup=pick_chat_kb(lang))
+
+
+@router.message(AddChannel.waiting_channel)
+async def on_channel_input(
+    message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
+) -> None:
+    chat_ref = _extract_chat_ref(message)
+    if chat_ref is None:
+        await message.answer(t(lang, "channels.err_unrecognized"), reply_markup=cancel_add_channel_kb(lang))
+        return
+    error_key, title, created = await _connect(bot, session, message.chat.id, chat_ref)
+    if error_key:
+        await message.answer("⚠️ " + t(lang, error_key).removeprefix("⚠️ "), reply_markup=cancel_add_channel_kb(lang))
+        return
     key = "channels.connected" if created else "channels.updated"
-    await message.answer(t(lang, key, title=html.escape(title)) + "\n\n" + text, reply_markup=kb)
+    await _report_connected(message, session, state, bot, lang, key, title)
 
 
 # ---------------------------------------------------------------- подключение в одно касание
@@ -193,6 +223,7 @@ async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot
     Канал подключается тому, кто выдал права, — если у бота хватает прав и этот человек
     сам администратор. Об итоге бот пишет ему в личку.
     """
+    logger.info("Bot status in chat %s is now %s", event.chat.id, event.new_chat_member.status)
     if not isinstance(event.new_chat_member, (ChatMemberAdministrator, ChatMemberOwner)):
         return
     user = event.from_user
@@ -210,6 +241,8 @@ async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot
         await notify("sad", "⚠️ " + t(lang, error_key))
         return
     if not await _check_user_is_admin(bot, chat.id, user.id):
+        logger.warning("Chat %s is not connected: could not confirm that the user is its admin", chat.id)
+        await notify("sad", t(lang, "channels.err_user_not_admin"))
         return
     _, created = await crud.upsert_channel(session, user.id, chat.id, title, chat.username)
     logger.info("Chat %s (%s) auto-connected for user %s", chat.id, title, user.id)

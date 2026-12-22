@@ -92,7 +92,7 @@
       ch_sub: "Каналы, где можно проводить розыгрыши и требовать подписку.",
       connect: "⚡ Подключить канал в одно касание",
       connect_hint: "Telegram предложит выбрать канал и выдать мне права. Я подключу его сам и напишу тебе в чат.",
-      connect_alt: "Или перешли боту любое сообщение из канала.",
+      connect_alt: "Канал не появился?", connect_chat: "Подключить через чат",
       remove: "Отключить", confirm_remove: (t) => `Отключить канал «${t}»?`, removed: "Канал отключён",
       no_channels: "Подключённых каналов пока нет.",
       // участие
@@ -173,7 +173,7 @@
       ch_sub: "Channels where you can run giveaways and require subscriptions.",
       connect: "⚡ Connect a channel in one tap",
       connect_hint: "Telegram will ask you to pick a channel and grant me rights. I'll connect it and message you.",
-      connect_alt: "Or forward any message from the channel to the bot.",
+      connect_alt: "Channel didn't show up?", connect_chat: "Connect in chat",
       remove: "Disconnect", confirm_remove: (t) => `Disconnect “${t}”?`, removed: "Channel disconnected",
       no_channels: "No connected channels yet.",
       j_loading: "Checking out this giveaway…", j_need: "Subscribe to the channels and I'll sign you up.", j_ready: "All done! Tap “Join”.",
@@ -886,7 +886,9 @@
   // ================================================================ КАНАЛЫ
   async function pageChannels() {
     const page = mount(`${sceneHtml(esc(L.channels))}<div class="grid2" id="list"><div class="skel"></div><div class="skel"></div></div>
-      <p class="hint">${esc(L.connect_hint)} ${esc(L.connect_alt)}</p>`);
+      <p class="hint">${esc(L.connect_hint)}</p>
+      <p class="hint">${esc(L.connect_alt)} <a href="https://t.me/${esc(API.me.bot)}?start=connect" id="viaChat">${esc(L.connect_chat)}</a></p>`);
+    $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); openTg(e.currentTarget.href); });
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero");
     let count = -1;
     async function load() {

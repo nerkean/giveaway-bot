@@ -4,8 +4,10 @@ import json
 from collections.abc import Collection, Sequence
 
 from aiogram.types import (
+    ChatAdministratorRights,
     InlineKeyboardMarkup,
     KeyboardButton,
+    KeyboardButtonRequestChat,
     ReplyKeyboardMarkup,
     WebAppInfo,
 )
@@ -77,6 +79,33 @@ def channels_kb(lang: str, channels: Sequence[Channel], bot_username: str) -> In
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(1)
     return kb.as_markup()
+
+
+def _admin_rights(**granted: bool) -> ChatAdministratorRights:
+    """Все обязательные права выключены, кроме перечисленных."""
+    off = {name: False for name, field in ChatAdministratorRights.model_fields.items() if field.is_required()}
+    return ChatAdministratorRights(**{**off, "can_manage_chat": True, **granted})
+
+
+PICK_CHANNEL_ID, PICK_GROUP_ID = 1, 2
+
+
+def pick_chat_kb(lang: str) -> ReplyKeyboardMarkup:
+    """Системный выбор канала: Telegram покажет только те, где человек админ, и сам выдаст боту права."""
+    rights = _admin_rights(can_invite_users=True, can_post_messages=True)
+    group_rights = _admin_rights(can_invite_users=True)
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=t(lang, "kb.pick_channel"), request_chat=KeyboardButtonRequestChat(
+                request_id=PICK_CHANNEL_ID, chat_is_channel=True,
+                user_administrator_rights=rights, bot_administrator_rights=rights))],
+            [KeyboardButton(text=t(lang, "kb.pick_group"), request_chat=KeyboardButtonRequestChat(
+                request_id=PICK_GROUP_ID, chat_is_channel=False,
+                user_administrator_rights=group_rights, bot_administrator_rights=group_rights))],
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
 
 
 def cancel_add_channel_kb(lang: str) -> InlineKeyboardMarkup:
