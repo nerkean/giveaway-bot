@@ -10,7 +10,7 @@ from datetime import timedelta, timezone
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
 from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from bot.database.models import Draw, Giveaway, GiveawayStatus, Participant, Sta
 from bot.i18n import t
 from bot.keyboards.inline import manage_link_kb
 from bot.services import fairness
+from bot.services.billing import sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
     publish_reroll,
@@ -28,6 +29,7 @@ from bot.services.giveaway_post import (
     render_post,
     resolve_channel_refs,
 )
+from bot.services.insight import update_insights
 from bot.services.notify import send_letter, send_result_letters
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
@@ -327,7 +329,20 @@ async def resume_unfinished(bot: Bot) -> None:
                 _in_background(finish_giveaway(bot, giveaway.id))
 
 
+async def housekeeping(bot: Bot) -> None:
+    """Сверка оплат и анализ. Сбой одного не мешает другому; повторим при следующем запуске."""
+    for name, work in (("payments", sync_transactions), ("insights", update_insights)):
+        try:
+            await work(bot)
+        except TelegramNetworkError as error:
+            logger.warning("Housekeeping (%s) is postponed: %s", name, error)
+        except Exception:
+            logger.exception("Housekeeping failed: %s", name)
+
+
 def start_scheduler(bot: Bot) -> None:
+    scheduler.add_job(housekeeping, "interval", minutes=10, args=[bot], id="housekeeping", replace_existing=True,
+                      next_run_time=utcnow() + timedelta(seconds=20))
     scheduler.add_job(resume_unfinished, "interval", minutes=1, args=[bot], id="resume_unfinished", replace_existing=True)
     scheduler.start()
 

@@ -35,12 +35,13 @@ def contact_html(contact: str) -> str:
     return f'<a href="mailto:{safe}">{safe}</a>' if "@" in contact else safe
 
 
-async def _privacy(_: web.Request) -> web.Response:
-    page = (WEBAPP_DIR / "privacy.html").read_text(encoding="utf-8")
+async def _legal(request: web.Request) -> web.Response:
+    """Страницы о данных и об условиях оплаты: подставляем контакт из настроек."""
+    page = (WEBAPP_DIR / request.path.rsplit("/", 1)[1]).read_text(encoding="utf-8")
     if settings.support_contact:
         link = contact_html(settings.support_contact)
-        page = page.replace("<!--contact-ru-->", f"<h2>Вопросы о данных</h2>\n<p>Пиши: {link}</p>")
-        page = page.replace("<!--contact-en-->", f"<h2>Questions about data</h2>\n<p>Contact: {link}</p>")
+        page = page.replace("<!--contact-ru-->", f"<h2>Вопросы</h2>\n<p>Пиши: {link}</p>")
+        page = page.replace("<!--contact-en-->", f"<h2>Questions</h2>\n<p>Contact: {link}</p>")
     return web.Response(text=page, content_type="text/html")
 
 
@@ -73,7 +74,8 @@ def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     app.router.add_get("/health", _health)
     app.router.add_get("/app", _root)
     app.router.add_get("/app/", _index)
-    app.router.add_get("/app/privacy.html", _privacy)
+    app.router.add_get("/app/privacy.html", _legal)
+    app.router.add_get("/app/terms.html", _legal)
     app.router.add_static("/app/", WEBAPP_DIR, show_index=False)
     app.add_routes(api_routes)
     app.add_routes(join_routes)

@@ -112,6 +112,8 @@ async def main() -> None:
                 BotCommand(command="new", description=t(lang, "cmd.new")),
                 BotCommand(command="my", description=t(lang, "cmd.my")),
                 BotCommand(command="channels", description=t(lang, "cmd.channels")),
+                BotCommand(command="premium", description=t(lang, "cmd.premium")),
+                BotCommand(command="paysupport", description=t(lang, "cmd.paysupport")),
                 BotCommand(command="privacy", description=t(lang, "cmd.privacy")),
                 BotCommand(command="cancel", description=t(lang, "cmd.cancel")),
             ],

@@ -1,10 +1,11 @@
 """Функции доступа к данным. Каждая функция, меняющая данные, сама делает commit."""
+import random
 import secrets
 from collections.abc import Sequence
 from datetime import datetime
 from itertools import pairwise
 
-from sqlalchemy import case, delete, func, or_, select, update
+from sqlalchemy import and_, case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +18,7 @@ from bot.database.models import (
     Participant,
     Stage,
     User,
+    Visit,
 )
 from bot.utils.time import utcnow
 
@@ -119,6 +121,8 @@ async def create_giveaway(
     with_signature: bool,
     lang: str,
     protection: str = "off",
+    is_premium: bool = False,
+    payment_id: int | None = None,
 ) -> Giveaway:
     giveaway = Giveaway(
         owner_tg_id=owner_tg_id,
@@ -132,6 +136,8 @@ async def create_giveaway(
         with_signature=with_signature,
         lang=lang,
         protection=protection,
+        is_premium=is_premium,
+        payment_id=payment_id,
     )
     session.add(giveaway)
     await session.commit()
@@ -233,7 +239,7 @@ async def change_status(
     result = await session.execute(
         update(Giveaway)
         .where(Giveaway.id == giveaway_id, Giveaway.status == from_status)
-        .values(status=to_status)
+        .values(status=to_status, closed_at=None if to_status == GiveawayStatus.ACTIVE else utcnow())
     )
     await session.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -247,7 +253,7 @@ async def begin_finish(session: AsyncSession, giveaway_id: int) -> bool:
     result = await session.execute(
         update(Giveaway)
         .where(Giveaway.id == giveaway_id, Giveaway.status == GiveawayStatus.ACTIVE)
-        .values(status=GiveawayStatus.FINISHED, stage=Stage.DRAWING, stage_at=utcnow())
+        .values(status=GiveawayStatus.FINISHED, stage=Stage.DRAWING, stage_at=utcnow(), closed_at=utcnow())
     )
     await session.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -584,6 +590,66 @@ async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]
     return result
 
 
+# ---------------------------------------------------------------- анализ розыгрыша
+
+shuffle = random.SystemRandom().shuffle
+
+
+async def remember_visit(session: AsyncSession, giveaway_id: int, user_tg_id: int, needed: Sequence[int]) -> None:
+    """Запоминает первое открытие розыгрыша; повторные ничего не меняют."""
+    if await session.get(Visit, (giveaway_id, user_tg_id)) is not None:
+        return
+    session.add(Visit(giveaway_id=giveaway_id, user_tg_id=user_tg_id, needed=list(needed)))
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+
+
+async def count_visits(session: AsyncSession, giveaway_id: int) -> tuple[int, int]:
+    """(открыли, из них вступили)."""
+    opened = await session.scalar(select(func.count()).select_from(Visit).where(Visit.giveaway_id == giveaway_id))
+    joined = await session.scalar(
+        select(func.count()).select_from(Visit).join(Participant, and_(
+            Participant.giveaway_id == Visit.giveaway_id, Participant.user_tg_id == Visit.user_tg_id))
+        .where(Visit.giveaway_id == giveaway_id)
+    )
+    return int(opened or 0), int(joined or 0)
+
+
+async def joined_visits(session: AsyncSession, giveaway_id: int) -> list[tuple[int, list[int]]]:
+    """Вступившие и каналы, на которые им пришлось подписаться."""
+    rows = await session.execute(
+        select(Visit.user_tg_id, Visit.needed).join(Participant, and_(
+            Participant.giveaway_id == Visit.giveaway_id, Participant.user_tg_id == Visit.user_tg_id))
+        .where(Visit.giveaway_id == giveaway_id)
+    )
+    return [(user_id, needed) for user_id, needed in rows.all() if needed]
+
+
+async def join_times(session: AsyncSession, giveaway_id: int) -> list[datetime]:
+    return list(await session.scalars(select(Participant.joined_at).where(Participant.giveaway_id == giveaway_id)))
+
+
+async def giveaways_for_retention(session: AsyncSession, closed_before: datetime) -> list[Giveaway]:
+    return list(await session.scalars(select(Giveaway).where(
+        Giveaway.is_premium.is_(True), Giveaway.status == GiveawayStatus.FINISHED, Giveaway.stage.is_(None),
+        Giveaway.closed_at < closed_before, Giveaway.retention_at.is_(None), Giveaway.insight.is_(None),
+    ).order_by(Giveaway.id)))
+
+
+async def giveaways_with_old_visits(session: AsyncSession, closed_before: datetime) -> list[Giveaway]:
+    return list(await session.scalars(select(Giveaway).where(
+        Giveaway.status != GiveawayStatus.ACTIVE, Giveaway.closed_at < closed_before, Giveaway.insight.is_(None),
+    ).order_by(Giveaway.id).limit(200)))
+
+
+async def close_visits(session: AsyncSession, giveaway_id: int, insight: dict[str, object]) -> None:
+    await session.execute(update(Giveaway).where(Giveaway.id == giveaway_id).values(insight=insight))
+    await session.execute(delete(Visit).where(Visit.giveaway_id == giveaway_id))
+    await session.commit()
+
+
 # ---------------------------------------------------------------- удаление данных
 
 
@@ -604,10 +670,11 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
         select(Participant.giveaway_id).where(Participant.user_tg_id == tg_id, Participant.giveaway_id.in_(active))
     ))
     own = select(Giveaway.id).where(Giveaway.owner_tg_id == tg_id)
-    for table in (Participant, BlockedJoin, Draw):
+    for table in (Participant, BlockedJoin, Draw, Visit):
         await session.execute(delete(table).where(table.giveaway_id.in_(own)))
     await session.execute(delete(Giveaway).where(Giveaway.owner_tg_id == tg_id))
     await session.execute(delete(Participant).where(Participant.user_tg_id == tg_id))
+    await session.execute(delete(Visit).where(Visit.user_tg_id == tg_id))
     await session.execute(update(Participant).where(Participant.similar_to == tg_id).values(similar_to=None))
     await session.execute(delete(BlockedJoin).where(
         BlockedJoin.user_tg_id == tg_id, BlockedJoin.giveaway_id.not_in(active)))

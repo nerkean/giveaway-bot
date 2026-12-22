@@ -25,3 +25,7 @@ def parse_user_datetime(text: str) -> datetime | None:
         return datetime.strptime(text.strip(), DATETIME_INPUT_FORMAT).replace(tzinfo=timezone.utc)
     except ValueError:
         return None
+
+
+def from_unix(value: int) -> datetime:
+    return datetime.fromtimestamp(value, timezone.utc)

@@ -12,6 +12,7 @@ from bot.config import settings
 from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
 from bot.keyboards.inline import privacy_kb
+from bot.services.billing import BillingError
 from bot.services.giveaway_flow import erase_user
 from bot.utils.telegram import edit_or_send
 
@@ -35,8 +36,12 @@ async def cb_ask(callback: CallbackQuery, lang: str) -> None:
 
 @router.callback_query(MenuCb.filter(F.action == "privacy_delete"))
 async def cb_delete(callback: CallbackQuery, session: AsyncSession, state: FSMContext, bot: Bot, lang: str) -> None:
-    if not await erase_user(bot, session, callback.from_user.id):
-        await callback.answer(t(lang, "privacy.active"), show_alert=True)
+    try:
+        if not await erase_user(bot, session, callback.from_user.id):
+            await callback.answer(t(lang, "privacy.active"), show_alert=True)
+            return
+    except BillingError as error:
+        await callback.answer(t(lang, str(error)), show_alert=True)
         return
     await state.clear()
     await edit_or_send(callback, t(lang, "privacy.done"))

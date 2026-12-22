@@ -18,8 +18,15 @@ from bot.database import crud
 from bot.database.models import Channel, Giveaway, GiveawayStatus
 from bot.i18n import t
 from bot.services.antifraud import Protection
+from bot.services.billing import (
+    BillingError,
+    CreditHold,
+    has_renewing_subscription,
+    set_renewal,
+)
 from bot.services.giveaway_post import (
     counter_updater,
+    post_limit,
     publish_post,
     render_post,
     resolve_channel_refs,
@@ -60,7 +67,7 @@ def text_limit(with_photo: bool) -> int:
 
 
 async def validate_form(
-    payload: Any, session: AsyncSession, owner_tg_id: int, lang: str, *, with_photo: bool = False
+    payload: Any, session: AsyncSession, owner_tg_id: int, lang: str, *, with_photo: bool = False, premium: bool = False
 ) -> GiveawayForm:
     """Проверяет форму {ch, t, r, w, e}. Данным клиента не доверяем: всё сверяется с БД."""
     if not isinstance(payload, dict) or payload.get("v") != 1:
@@ -81,7 +88,8 @@ async def validate_form(
         if item not in required:
             required.append(item)
     user = await crud.get_user(session, owner_tg_id)
-    if not (user and user.has_active_premium) and len(required) > settings.free_required_channels_limit:
+    premium = premium or bool(user and user.has_active_premium)
+    if not premium and len(required) > settings.free_required_channels_limit:
         raise FormError(t(lang, "wa.limit", limit=settings.free_required_channels_limit))
 
     winners = payload.get("w")
@@ -132,10 +140,11 @@ async def publish_giveaway(
     required: list[int],
     photo: str | InputFile | None = None,
     protection: str = Protection.STANDARD,
+    hold: CreditHold | None = None,
 ) -> Giveaway:
     """Создаёт запись, публикует пост в канал и ставит таймер. При ошибке Telegram — PublishError."""
     db_user = await crud.get_user(session, owner_tg_id)
-    with_signature = not (db_user and db_user.has_active_premium)
+    premium = hold is not None or bool(db_user and db_user.has_active_premium)
     giveaway = await crud.create_giveaway(
         session,
         owner_tg_id=owner_tg_id,
@@ -145,13 +154,19 @@ async def publish_giveaway(
         winners_count=winners,
         end_at=end_at,
         required_channels=required,
-        with_signature=with_signature,
+        with_signature=not premium,
+        is_premium=premium,
+        payment_id=hold.payment_id if hold else None,
         lang=lang,
         # Проверка идёт в Mini App: без публичного адреса её негде показать.
         protection=protection if settings.public_url else Protection.OFF,
     )
     refs = await resolve_channel_refs(bot, session, owner_tg_id, required)
     post_text = render_post(giveaway, refs, (await bot.me()).username or "")
+    if visible_len(post_text) > post_limit(giveaway) or (photo and visible_len(post_text) > CAPTION_MAX_LEN):
+        # Много каналов в условиях: вместе с текстом они могут не влезть в лимит Telegram.
+        await crud.change_status(session, giveaway.id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED)
+        raise PublishError(t(lang, "create.post_too_long"))
     try:
         post = await publish_post(bot, giveaway, post_text, photo=photo)
     except TelegramAPIError as error:
@@ -162,6 +177,8 @@ async def publish_giveaway(
     photo_id = post.photo[-1].file_id if post.photo else None
     await crud.set_giveaway_message(session, giveaway.id, post.message_id, photo_file_id=photo_id)
     giveaway.message_id = post.message_id
+    if hold:
+        hold.spend(giveaway.id)
     if photo_id:
         giveaway.photo_file_id = photo_id
     schedule_finish(bot, giveaway)
@@ -173,6 +190,8 @@ async def erase_user(bot: Bot, session: AsyncSession, tg_id: int) -> bool:
     """Удаляет все данные человека. False — у него есть незавершённый розыгрыш, а участники ждут итогов."""
     if await crud.has_active_giveaways(session, tg_id):
         return False
+    if await has_renewing_subscription(session, tg_id) and not await set_renewal(bot, session, tg_id, on=False):
+        raise BillingError("pay.cancel_first")  # иначе звёзды списывались бы и после удаления
     for giveaway_id in await crud.delete_user_data(session, tg_id):
         counter_updater.request(bot, giveaway_id)
     logger.info("User data was deleted on request")

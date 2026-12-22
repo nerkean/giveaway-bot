@@ -3,6 +3,7 @@ import html
 import json
 import logging
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 from aiogram import Bot
@@ -14,9 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.database.models import Giveaway, GiveawayStatus, Participant, PayStatus
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
+from bot.services import billing, insight
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason, giveaway_code
 from bot.services.giveaway_flow import (
@@ -118,6 +120,7 @@ async def _giveaway_json(
         "created_at": _iso(giveaway.created_at),
         "has_photo": bool(giveaway.photo_file_id),
         "drawing": giveaway.is_drawing,
+        "premium": giveaway.is_premium,
         "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
         if giveaway.message_id else None,
     }
@@ -157,6 +160,7 @@ async def me(request: web.Request) -> web.Response:
             db_user = await crud.get_user(session, user.id)
         else:
             db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
+        credits = len(await billing.list_credits(session, user.id))
     bot_username = (await bot.me()).username or ""
     premium = bool(db_user and db_user.has_active_premium)
     return web.json_response({
@@ -167,6 +171,8 @@ async def me(request: web.Request) -> web.Response:
         "max_winners": settings.max_winners,
         "bot": bot_username,
         "signature": not premium,
+        "credits": credits,
+        "prices": {"post": settings.price_post, "sub": settings.price_subscription},
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
@@ -177,8 +183,11 @@ async def me(request: web.Request) -> web.Response:
 async def delete_me(request: web.Request) -> web.Response:
     """«Удалить мои данные»."""
     async with session_maker() as session:
-        if not await erase_user(_bot(request), session, _user(request).id):
-            return json_error(409, t(request["lang"], "privacy.active"))
+        try:
+            if not await erase_user(_bot(request), session, _user(request).id):
+                return json_error(409, t(request["lang"], "privacy.active"))
+        except billing.BillingError as error:
+            return json_error(409, t(request["lang"], str(error)))
     return web.json_response({"ok": True})
 
 
@@ -333,20 +342,30 @@ async def giveaway_create(request: web.Request) -> web.Response:
             if previous and previous.owner_tg_id == user.id:
                 reused = previous.photo_file_id
         try:
-            form = await validate_form(payload, session, user.id, lang, with_photo=bool(photo or reused))
+            premium = isinstance(payload, dict) and payload.get("pm") is True
+            form = await validate_form(
+                payload, session, user.id, lang, with_photo=bool(photo or reused), premium=premium)
         except FormError as error:
             return json_error(400, str(error))
         await crud.upsert_user(session, user.id, user.username, user.first_name)
         required = await required_chat_ids(session, user.id, form.required_db_ids)
+        publish = partial(
+            publish_giveaway, bot, session,
+            owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
+            winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
+            protection=form.protection,
+        )
         try:
-            giveaway = await publish_giveaway(
-                bot, session,
-                owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
-                winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
-                protection=form.protection,
-            )
+            if premium:
+                async with billing.premium_for_one(session, user.id) as hold:
+                    giveaway = await publish(hold=hold)
+            else:
+                giveaway = await publish()
         except PublishError as error:
-            return json_error(502, t(lang, "create.publish_failed", error=html.escape(str(error))))
+            text = t(lang, "create.publish_failed", error=html.escape(str(error)))
+            return json_error(502, text + (t(lang, "pay.kept") if premium else ""))
+        except billing.BillingError as error:
+            return json_error(402, t(lang, str(error)))
         return web.json_response(await _giveaway_json(session, bot, giveaway, 0), status=201)
 
 
@@ -515,3 +534,127 @@ async def giveaway_reroll(request: web.Request) -> web.Response:
         return json_error(409, t(lang, "manage.no_candidates"))
     return web.json_response({"ok": True, "winner": _participant_json(new_winner)})
 
+
+# ---------------------------------------------------------------- Premium
+
+
+@routes.get("/api/premium")
+async def premium_view(request: web.Request) -> web.Response:
+    user = _user(request)
+    async with session_maker() as session:
+        db_user = await crud.get_user(session, user.id)
+        payments = await billing.list_payments(session, user.id)
+        credits = await billing.list_credits(session, user.id)
+        renewing = await billing.has_renewing_subscription(session, user.id)
+    active = bool(db_user and db_user.has_active_premium)
+    paid = any(p.kind == billing.SUB and p.until and p.until > utcnow() and p.status != PayStatus.REFUNDED for p in payments)
+    return web.json_response({
+        "active": active,
+        "until": _iso(db_user.premium_until) if active and db_user else None,
+        "renewing": renewing,
+        "manageable": active and paid,  # подписку оформили за звёзды, а не выдали вручную
+        "credits": len(credits),
+        "prices": {"post": settings.price_post, "sub": settings.price_subscription},
+        "payments": [{"id": p.id, "kind": p.kind, "stars": p.stars, "status": p.status, "date": _iso(p.created_at),
+                      "giveaway": p.giveaway_id} for p in payments],
+    })
+
+
+@routes.post("/api/pay/{kind}")
+async def pay(request: web.Request) -> web.Response:
+    kind, lang = request.match_info["kind"], request["lang"]
+    if kind not in (billing.POST, billing.SUB):
+        return json_error(404, "not found")
+    async with session_maker() as session:
+        try:
+            url = await billing.create_invoice(_bot(request), session, _user(request).id, kind, lang)
+        except billing.BillingError as error:
+            return json_error(409, t(lang, str(error)))
+        except TelegramAPIError as error:
+            logger.error("Cannot create an invoice: %s", error)
+            return json_error(502, t(lang, "pay.unavailable"))
+    return web.json_response({"url": url})
+
+
+@routes.post("/api/premium/refund/{pid}")
+async def premium_refund(request: web.Request) -> web.Response:
+    lang, pid = request["lang"], request.match_info["pid"]
+    if not pid.isdecimal() or len(pid) > 9:
+        return json_error(404, t(lang, "pay.refund_no"))
+    async with session_maker() as session:
+        try:
+            await billing.refund_credit(_bot(request), session, _user(request).id, int(pid))
+        except billing.BillingError as error:
+            return json_error(409, t(lang, str(error)))
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/premium/renewal/{state}")
+async def premium_renewal(request: web.Request) -> web.Response:
+    on = {"on": True, "off": False}.get(request.match_info["state"])
+    if on is None:
+        return json_error(404, "not found")
+    async with session_maker() as session:
+        done = await billing.set_renewal(_bot(request), session, _user(request).id, on=on)
+    return web.json_response({"ok": True}) if done else json_error(502, t(request["lang"], "pay.renewal_failed"))
+
+
+@routes.post("/api/giveaways/{gid}/upgrade")
+async def giveaway_upgrade(request: web.Request) -> web.Response:
+    """Делает уже вышедший розыгрыш премиальным: открывает анализ и убирает подпись бота."""
+    bot, lang = _bot(request), request["lang"]
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        if not giveaway.is_premium:
+            try:
+                async with billing.premium_for_one(session, giveaway.owner_tg_id) as hold:
+                    await crud.update_giveaway(
+                        session, giveaway.id, is_premium=True, with_signature=False, payment_id=hold.payment_id)
+                    hold.spend(giveaway.id)
+            except billing.BillingError as error:
+                return json_error(402, t(lang, str(error)))
+            giveaway = await crud.get_giveaway(session, giveaway.id)
+            assert giveaway is not None
+            if giveaway.status == GiveawayStatus.ACTIVE:
+                refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+                count = await crud.count_participants(session, giveaway.id)
+                text = render_post(giveaway, refs, (await bot.me()).username or "")
+                await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
+    return web.json_response({"ok": True})
+
+
+@routes.get("/api/giveaways/{gid}/insight")
+async def giveaway_insight(request: web.Request) -> web.Response:
+    """Подробный анализ. tz — смещение часового пояса в минутах, как у getTimezoneOffset."""
+    lang = request["lang"]
+    try:
+        offset = timedelta(minutes=max(-840, min(840, int(request.query.get("tz", 0)))))
+    except ValueError:
+        return json_error(400, "bad tz")
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        if not giveaway.is_premium:
+            return json_error(402, t(lang, "pay.locked"))
+        data = await insight.collect(session, giveaway)
+        times = await crud.join_times(session, giveaway.id)
+        refs = await resolve_channel_refs(_bot(request), session, giveaway.owner_tg_id, giveaway.required_channels)
+    hours = [0] * 24
+    for moment in times:
+        hours[(ensure_utc(moment) - offset).hour] += 1
+    retention = giveaway.retention or {}
+    return web.json_response({
+        "opened": data["opened"], "joined": data["joined"], "hours": hours,
+        "channels": [{"title": r.title, "gained": data["gained"].get(str(r.chat_id), 0),
+                      "checked": retention.get(str(r.chat_id), [0, 0])[0],
+                      "stayed": retention.get(str(r.chat_id), [0, 0])[1]} for r in refs],
+        "retention_at": _iso(giveaway.retention_at),
+        "retention_due": _iso(giveaway.closed_at + insight.RETENTION_AFTER)
+        if giveaway.closed_at and giveaway.status == GiveawayStatus.FINISHED and not giveaway.retention_at
+        and giveaway.insight is None else None,
+        # Розыгрыш вышел до появления анализа — посещения не записывались.
+        "partial": data["joined"] < len(times) and data["opened"] == 0,
+    })

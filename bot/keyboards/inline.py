@@ -56,6 +56,15 @@ def main_menu_kb(lang: str, is_admin: bool) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
+def premium_kb(lang: str) -> InlineKeyboardMarkup | None:
+    url = app_url("?p=premium")
+    if not url:
+        return None
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.premium"), web_app=WebAppInfo(url=url))
+    return kb.as_markup()
+
+
 def back_to_menu_kb(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))

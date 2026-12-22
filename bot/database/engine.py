@@ -41,6 +41,13 @@ _ADDED_COLUMNS = [
     ("giveaways", "stage_at", "TIMESTAMP WITH TIME ZONE"),
     ("giveaways", "disqualified", "INTEGER NOT NULL DEFAULT 0"),
     ("participants", "ticket", "VARCHAR(16)"),
+    ("users", "renewal_off", "BOOLEAN NOT NULL DEFAULT false"),
+    ("giveaways", "closed_at", "TIMESTAMP WITH TIME ZONE"),
+    ("giveaways", "is_premium", "BOOLEAN NOT NULL DEFAULT false"),
+    ("giveaways", "payment_id", "INTEGER"),
+    ("giveaways", "insight", "JSON"),
+    ("giveaways", "retention", "JSON"),
+    ("giveaways", "retention_at", "TIMESTAMP WITH TIME ZONE"),
     ("participants", "notified", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 

@@ -48,6 +48,7 @@ from aiogram.types import (
     ChatMemberMember,
     Message,
     PhotoSize,
+    StarTransactions,
     User,
 )
 from aiohttp.test_utils import TestClient, TestServer
@@ -71,6 +72,8 @@ class FakeTelegram(BaseSession):
         self.offline = False  # нет связи с Telegram
         self.blocked: set[int] = set()  # кто заблокировал бота
         self._ids = itertools.count(500)
+        self.transactions: list[Any] = []  # список операций со звёздами
+        self.errors: dict[type, Exception] = {}  # какой метод какой ошибкой ответит
 
     async def close(self) -> None: ...
 
@@ -91,8 +94,14 @@ class FakeTelegram(BaseSession):
             raise TelegramNetworkError(method=method, message="offline")
         if getattr(method, "chat_id", None) in self.blocked:
             raise TelegramForbiddenError(method=method, message="bot was blocked by the user")
+        if type(method) in self.errors:
+            raise self.errors[type(method)]
         self.calls.append(method)
         now = dt.datetime.now(dt.UTC)
+        if isinstance(method, methods.CreateInvoiceLink):
+            return "https://t.me/$invoice"
+        if isinstance(method, methods.GetStarTransactions):
+            return StarTransactions(transactions=self.transactions[method.offset:method.offset + method.limit])
         if isinstance(method, methods.GetChat):
             raise TelegramBadRequest(method=method, message="chat not found")
         if isinstance(method, methods.GetChatMember):
@@ -156,6 +165,8 @@ def fresh_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("bot.web.join_api.challenges", antifraud.challenges)
     monkeypatch.setattr(antifraud, "_locks", {})
     monkeypatch.setattr(gw_scheduler, "CHECK_DELAY", 0)
+    monkeypatch.setattr("bot.services.insight.CHECK_DELAY", 0)
+    monkeypatch.setattr("bot.services.billing._offset", 0)
     monkeypatch.setattr(fairness, "fetch_beacon", fake_beacon)
     # Таймеры в тестах не нужны: завершение вызываем сами.
     monkeypatch.setattr("bot.services.giveaway_flow.schedule_finish", lambda *a, **k: None)

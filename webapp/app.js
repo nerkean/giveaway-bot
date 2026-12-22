@@ -36,6 +36,18 @@
       brand: "Клякса", channels: "Каналы", back: "Назад",
       hello: (n) => `Привет${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} ${plural(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")}, я слежу` : "Тихо тут. Запустим розыгрыш?",
+      pm_title: "Premium", pm_say: "Для тех, кому важен результат", pm_say_on: "Premium включён. Мур!", pm_one: "Один розыгрыш", pm_month: "Месяц", pm_month_t: "все розыгрыши, продлевается само",
+      pm_one_t: "разовая оплата", pm_buy: "Купить", pm_have: (n) => `Куплено и ждёт: ${n}`, pm_what: "Что внутри", pm_free: "Защита от твинков и проверка честности бесплатны для всех.",
+      pm_list: [["Любое число каналов", "без Premium — до 2"], ["Пост без подписи бота", "только твой текст"], ["Подробный анализ", "сколько подписчиков пришло и осталось"]],
+      pm_until: (d) => `Действует до ${d}`, pm_renews: "Продлится само", pm_norenew: "Продление отключено", pm_off: "Отключить продление", pm_on: "Включить продление", pm_off_ask: "Отключить продление? Premium доработает оплаченные дни.",
+      pm_history: "Покупки", pm_refund: "Вернуть", pm_refund_ask: "Вернуть звёзды за неиспользованный премиум-пост?", pm_refunded: "Звёзды возвращены", pm_kind: { post: "Премиум-пост", sub: "Подписка" },
+      pm_status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, pm_paid: "Оплачено. Мур!", pm_wait: "Telegram ещё подтверждает оплату. Загляни сюда через минуту, звёзды не пропадут.",
+      pm_failed: "Оплата не прошла. Звёзды не списаны.", pm_old: "Обнови Telegram: эта версия не умеет платить звёздами.", pm_terms: "Условия и возврат", pm_home: "Сколько подписчиков принёс розыгрыш?",
+      plan: "Тариф", plan_free: "Обычный", plan_free_t: (n) => `до ${n} каналов, с подписью бота`, plan_free_p: "бесплатно", plan_pm: "Премиум", plan_pm_t: "любое число каналов, без подписи, с анализом", plan_have: "оплачен",
+      plan_pay: (n) => `Оплатить ${n} ⭐ и опубликовать`, plan_ask: (l, p) => `Обычный пост: до ${l} каналов. Сделать премиум-пост за ${p} ⭐? Платить нужно только при публикации.`, plan_ask_have: (l) => `Обычный пост: до ${l} каналов. Использовать твой премиум-пост?`, plan_toomany: (l) => `Для обычного поста оставь не больше ${l} каналов`,
+      t_insight: "Анализ", in_new: "новых подписок", in_new_t: "Столько раз подписались ради участия", in_stay: (a, b) => `осталось ${a} из ${b}`, in_due: (d) => `Сколько останется, посчитаю ${d}.`, in_none: "Все участники уже были подписаны.",
+      in_funnel: "От просмотра до участия", in_opened: "Открыли", in_joined: "Участвуют", in_hours: "Когда вступают", in_best: (a, b) => `Чаще всего с ${a} до ${b}`, in_partial: "Этот розыгрыш вышел до появления анализа, поэтому часть данных не записана.",
+      in_locked: "Узнай, сколько новых подписчиков принёс розыгрыш, сколько осталось через неделю и когда люди вступают чаще.", in_open: (n) => `Открыть анализ за ${n} ⭐`, in_open_have: "Открыть за премиум-пост", in_open_sub: "Открыть анализ",
       week_title: "Участники за неделю", week_total: "за 7 дней", week_empty: "За эту неделю новых участников нет", today: "сегодня",
       ideas_title: "Быстрый старт", my_title: "Ты участвуешь", my_won: "победа", my_lost: "не в этот раз",
       tip_title: "Совет Кляксы", tip_next: "Ещё совет",
@@ -138,6 +150,18 @@
       brand: "Klyaksa", channels: "Channels", back: "Back",
       hello: (n) => `Hi${n ? ", " + n : ""}!`,
       hello_active: (k) => k ? `${k} giveaway${k === 1 ? "" : "s"} running, I'm watching` : "It's quiet here. Shall we start a giveaway?",
+      pm_title: "Premium", pm_say: "For those who care about results", pm_say_on: "Premium is on. Purr!", pm_one: "One giveaway", pm_month: "A month", pm_month_t: "all giveaways, renews by itself",
+      pm_one_t: "one-time payment", pm_buy: "Buy", pm_have: (n) => `Bought and waiting: ${n}`, pm_what: "What's inside", pm_free: "Alt protection and the fairness check are free for everyone.",
+      pm_list: [["Any number of channels", "up to 2 without Premium"], ["No bot signature", "just your text"], ["Detailed analysis", "how many subscribers came and stayed"]],
+      pm_until: (d) => `Active until ${d}`, pm_renews: "Renews by itself", pm_norenew: "Renewal is off", pm_off: "Turn renewal off", pm_on: "Turn renewal on", pm_off_ask: "Turn renewal off? Premium stays until the paid days end.",
+      pm_history: "Purchases", pm_refund: "Refund", pm_refund_ask: "Get the stars back for the unused premium post?", pm_refunded: "Stars refunded", pm_kind: { post: "Premium post", sub: "Subscription" },
+      pm_status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, pm_paid: "Paid. Purr!", pm_wait: "Telegram is still confirming the payment. Check back in a minute, your stars are safe.",
+      pm_failed: "The payment didn't go through. No stars were charged.", pm_old: "Update Telegram: this version can't pay with stars.", pm_terms: "Terms and refunds", pm_home: "How many subscribers did it bring?",
+      plan: "Plan", plan_free: "Regular", plan_free_t: (n) => `up to ${n} channels, with bot signature`, plan_free_p: "free", plan_pm: "Premium", plan_pm_t: "any number of channels, no signature, analysis", plan_have: "paid",
+      plan_pay: (n) => `Pay ${n} ⭐ and publish`, plan_ask: (l, p) => `A regular post allows up to ${l} channels. Make it a premium post for ${p} ⭐? You only pay when publishing.`, plan_ask_have: (l) => `A regular post allows up to ${l} channels. Use your premium post?`, plan_toomany: (l) => `Keep up to ${l} channels for a regular post`,
+      t_insight: "Analysis", in_new: "new subscriptions", in_new_t: "Times people subscribed to take part", in_stay: (a, b) => `${a} of ${b} stayed`, in_due: (d) => `I'll count how many stayed on ${d}.`, in_none: "All participants were already subscribed.",
+      in_funnel: "From opening to joining", in_opened: "Opened", in_joined: "Joined", in_hours: "When people join", in_best: (a, b) => `Most often from ${a} to ${b}`, in_partial: "This giveaway came out before the analysis existed, so some data wasn't recorded.",
+      in_locked: "See how many new subscribers the giveaway brought, how many stayed after a week, and when people join most.", in_open: (n) => `Unlock the analysis for ${n} ⭐`, in_open_have: "Unlock with my premium post", in_open_sub: "Open the analysis",
       week_title: "Participants this week", week_total: "in 7 days", week_empty: "No new participants this week", today: "today",
       ideas_title: "Quick start", my_title: "You're taking part", my_won: "won", my_lost: "not this time",
       tip_title: "Klyaksa's tip", tip_next: "Another tip",
@@ -405,6 +429,7 @@
     if (!API.ok) return legacy ? pageCreate() : pageOffline();
     if (path === "new") return pageCreate(params);
     if (path === "channels") return pageChannels();
+    if (path === "premium") return pagePremium();
     const j = path.match(/^j\/([\w-]+)$/);
     if (j) { if (tg && tg.BackButton && !API.home) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
@@ -430,6 +455,7 @@
       <div class="section"><div class="section-title">${esc(L.ideas_title)}<span class="rule"></span></div><div class="ideas">${L.tpl.map((x) =>
         `<a class="idea" href="#/new?t=${x.k}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span>${ICON.arrow}</a>`).join("")}</div></div>
       <div id="done"></div>
+      <a class="pmline section" href="#/premium"><b>Premium</b><span>${esc(API.me.premium ? L.pm_say_on : L.pm_home)}</span>${ICON.arrow}</a>
       <button type="button" class="tip" id="tip"><small>${esc(L.tip_title)}</small><span id="tipText"></span><u>${esc(L.tip_next)}</u></button>
       <div class="foot-links"><a href="privacy.html" target="_blank" rel="noopener">${esc(L.data_link)}</a><button type="button" id="wipe">${esc(L.data_del)}</button></div>`);
     $("#wipe", page).addEventListener("click", async () => {
@@ -511,6 +537,60 @@
     every(15000, load);
   }
 
+  // ================================================================ PREMIUM
+  // Счёт открывает сам Telegram. После оплаты ждём, пока бот её запишет: ответ окна оплаты — ещё не деньги.
+  async function buy(kind) {
+    if (!(tg && inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast("6.1"))) { alertBox(L.pm_old); return false; }
+    const before = await api("GET", "/api/premium");
+    const { url } = await api("POST", `/api/pay/${kind}`);
+    const status = await new Promise((resolve) => tg.openInvoice(url, resolve));
+    if (status === "failed") { haptic("error"); alertBox(L.pm_failed); return false; }
+    if (status === "cancelled") return false;
+    for (let i = 0; i < 12; i++) {
+      const now = await api("GET", "/api/premium").catch(() => before);
+      if (kind === "sub" ? now.active : now.credits > before.credits) {
+        API.me = await api("GET", "/api/me"); haptic("success"); toast(L.pm_paid); return true;
+      }
+      await new Promise((done) => setTimeout(done, 1000 + i * 250));
+    }
+    alertBox(L.pm_wait); return false;
+  }
+
+  async function pagePremium() {
+    const page = mount(`${sceneHtml(esc(L.pm_title))}<div id="body"><div class="skel"></div></div>`);
+    const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("hero");
+    const fmtDay = (iso) => new Date(iso).toLocaleDateString(LANG === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" });
+    const act = async (btn, work) => {
+      btn.disabled = true;
+      try { await work(); } catch (e) { haptic("error"); alertBox(e.message); }
+      btn.disabled = false; if (page.isConnected) await load().catch(() => {});
+    };
+    async function load() {
+      const d = await api("GET", "/api/premium");
+      cat.setMood(d.active || d.credits ? "win" : "hero", $("#say", page), d.active ? L.pm_say_on : L.pm_say);
+      const offer = (kind, name, text, dark) => `<button type="button" class="offer ${dark ? "dark" : ""}" data-buy="${kind}"><span>${esc(name)}</span><b class="mono">${d.prices[kind]} ⭐</b><small>${esc(text)}</small><i>${esc(L.pm_buy)}</i></button>`;
+      $("#body", page).innerHTML = `
+        ${d.active ? `<div class="fair section"><div><b>${esc(d.until ? L.pm_until(fmtDay(d.until)) : L.pm_say_on)}</b>${d.manageable ? `<small>${esc(d.renewing ? L.pm_renews : L.pm_norenew)}</small>` : ""}</div>
+            ${d.manageable ? `<button type="button" class="btn sm ghost" id="renew">${esc(d.renewing ? L.pm_off : L.pm_on)}</button>` : ""}</div>`
+          : `<div class="offers">${offer("post", L.pm_one, d.credits ? L.pm_have(d.credits) : L.pm_one_t, true)}${offer("sub", L.pm_month, L.pm_month_t, false)}</div>`}
+        <div class="section"><div class="section-title">${esc(L.pm_what)}<span class="rule"></span></div>
+          <ul class="perks">${L.pm_list.map(([a, b]) => `<li>${ICON.check}<div><b>${esc(a)}</b><span>${esc(b)}</span></div></li>`).join("")}</ul><p class="hint">${esc(L.pm_free)}</p></div>
+        ${d.payments.length ? `<div class="section"><div class="section-title">${esc(L.pm_history)}<span class="rule"></span></div><div class="card">${d.payments.map((p) => `<div class="row"><div class="title">${esc(L.pm_kind[p.kind])}<small>${esc(fmtShort(new Date(p.date)))} · ${p.stars} ⭐</small></div>
+          ${p.kind === "post" && p.status === "paid" ? `<button type="button" class="btn sm ghost" data-refund="${p.id}">${esc(L.pm_refund)}</button>` : p.kind === "post" || p.status === "refunded" ? `<span class="meta">${esc(L.pm_status[p.status])}</span>` : ""}</div>`).join("")}</div></div>` : ""}
+        <div class="foot-links"><a href="terms.html" target="_blank" rel="noopener">${esc(L.pm_terms)}</a></div>`;
+      page.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => act(b, () => buy(b.dataset.buy))));
+      page.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", async () => {
+        if (await confirmBox(L.pm_refund_ask)) act(b, async () => { await api("POST", `/api/premium/refund/${b.dataset.refund}`); API.me = await api("GET", "/api/me"); haptic("success"); toast(L.pm_refunded); });
+      }));
+      const renew = $("#renew", page);
+      if (renew) renew.addEventListener("click", async () => {
+        if (d.renewing && !(await confirmBox(L.pm_off_ask))) return;
+        act(renew, () => api("POST", `/api/premium/renewal/${d.renewing ? "off" : "on"}`));
+      });
+    }
+    await load().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+  }
+
   // Небольшие JPG/PNG/WebP отправляем как есть. Крупные снимки и другие форматы, которые умеет
   // открыть телефон, превращаем в JPG до 2560 px: больше Telegram в посте всё равно не покажет.
   async function preparePhoto(file) {
@@ -542,7 +622,9 @@
       channels = (p.c || []).map(([id, title, username]) => ({ id, title, username }));
     }
     const guardOn = online && !!me.protection;
-    const limit = me.limit || 0, maxWinners = me.max_winners || 100;
+    const freeLimit = me.limit || 0, plans = online && !!freeLimit && !!me.prices;
+    let limit = freeLimit; // 0 — без лимита: подписка или премиум-пост
+    const maxWinners = me.max_winners || 100;
     const label = (text, aside = "") => `<div class="section-title">${esc(text)}<span class="rule"></span>${aside}</div>`;
     const page = mount(`${sceneHtml(esc(L.new_giveaway))}
       <nav class="steps">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i></i><span>${esc(n)}</span></button>`).join("")}</nav>
@@ -576,6 +658,7 @@
       <div class="step" data-panel="3" hidden>
         <div class="card preview-wrap section"><div class="post"><div class="post-head" id="previewHead"></div>
           <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn">${esc(L.join_btn)}</div></div></div>
+        ${plans ? `<div class="section">${label(L.plan)}<div class="plans" id="plans" role="radiogroup"></div></div>` : ""}
         <div class="recap" id="recap"></div></div>
       <div class="errors" id="errors" hidden></div>
       <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>`);
@@ -584,8 +667,10 @@
     const state = {
       channel: channels.length ? channels[0].id : null,
       required: new Set(channels.length ? [channels[0].id] : []),
-      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, photoFrom: null, guard: "standard",
+      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, photoFrom: null, guard: "standard", premium: false,
     };
+    const setPlan = (premium) => { state.premium = premium; limit = premium ? 0 : freeLimit; };
+    if (plans && me.credits) setPlan(true); // уже оплачен — используем его
     const setHours = (h) => { state.endAt = roundMin(new Date(Date.now() + h * 3600e3)); state.quick = [1, 24, 72, 168].includes(h) ? h : null; };
     const template = L.tpl.find((x) => x.k === params.get("t"));
     if (template) { ta.value = template.t; state.winners = template.w; setHours(template.h); }
@@ -628,7 +713,11 @@
           const id = Number(row.dataset.id);
           if (isReq) {
             if (state.required.has(id)) state.required.delete(id);
-            else if (limit && state.required.size >= limit) { alertBox(L.limit_alert(limit)); return; }
+            else if (limit && state.required.size >= limit) {
+              if (!plans) { alertBox(L.limit_alert(limit)); return; }
+              confirmBox(me.credits ? L.plan_ask_have(limit) : L.plan_ask(limit, me.prices.post)).then((yes) => { if (yes) { setPlan(true); state.required.add(id); haptic("select"); render(); } });
+              return;
+            }
             else state.required.add(id);
           } else {
             const prev = state.channel; state.channel = id;
@@ -696,6 +785,7 @@
       const data = { v: 1, ch: state.channel, t: ta.value.trim(), r: [...state.required], w: state.winners, e: state.endAt.toISOString() };
       if (guardOn) data.p = state.guard;
       if (state.photoFrom) data.pf = Number(state.photoFrom);
+      if (state.premium) data.pm = true;
       return data;
     }
     // Ошибки по шагам: каждый шаг проверяется, когда с него уходят.
@@ -723,6 +813,22 @@
       else if (lastAct && !errs.length) cat.setMood("win", say, L.say_ok);
       else cat.setMood(step ? "hero" : "wave", say, L.say_step[step]);
     }
+    const mustPay = () => state.premium && !me.credits;
+    function setStepButton() {
+      if (step !== LAST) setMain(L.next, () => goTo(step + 1));
+      else setMain(!online ? L.continue : mustPay() ? L.plan_pay(me.prices.post) : L.publish, submit);
+    }
+    function drawPlans() {
+      const box = $("#plans", page);
+      if (!box) return;
+      const card = (premium, name, text, cost) => `<button type="button" role="radio" aria-checked="${state.premium === premium}" class="plan ${state.premium === premium ? "on" : ""}" data-plan="${premium ? 1 : 0}"><b>${esc(name)}</b><span>${esc(text)}</span><i class="mono">${esc(cost)}</i></button>`;
+      box.innerHTML = card(false, L.plan_free, L.plan_free_t(freeLimit), L.plan_free_p) + card(true, L.plan_pm, L.plan_pm_t, me.credits ? L.plan_have : `${me.prices.post} ⭐`);
+      box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
+        const premium = b.dataset.plan === "1";
+        if (!premium && state.required.size > freeLimit) { haptic("warning"); toast(L.plan_toomany(freeLimit)); return; }
+        setPlan(premium); haptic("select"); setStepButton(); render();
+      }));
+    }
     function showStep(i) {
       step = i; lastAct = 0; clearTimeout(moodTimer);
       page.querySelectorAll("[data-panel]").forEach((el) => { el.hidden = Number(el.dataset.panel) !== i; });
@@ -730,7 +836,7 @@
         const n = Number(b.dataset.step); b.classList.toggle("on", n === i); b.classList.toggle("past", n < i);
         if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
       });
-      setMain(i === LAST ? (online ? L.publish : L.continue) : L.next, i === LAST ? submit : () => goTo(step + 1));
+      setStepButton();
       window.scrollTo(0, 0); render(false);
     }
     // Вперёд — только если пройденные шаги заполнены; назад — всегда.
@@ -780,13 +886,14 @@
       const cond = req.length ? req.map((c) => "• " + (c.username ? `<a href="https://t.me/${esc(c.username)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title))).join("\n") : "• —";
       let html = (ta.value.trim() ? renderUserHtml(ta.value.trim()) : `<span class="sig">${esc(L.ph_text)}</span>`) +
         `\n\n${L.conditions}\n${cond}\n\n${L.winners} <b>${state.winners}</b>\n${L.ends} <b>${fmtUtc(state.endAt)}</b>`;
-      if (me.signature) html += `\n\n<i class="sig">${esc(L.signature(me.bot || "bot"))}</i>`;
+      if (me.signature && !state.premium) html += `\n\n<i class="sig">${esc(L.signature(me.bot || "bot"))}</i>`;
       $("#preview", page).innerHTML = html;
       const recap = [[0, L.sec_channel, ch ? ch.title : "—"], [1, L.sec_required, String(req.length)], [2, L.sec_winners, String(state.winners)], [2, L.sec_end, fmtShort(state.endAt)]];
       if (guardOn) recap.push([1, L.sec_guard, L.guard[state.guard]]);
       const rc = $("#recap", page);
       rc.innerHTML = recap.map(([n, k, v]) => `<button type="button" data-go="${n}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join("");
       rc.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.go))));
+      drawPlans();
       const errs = stepErrors(step), box = $("#errors", page);
       box.hidden = !(triedStep[step] && errs.length); if (!box.hidden) box.textContent = errs.join("\n");
       updateMood();
@@ -804,6 +911,11 @@
       }
       sending = true; mainProgress(true); cat.setMood("check", say, L.say.sending);
       try {
+        if (mustPay()) {
+          const paid = await buy("post");
+          me = API.me;
+          if (!paid) { sending = false; mainProgress(false); setStepButton(); render(); return; }
+        }
         let body;
         if (state.photo) { body = new FormData(); body.append("form", JSON.stringify(payload())); body.append("photo", state.photo, state.photo.name); }
         else body = payload();
@@ -812,6 +924,7 @@
         navigate(`#/g/${g.id}?new=1`, true);
       } catch (e) {
         sending = false; mainProgress(false); haptic("error");
+        me = API.me = await api("GET", "/api/me").catch(() => API.me); setStepButton(); render(false);
         const box = $("#errors", page); box.textContent = e.message; box.hidden = false;
         cat.setMood("sad", say, L.say.sad); box.scrollIntoView({ behavior: "smooth", block: "center" });
       }
@@ -863,7 +976,7 @@
       const pill = `<span class="pill ${active ? "live" : g.status === "cancelled" ? "off" : ""}">${esc(active ? L.st_active : g.status === "cancelled" ? L.st_cancelled : L.st_finished)}</span>`;
       const action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
       const guard = g.protection !== "off", alarms = g.blocked + g.flagged;
-      const tabs = [["overview", L.t_overview, ""], ["people", L.sec_people, g.participants], ...(guard ? [["guard", L.t_guard, alarms || ""]] : [])];
+      const tabs = [["overview", L.t_overview, ""], ["people", L.sec_people, g.participants], ["insight", L.t_insight, ""], ...(guard ? [["guard", L.t_guard, alarms || ""]] : [])];
       if (!tabs.some((x) => x[0] === tab)) tab = "overview";
       page.innerHTML = `
         ${sceneHtml(`${pill}<span>${esc(g.channel.title)}</span>`, `<div class="scene-big ${active ? "mono" : ""}" id="left">${active ? fmtLeft(end - Date.now()) : esc(g.status === "cancelled" ? L.cancelled_title : L.finished_title)}</div>`)}
@@ -882,12 +995,13 @@
             <div class="foot">${esc(active ? L.ends_in : L.ends_short.replace(":", ""))}<b class="mono">${esc(fmtUtc(end))}</b></div></div></div>
         <div data-pane="people" class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
             <div id="people"><div class="empty">…</div></div><button class="more" id="more" hidden>${esc(L.load_more)}</button></div>
+        <div data-pane="insight" id="insight"><div class="skel"></div></div>
         ${guard ? `<div data-pane="guard"><div class="card" id="guardBox"><div class="empty">…</div></div><p class="hint">${esc(L.guard[g.protection])}: ${esc(L.guard_hint[g.protection])}</p></div>` : ""}`;
       const showTab = () => {
         page.querySelectorAll("[data-tab]").forEach((b) => { const sel = b.dataset.tab === tab; b.classList.toggle("on", sel); b.setAttribute("aria-selected", sel); });
         page.querySelectorAll("[data-pane]").forEach((el) => { el.hidden = el.dataset.pane !== tab; });
       };
-      page.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; haptic("select"); showTab(); }));
+      page.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; haptic("select"); showTab(); if (tab === "insight") loadInsight(); }));
       showTab();
       const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood(mood, $("#say", page), sayText);
       const on = (sel, fn) => { const el = $(sel, page); if (el) el.addEventListener("click", fn); };
@@ -919,6 +1033,51 @@
       $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true); }, 300); });
       on("#more", () => loadPeople(false));
       loadPeople(true); loadGuard();
+      if (tab === "insight") loadInsight();
+    }
+
+    async function loadInsight() {
+      const box = $("#insight", page);
+      if (!g.premium) {
+        const free = API.me.premium, have = free || API.me.credits;
+        box.innerHTML = `<div class="locked"><div class="ghost-bars" aria-hidden="true">${[30, 55, 42, 78, 64, 92, 70].map((h) => `<i style="height:${h}%"></i>`).join("")}</div>
+          <p>${esc(L.in_locked)}</p><button type="button" class="btn block" id="unlock">${esc(have ? L.in_open_have : L.in_open(API.me.prices.post))}</button></div>`;
+        if (free) $("#unlock", box).textContent = L.in_open_sub;
+        $("#unlock", box).addEventListener("click", async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            if (have || await buy("post")) {
+              await api("POST", `/api/giveaways/${id}/upgrade`); API.me = await api("GET", "/api/me"); haptic("success"); await load(); return;
+            }
+          } catch (err) { haptic("error"); alertBox(err.message); }
+          if (box.isConnected) loadInsight();
+        });
+        return;
+      }
+      let d;
+      try { d = await api("GET", `/api/giveaways/${id}/insight?tz=${new Date().getTimezoneOffset()}`); }
+      catch (e) { box.innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
+      const total = d.channels.reduce((sum, c) => sum + c.gained, 0), top = Math.max(1, ...d.channels.map((c) => c.gained));
+      const most = Math.max(...d.hours), best = d.hours.indexOf(most), pct = (a, b) => (b ? Math.round(a / b * 100) : 0), hh = (h) => `${pad(h % 24)}:00`;
+      const bar = (value, max, extra = "") => `<div class="hbar"><i style="width:${max ? value / max * 100 : 0}%">${extra}</i></div>`;
+      box.innerHTML = `${d.partial ? `<p class="hint" style="margin:0 0 14px">${esc(L.in_partial)}</p>` : ""}
+        <div class="card pad section"><div class="big-new"><b class="mono">+${total}</b><span>${esc(L.in_new)}<small>${esc(L.in_new_t)}</small></span></div>
+          ${total ? d.channels.map((c) => `<div class="gain"><div><span>${esc(c.title)}</span><b class="mono">+${c.gained}</b></div>${bar(c.gained, top)}
+            ${c.checked ? `<small>${esc(L.in_stay(c.stayed, c.checked))} · ${pct(c.stayed, c.checked)}%</small>` : ""}</div>`).join("") : `<p class="hint">${esc(L.in_none)}</p>`}
+          ${total && d.retention_due ? `<p class="hint">${esc(L.in_due(new Date(Math.max(new Date(d.retention_due), Date.now())).toLocaleDateString(LANG === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" })))}</p>` : ""}</div>
+        ${d.opened ? `<div class="section"><div class="section-title">${esc(L.in_funnel)}<span class="rule"></span><span class="aside">${pct(d.joined, d.opened)}%</span></div>
+          <div class="funnel"><div><span>${esc(L.in_opened)}</span>${bar(d.opened, d.opened)}<b class="mono">${d.opened}</b></div><div><span>${esc(L.in_joined)}</span>${bar(d.joined, d.opened)}<b class="mono">${d.joined}</b></div></div></div>` : ""}
+        ${most ? `<div class="section"><div class="section-title">${esc(L.in_hours)}<span class="rule"></span></div><div class="card pad"><p class="hours-say" id="hourSay" aria-live="polite"></p>
+          <div class="hours">${d.hours.map((n, h) => `<button type="button" data-h="${h}" class="${n === most ? "top" : ""}" aria-label="${hh(h)}–${hh(h + 1)}: ${n}"><i style="height:${n ? Math.max(4, Math.round(n / most * 72)) : 0}px"></i></button>`).join("")}</div>
+          <div class="hours-axis mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div></div>` : ""}`;
+      const sayHour = (h) => { $("#hourSay", box).textContent = h === null ? L.in_best(hh(best), hh(best + 1)) : `${hh(h)}–${hh(h + 1)}: ${d.hours[h]}`; };
+      if (most) {
+        let chosen = null; sayHour(null);
+        box.querySelectorAll("[data-h]").forEach((b) => b.addEventListener("click", () => {
+          const h = Number(b.dataset.h); chosen = chosen === h ? null : h; haptic("select"); sayHour(chosen);
+          box.querySelectorAll("[data-h]").forEach((x) => x.classList.toggle("on", Number(x.dataset.h) === chosen));
+        }));
+      }
     }
 
     // Барабан: пока сервер выбирает победителей, крутим имена, потом показываем тех, кого он выбрал.
@@ -1261,6 +1420,7 @@
   function entryRoute() {
     const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("p") || "";
     if (start === "new") return "#/new";
+    if (start === "premium") return "#/premium";
     if (/^g\d+$/.test(start)) return `#/g/${start.slice(1)}`;
     if (/^j_[\w-]+$/.test(start)) return `#/j/${start.slice(2)}`;
     return "#/";

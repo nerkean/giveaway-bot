@@ -77,6 +77,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     is_premium: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     premium_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Подписка оплачена, но продлеваться не будет.
+    renewal_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     @property
     def has_active_premium(self) -> bool:
@@ -121,6 +123,15 @@ class Giveaway(Base):
     # Подведение итогов: на каком шаге (пусто — всё сделано) и когда над ним в последний раз работали.
     stage: Mapped[str | None] = mapped_column(String(16), index=True)
     stage_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Когда завершён или отменён на самом деле (end_at — когда планировали).
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Premium-розыгрыш и оплата, за счёт которой он вышел (пусто — по подписке).
+    is_premium: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    payment_id: Mapped[int | None] = mapped_column(Integer)
+    # Анализ: итоговые числа после удаления Visit и [проверено, осталось] подписчиков через неделю.
+    insight: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    retention: Mapped[dict[str, list[int]] | None] = mapped_column(JSON(none_as_null=True))
+    retention_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     disqualified: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -168,6 +179,41 @@ class Draw(Base):
     winners: Mapped[list[str]] = mapped_column(JSON, default=list)
     # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced.
     passed: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+
+
+class PayStatus(StrEnum):
+    PAID = "paid"  # премиум-пост куплен и ждёт розыгрыша
+    HELD = "held"  # прямо сейчас тратится или возвращается
+    USED = "used"
+    REFUNDED = "refunded"
+
+
+class Payment(Base):
+    """Оплата звёздами. Записи не удаляются вместе с профилем: без них нельзя вернуть деньги."""
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    kind: Mapped[str] = mapped_column(String(8))  # post | sub
+    stars: Mapped[int] = mapped_column(Integer)
+    charge_id: Mapped[str] = mapped_column(String(256), unique=True)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    held_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    giveaway_id: Mapped[int | None] = mapped_column(Integer)
+    until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # для подписки: оплачено до
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Visit(Base):
+    """Кто открыл розыгрыш и на какие каналы был ещё не подписан. Нужен для анализа, потом стирается."""
+
+    __tablename__ = "visits"
+
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), primary_key=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    needed: Mapped[list[int]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 class BlockedJoin(Base):

@@ -101,6 +101,8 @@ async def join_view(request: web.Request) -> web.Response:
         check = await check_subscriptions(bot, user.id, giveaway.required_channels)
         for ref, item in zip(refs, conditions, strict=True):
             item["ok"] = None if ref.chat_id in check.unknown else ref.chat_id not in check.missing
+        async with session_maker() as session:
+            await crud.remember_visit(session, giveaway.id, user.id, check.missing)
 
     protected = giveaway.protection != Protection.OFF
     response = web.json_response({
