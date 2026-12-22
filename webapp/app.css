@@ -185,11 +185,15 @@ input[type="datetime-local"] { color-scheme: light; }
 .counter .mono { white-space: nowrap; font-size: 11px; }
 .counter .over { color: var(--ink); font-weight: 700; text-decoration: underline wavy; }
 .photo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.photo { position: relative; }
+.photo label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.photo .file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo .file:focus-visible + label .thumb { outline: 2px dashed var(--ink); outline-offset: 3px; }
 .photo .thumb { width: 52px; height: 52px; border-radius: 12px; border: 1px dashed var(--line-strong); display: grid; place-items: center;
   background: center/cover no-repeat var(--hover); flex: none; font-size: 20px; color: var(--muted); }
 .photo .thumb.has { border-style: solid; border-color: var(--ink); font-size: 0; }
 .photo .info { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
-.photo .info b { display: block; color: var(--ink); font-size: 14px; font-weight: 600; }
+.photo .info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 14px; font-weight: 600; }
 .bump { animation: bump .32s var(--spring); }
 @keyframes bump { 0% { transform: translateY(-6px) scale(1.2); opacity: .4; } 100% { transform: none; opacity: 1; } }
 .chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 14px; background: none; font-size: 14px; font-weight: 500;

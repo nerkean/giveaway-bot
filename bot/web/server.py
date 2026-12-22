@@ -25,6 +25,12 @@ async def _index(_: web.Request) -> web.FileResponse:
     return web.FileResponse(WEBAPP_DIR / "index.html", headers=NO_CACHE)
 
 
+async def _no_stale_assets(request: web.Request, response: web.StreamResponse) -> None:
+    """app.js и app.css браузер каждый раз сверяет с сервером: иначе новая страница получит старый код."""
+    if request.path.startswith("/app/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+
+
 async def _root(_: web.Request) -> web.Response:
     raise web.HTTPFound("/app/")
 
@@ -42,6 +48,7 @@ def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     """dp — принимать обновления Telegram через вебхук."""
     app = web.Application(middlewares=[auth_middleware], client_max_size=12 * 1024 * 1024)
     app["bot"] = bot
+    app.on_response_prepare.append(_no_stale_assets)
     app.router.add_get("/", _root)
     app.router.add_get("/health", _health)
     app.router.add_get("/app", _root)

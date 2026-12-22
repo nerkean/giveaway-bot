@@ -58,7 +58,7 @@
       sec_winners: "Победители", sec_end: "Подведение итогов", sec_preview: "Так будет выглядеть пост",
       tb_b: "Ж", tb_i: "К", tb_u: "Ч", tb_s: "З", tb_spoiler: "Спойлер", tb_link: "Ссылка",
       text_ph: "Например: Разыгрываем 3 подписки Premium! 🎉\n\nВыдели слово и нажми Ж, чтобы сделать его жирным.",
-      photo_add: "Добавить фото", photo_hint: "JPG, PNG или WebP до 10 МБ", photo_remove: "Убрать",
+      photo_add: "Добавить фото", photo_hint: "Из галереи телефона", photo_wait: "Готовлю картинку…", photo_remove: "Убрать",
       photo_legacy: "Фото можно прислать боту после этого шага",
       count: "Количество", tz_hint: "Время в твоём часовом поясе, бот хранит его в UTC.",
       join_btn: "Участвовать (0)", publish: "Опубликовать", continue: "Продолжить",
@@ -68,7 +68,7 @@
       err_channel: "Сначала подключи канал.", err_text: "Введи текст поста.", err_long: (l) => `Текст длиннее ${l} символов.`,
       err_required: "Выбери хотя бы один канал для подписки.", err_past: "Время окончания должно быть в будущем.",
       err_far: "Розыгрыш не может длиться больше года.", err_bytes: "Текст слишком длинный — сократи его.",
-      err_photo_type: "Нужна картинка JPG, PNG или WebP.", err_photo_size: "Картинка больше 10 МБ.",
+      err_photo_type: "Не смогла открыть этот файл. Попробуй JPG или PNG.", err_photo_size: "Картинка больше 10 МБ.",
       ph_text: "Текст поста…", conditions: "📢 <b>Условие участия</b> — подписка на:",
       winners: "🏆 Победителей:", ends: "⏰ Итоги:", ends_short: "Итоги:",
       signature: (b) => `Розыгрыш создан через @${b}`,
@@ -141,7 +141,7 @@
       sec_winners: "Winners", sec_end: "End time", sec_preview: "Post preview",
       tb_b: "B", tb_i: "I", tb_u: "U", tb_s: "S", tb_spoiler: "Spoiler", tb_link: "Link",
       text_ph: "For example: We're giving away 3 Premium subscriptions! 🎉\n\nSelect a word and tap B to make it bold.",
-      photo_add: "Add a photo", photo_hint: "JPG, PNG or WebP up to 10 MB", photo_remove: "Remove",
+      photo_add: "Add a photo", photo_hint: "From your gallery", photo_wait: "Preparing the picture…", photo_remove: "Remove",
       photo_legacy: "You can send a photo to the bot after this step",
       count: "Number of winners", tz_hint: "Time is in your time zone; the bot stores it in UTC.",
       join_btn: "Join (0)", publish: "Publish", continue: "Continue",
@@ -151,7 +151,7 @@
       err_channel: "Connect a channel first.", err_text: "Enter the post text.", err_long: (l) => `The text is longer than ${l} characters.`,
       err_required: "Select at least one channel to subscribe to.", err_past: "The end time must be in the future.",
       err_far: "A giveaway can't last longer than a year.", err_bytes: "The text is too long — please shorten it.",
-      err_photo_type: "Please use a JPG, PNG or WebP image.", err_photo_size: "The image is larger than 10 MB.",
+      err_photo_type: "I couldn't open this file. Try a JPG or PNG.", err_photo_size: "The image is larger than 10 MB.",
       ph_text: "Post text…", conditions: "📢 <b>To join</b>, subscribe to:",
       winners: "🏆 Winners:", ends: "⏰ Ends:", ends_short: "Ends:",
       signature: (b) => `Giveaway made with @${b}`,
@@ -425,6 +425,24 @@
     every(15000, load);
   }
 
+  // Небольшие JPG/PNG/WebP отправляем как есть. Крупные снимки и другие форматы, которые умеет
+  // открыть телефон, превращаем в JPG до 2560 px: больше Telegram в посте всё равно не покажет.
+  async function preparePhoto(file) {
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= 3 * 1024 * 1024) return file;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * k); canvas.height = Math.round(img.naturalHeight * k);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); // прозрачность в JPG стала бы чёрной
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+      return blob && new File([blob], (file.name || "photo").replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   // ================================================================ СОЗДАНИЕ
   async function pageCreate() {
     const online = API.ok;
@@ -456,9 +474,9 @@
           <textarea id="text" placeholder="${esc(L.text_ph)}"></textarea>
           <div class="meter" id="meter"><i></i></div>
           <div class="counter"><span>${online ? "" : esc(L.photo_legacy)}</span><span class="mono" id="count">0</span></div>
-          ${online ? `<label class="photo"><span class="thumb" id="thumb">＋</span><span class="info"><b id="photoTitle">${esc(L.photo_add)}</b><span id="photoHint">${esc(L.photo_hint)}</span></span>
-            <button type="button" class="btn sm ghost" id="photoRemove" hidden>${esc(L.photo_remove)}</button>
-            <input type="file" id="photo" accept="image/jpeg,image/png,image/webp" hidden></label>` : ""}
+          ${online ? `<div class="photo"><input type="file" id="photo" class="file" accept="image/*">
+            <label for="photo"><span class="thumb" id="thumb">＋</span><span class="info"><b id="photoTitle">${esc(L.photo_add)}</b><span id="photoHint">${esc(L.photo_hint)}</span></span></label>
+            <button type="button" class="btn sm ghost" id="photoRemove" hidden>${esc(L.photo_remove)}</button></div>` : ""}
         </div></div></div>
       <div class="step" data-panel="1" hidden>
         <div class="section">${label(L.sec_required, '<span class="aside" id="limitNote"></span>')}<div class="card" id="required"></div></div>
@@ -541,11 +559,13 @@
     // фото
     if (online) {
       const input = $("#photo", page);
-      input.addEventListener("change", () => {
-        const f = input.files && input.files[0]; input.value = "";
-        if (!f) return;
-        if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast(L.err_photo_type); return; }
-        if (f.size > MAX_PHOTO) { toast(L.err_photo_size); return; }
+      input.addEventListener("change", async () => {
+        const picked = input.files && input.files[0]; input.value = "";
+        if (!picked) return;
+        $("#photoHint", page).textContent = L.photo_wait;
+        let f = null;
+        try { f = await preparePhoto(picked); } catch (e) {}
+        if (!f || f.size > MAX_PHOTO) { haptic("error"); toast(f ? L.err_photo_size : L.err_photo_type); render(false); return; }
         if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
         state.photo = f; state.photoUrl = URL.createObjectURL(f); haptic(); render();
       });
