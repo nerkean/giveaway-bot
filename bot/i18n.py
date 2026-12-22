@@ -60,6 +60,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.participate": {"ru": "Участвовать ({count})", "en": "Join ({count})"},
     "kb.join_app": {"ru": "🎁 Участвовать", "en": "🎁 Join"},
     "kb.results": {"ru": "🐾 Проверить себя", "en": "🐾 Did I win?"},
+    "kb.verify": {"ru": "🔍 Проверить честность", "en": "🔍 Check fairness"},
     "kb.publish": {"ru": "🚀 Опубликовать", "en": "🚀 Publish"},
     "kb.finish_now": {"ru": "🏁 Завершить сейчас", "en": "🏁 Finish now"},
     "kb.cancel_giveaway": {"ru": "❌ Отменить розыгрыш", "en": "❌ Cancel giveaway"},
@@ -584,8 +585,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "manage.finishing": {"ru": "Тяну победителей…", "en": "Drawing the winners…"},
     "manage.already_done": {"ru": "Этот розыгрыш уже завершён или отменён.", "en": "This giveaway is already finished or cancelled."},
     "manage.finish_later": {
-        "ru": "Telegram сейчас отвечает с перебоями. Розыгрыш закрыт, итоги я доведу до конца сама через пару минут.",
-        "en": "Telegram is unstable right now. The giveaway is closed, and I'll finish the results myself in a couple of minutes.",
+        "ru": "Не получается закончить прямо сейчас: связь барахлит. Приём закрыт, итоги я подведу сама через пару минут.",
+        "en": "I can't finish right now: the connection is unstable. Entries are closed, and I'll post the results myself in a couple of minutes.",
     },
     "manage.cancelled": {"ru": "Розыгрыш отменён", "en": "Giveaway cancelled"},
     "manage.not_active": {"ru": "Розыгрыш уже не активен", "en": "The giveaway is no longer active"},

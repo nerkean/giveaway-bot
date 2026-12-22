@@ -7,12 +7,14 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import User
 from aiohttp import web
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus
 from bot.i18n import t
+from bot.services import fairness
 from bot.services.antifraud import (
     Protection,
     Reason,
@@ -25,11 +27,18 @@ from bot.services.antifraud import (
     parse_giveaway_code,
     valid_device_token,
 )
-from bot.services.giveaway_post import counter_updater, join_link, resolve_channel_refs
+from bot.services.giveaway_post import (
+    counter_updater,
+    join_link,
+    resolve_channel_refs,
+    verify_link,
+)
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
+from bot.utils.telegram import visible_text
 from bot.utils.time import ensure_utc, utcnow
 from bot.web.auth import json_error
+from bot.web.limits import LIMITER
 
 logger = logging.getLogger(__name__)
 routes = web.RouteTableDef()
@@ -59,6 +68,12 @@ async def _load(request: web.Request) -> Giveaway | None:
     return giveaway if giveaway and giveaway.message_id is not None else None
 
 
+async def _verify_url(session: AsyncSession, giveaway: Giveaway) -> str | None:
+    if giveaway.status != GiveawayStatus.FINISHED or giveaway.is_drawing:
+        return None
+    return verify_link(giveaway.id) if await crud.has_draw(session, giveaway.id) else None
+
+
 def _is_open(giveaway: Giveaway) -> bool:
     return giveaway.status == GiveawayStatus.ACTIVE and ensure_utc(giveaway.end_at) > utcnow()
 
@@ -79,6 +94,7 @@ async def join_view(request: web.Request) -> web.Response:
         count = await crud.count_participants(session, giveaway.id)
         winners = await crud.list_winners(session, giveaway.id)
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+        verified = await _verify_url(session, giveaway)
 
     conditions: list[dict[str, Any]] = [{"title": r.title, "url": r.url, "ok": None} for r in refs]
     if _is_open(giveaway) and participant is None:
@@ -99,6 +115,8 @@ async def join_view(request: web.Request) -> web.Response:
         "conditions": conditions,
         "joined": participant is not None,
         "notify": bool(participant and participant.notify_lang),
+        "ticket": participant.ticket if participant else None,
+        "verify": verified,
         "link": await join_link(bot, giveaway.id),
         "won": bool(participant and participant.is_winner),
         "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
@@ -112,6 +130,40 @@ async def join_view(request: web.Request) -> web.Response:
         # SameSite=None: в веб-версии Telegram приложение открывается во фрейме чужого сайта.
         response.set_cookie(DEVICE_COOKIE, token, max_age=180 * 86400, path="/api/join",
                             httponly=True, secure=True, samesite="None")
+    return response
+
+
+@routes.get("/verify/{code}")
+async def verify_data(request: web.Request) -> web.Response:
+    """Протокол розыгрыша для проверки. Открыт всем, у кого есть ссылка: кроме имён победителей, которые
+    и так опубликованы в канале, здесь только анонимные билеты."""
+    ip = client_ip(request.headers.get(settings.client_ip_header), None) if settings.client_ip_header \
+        else client_ip(request.remote, request.headers.get("X-Forwarded-For"))
+    if not request.app[LIMITER].allow(f"verify:{ip}", 2.0):
+        return json_error(429, "too many requests")
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, "not found")
+    async with session_maker() as session:
+        draw = await crud.get_draw(session, giveaway.id)
+        if draw is None or giveaway.is_drawing:
+            return json_error(404, "not drawn")
+        names = {p.ticket: p.username for p in await crud.list_winners(session, giveaway.id)}
+        channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+    channel = channels.get(giveaway.channel_id)
+    response = web.json_response({
+        "title": " ".join(visible_text(giveaway.text).split())[:120],
+        "channel": channel.title if channel else "",
+        "end_at": ensure_utc(giveaway.end_at).isoformat(),
+        "closed_at": ensure_utc(draw.closed_at).isoformat(),
+        "winners_count": giveaway.winners_count,
+        "tickets": draw.tickets,
+        "beacon": {"chain": fairness.CHAIN, "round": draw.beacon_round, "randomness": draw.randomness,
+                   "signature": draw.signature},
+        "winners": [{"ticket": ticket, "username": names.get(ticket)} for ticket in draw.winners],
+        "passed": draw.passed,
+    }, headers={"Cache-Control": "no-cache"})
+    response.enable_compression()
     return response
 
 

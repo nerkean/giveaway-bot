@@ -21,17 +21,17 @@ class RateLimiter:
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._buckets: dict[int, tuple[float, float]] = {}
+        self._buckets: dict[int | str, tuple[float, float]] = {}
 
-    def allow(self, user_id: int, cost: float) -> bool:
+    def allow(self, key: int | str, cost: float) -> bool:
         now = self._clock()
         if len(self._buckets) > 10_000:  # полные вёдра можно забыть
             full = CAPACITY / REFILL
             self._buckets = {k: v for k, v in self._buckets.items() if now - v[1] < full}
-        level, at = self._buckets.get(user_id, (CAPACITY, now))
+        level, at = self._buckets.get(key, (CAPACITY, now))
         level = min(CAPACITY, level + (now - at) * REFILL)
         allowed = level >= cost
-        self._buckets[user_id] = (level - cost if allowed else level, now)
+        self._buckets[key] = (level - cost if allowed else level, now)
         return allowed
 
 

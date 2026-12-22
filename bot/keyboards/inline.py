@@ -263,9 +263,12 @@ def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def results_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+def results_kb(lang: str, url: str, verify_url: str | None) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.results"), url=url)
+    if verify_url:
+        kb.button(text=t(lang, "kb.verify"), url=verify_url)
+    kb.adjust(1)
     return kb.as_markup()
 
 

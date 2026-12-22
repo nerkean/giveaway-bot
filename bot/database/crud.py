@@ -1,4 +1,5 @@
 """Функции доступа к данным. Каждая функция, меняющая данные, сама делает commit."""
+import secrets
 from collections.abc import Sequence
 from datetime import datetime
 from itertools import pairwise
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.database.models import (
     BlockedJoin,
     Channel,
+    Draw,
     Giveaway,
     GiveawayStatus,
     Participant,
@@ -251,7 +253,61 @@ async def begin_finish(session: AsyncSession, giveaway_id: int) -> bool:
     return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
-async def save_draw(session: AsyncSession, giveaway_id: int, winner_ids: Sequence[int], disqualified: int) -> bool:
+async def get_draw(session: AsyncSession, giveaway_id: int) -> Draw | None:
+    return await session.scalar(
+        select(Draw).where(Draw.giveaway_id == giveaway_id).execution_options(populate_existing=True)
+    )
+
+
+async def has_draw(session: AsyncSession, giveaway_id: int) -> bool:
+    return await session.scalar(select(Draw.giveaway_id).where(Draw.giveaway_id == giveaway_id)) is not None
+
+
+async def freeze_tickets(session: AsyncSession, giveaway_id: int, closed_at: datetime, beacon_round: int) -> Draw:
+    """Замораживает список билетов. Если это уже сделал другой процесс, возвращает его список."""
+    missing = await session.scalars(select(Participant).where(
+        Participant.giveaway_id == giveaway_id, Participant.ticket.is_(None)))
+    for participant in missing:  # вступили до появления билетов
+        participant.ticket = secrets.token_hex(8)
+    await session.flush()
+    tickets = await session.scalars(select(Participant.ticket).where(Participant.giveaway_id == giveaway_id))
+    draw = Draw(giveaway_id=giveaway_id, closed_at=closed_at, beacon_round=beacon_round,
+                tickets=sorted(t for t in tickets if t), winners=[], passed={})
+    session.add(draw)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        existing = await get_draw(session, giveaway_id)
+        assert existing is not None
+        return existing
+    return draw
+
+
+async def save_beacon(session: AsyncSession, giveaway_id: int, randomness: str, signature: str | None) -> Draw:
+    """Записывает число маяка один раз: повторная запись ничего не меняет."""
+    await session.execute(
+        update(Draw).where(Draw.giveaway_id == giveaway_id, Draw.randomness.is_(None))
+        .values(randomness=randomness, signature=signature)
+    )
+    await session.commit()
+    draw = await get_draw(session, giveaway_id)
+    assert draw is not None
+    return draw
+
+
+async def participants_by_tickets(
+    session: AsyncSession, giveaway_id: int, tickets: Sequence[str]
+) -> dict[str, Participant]:
+    rows = await session.scalars(select(Participant).where(
+        Participant.giveaway_id == giveaway_id, Participant.ticket.in_(tickets)))
+    return {p.ticket: p for p in rows if p.ticket}
+
+
+async def save_draw(
+    session: AsyncSession, giveaway_id: int, winner_ids: Sequence[int], disqualified: int,
+    winner_tickets: Sequence[str], passed: dict[str, str],
+) -> bool:
     """Одной транзакцией записывает победителей, стирает признаки устройств и переходит к публикации.
 
     False — победителей уже записал другой процесс (например, старая копия бота во время обновления).
@@ -269,6 +325,8 @@ async def save_draw(session: AsyncSession, giveaway_id: int, winner_ids: Sequenc
             .where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id.in_(winner_ids))
             .values(is_winner=True)
         )
+    await session.execute(update(Draw).where(Draw.giveaway_id == giveaway_id).values(
+        winners=list(winner_tickets), passed=passed))
     await wipe_signals(session, giveaway_id)
     return True
 
@@ -359,14 +417,17 @@ async def list_winners(session: AsyncSession, giveaway_id: int) -> list[Particip
 
 
 async def replace_winner(
-    session: AsyncSession, giveaway_id: int, old_user_tg_id: int, new_user_tg_id: int
+    session: AsyncSession, giveaway_id: int, old_user_tg_id: int, new_user_tg_id: int, draw: Draw | None
 ) -> None:
-    """Старого победителя удаляем из участников (дисквалификация), чтобы он не выпал снова."""
-    await session.execute(
-        delete(Participant).where(
-            Participant.giveaway_id == giveaway_id, Participant.user_tg_id == old_user_tg_id
-        )
-    )
+    """Передаёт приз. draw — протокол с новыми winners и passed; у старых розыгрышей его нет, и там
+    прежнего победителя удаляем из участников, чтобы он не выпал снова."""
+    old = (Participant.giveaway_id == giveaway_id, Participant.user_tg_id == old_user_tg_id)
+    if draw is None:
+        await session.execute(delete(Participant).where(*old))
+    else:
+        await session.execute(update(Participant).where(*old).values(is_winner=False))
+        await session.execute(update(Draw).where(Draw.giveaway_id == giveaway_id).values(
+            winners=draw.winners, passed=draw.passed))
     await session.execute(
         update(Participant)
         .where(Participant.giveaway_id == giveaway_id, Participant.user_tg_id == new_user_tg_id)
@@ -543,7 +604,7 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
         select(Participant.giveaway_id).where(Participant.user_tg_id == tg_id, Participant.giveaway_id.in_(active))
     ))
     own = select(Giveaway.id).where(Giveaway.owner_tg_id == tg_id)
-    for table in (Participant, BlockedJoin):
+    for table in (Participant, BlockedJoin, Draw):
         await session.execute(delete(table).where(table.giveaway_id.in_(own)))
     await session.execute(delete(Giveaway).where(Giveaway.owner_tg_id == tg_id))
     await session.execute(delete(Participant).where(Participant.user_tg_id == tg_id))

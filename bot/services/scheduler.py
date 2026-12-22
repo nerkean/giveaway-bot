@@ -2,7 +2,8 @@
 import asyncio
 import logging
 import random
-from collections.abc import AsyncIterator, Coroutine, Sequence
+import secrets
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta, timezone
@@ -16,9 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant, Stage
+from bot.database.models import Draw, Giveaway, GiveawayStatus, Participant, Stage
 from bot.i18n import t
 from bot.keyboards.inline import manage_link_kb
+from bot.services import fairness
 from bot.services.giveaway_post import (
     edit_post,
     publish_reroll,
@@ -104,31 +106,72 @@ async def restore_jobs(bot: Bot) -> int:
     return restored
 
 
-async def _pick_eligible(
-    bot: Bot, candidates: Sequence[Participant], required: Sequence[int], count: int
-) -> tuple[list[Participant], int]:
-    """Случайно выбирает `count` победителей, повторно проверяя подписку.
+async def _prepare_draw(bot: Bot, giveaway: Giveaway) -> Draw:
+    """Замораживает список билетов и получает число маяка. Повторный вызов продолжает с того же места."""
+    async with session_maker() as session:
+        draw = await crud.get_draw(session, giveaway.id)
+        if draw is None:
+            # Время закрытия, а не «сейчас»: иначе перезапусками можно было бы подбирать удобный раунд.
+            closed_at = min(giveaway.end_at, utcnow())
+            draw = await crud.freeze_tickets(session, giveaway.id, closed_at, fairness.round_after(closed_at))
+    if draw.randomness:
+        return draw
+    randomness: str
+    signature: str | None
+    try:
+        beacon = await fairness.fetch_beacon(draw.beacon_round)
+        randomness, signature = beacon.randomness, beacon.signature
+    except fairness.BeaconUnavailable:
+        if utcnow() - draw.frozen_at < fairness.GIVE_UP_AFTER:
+            raise
+        logger.error("drand is unavailable, giveaway #%s is drawn with the bot's own randomness", giveaway.id)
+        randomness, signature = secrets.token_hex(32), None
+    async with session_maker() as session:
+        return await crud.save_beacon(session, giveaway.id, randomness, signature)
 
-    Перемешиваем всех кандидатов и идём по порядку, пока не наберём нужное
-    число подписанных. Это эквивалентно «отфильтровать всех и сделать sample»,
-    но требует проверок только для просмотренных кандидатов, а не для всех.
-    Если подписку проверить не удалось (UNKNOWN — проблема у бота), кандидата
-    не штрафуем.
+
+async def _walk(
+    bot: Bot, giveaway: Giveaway, draw: Draw, count: int
+) -> tuple[list[Participant], dict[str, str]]:
+    """Идёт по очереди билетов и берёт первых `count` подписанных. Уже выбранных и пройденных пропускает.
+
+    Если подписку проверить не удалось (проблема у бота), человека не штрафуем.
     """
-    pool = list(candidates)
-    _rng.shuffle(pool)
+    assert draw.randomness
+    done = {*draw.winners, *draw.passed}
+    queue = [ticket for ticket in fairness.draw_order(draw.tickets, draw.randomness) if ticket not in done]
     winners: list[Participant] = []
-    disqualified = 0
+    passed: dict[str, str] = {}
+    for start in range(0, len(queue), 200):
+        batch = queue[start:start + 200]
+        async with session_maker() as session:
+            people = await crud.participants_by_tickets(session, giveaway.id, batch)
+        for ticket in batch:
+            if len(winners) >= count:
+                return winners, passed
+            participant = people.get(ticket)
+            if participant is None:
+                passed[ticket] = "gone"  # человек удалил свои данные
+                continue
+            check = await check_subscriptions(bot, participant.user_tg_id, giveaway.required_channels)
+            if check.missing:
+                passed[ticket] = "unsubscribed"
+            else:
+                winners.append(participant)
+            await asyncio.sleep(CHECK_DELAY)
+    return winners, passed
+
+
+async def _random_eligible(bot: Bot, giveaway: Giveaway) -> Participant | None:
+    """Замена победителя в розыгрыше, который подвела прежняя версия бота (без протокола)."""
+    async with session_maker() as session:
+        pool = await crud.list_participants(session, giveaway.id, only_non_winners=True)
+    _rng.shuffle(pool)
     for participant in pool:
-        if len(winners) >= count:
-            break
-        check = await check_subscriptions(bot, participant.user_tg_id, required)
-        if check.missing:
-            disqualified += 1
-        else:
-            winners.append(participant)
+        if not (await check_subscriptions(bot, participant.user_tg_id, giveaway.required_channels)).missing:
+            return participant
         await asyncio.sleep(CHECK_DELAY)
-    return winners, disqualified
+    return None
 
 
 async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str, mood: str) -> None:
@@ -197,13 +240,14 @@ async def _complete_steps(bot: Bot, giveaway_id: int) -> FinishResult | None:
         return None
 
     if giveaway.stage == Stage.DRAWING:
+        draw = await _prepare_draw(bot, giveaway)
+        picked, passed = await _walk(bot, giveaway, draw, giveaway.winners_count)
+        disqualified = sum(reason == "unsubscribed" for reason in passed.values())
         async with session_maker() as session:
-            participants = await crud.list_participants(session, giveaway_id)
-        picked, disqualified = await _pick_eligible(
-            bot, participants, giveaway.required_channels, giveaway.winners_count
-        )
-        async with session_maker() as session:
-            if not await crud.save_draw(session, giveaway_id, [w.user_tg_id for w in picked], disqualified):
+            if not await crud.save_draw(
+                session, giveaway_id, [w.user_tg_id for w in picked], disqualified,
+                [w.ticket for w in picked if w.ticket], passed,
+            ):
                 logger.info("Giveaway #%s was drawn by another process", giveaway_id)
                 return None
             giveaway = await crud.get_giveaway(session, giveaway_id)
@@ -317,10 +361,9 @@ async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
 
 
 async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Participant | None:
-    """Заменяет победителя случайным подписанным участником.
+    """Передаёт приз следующему подписанному участнику по той же очереди билетов.
 
-    Старый победитель удаляется из участников (дисквалифицирован). Если
-    подходящих кандидатов нет — ничего не меняется и возвращается None.
+    None — подходящих больше нет, ничего не меняется.
     """
     async with session_maker() as session:
         giveaway = await crud.get_giveaway(session, giveaway_id)
@@ -330,15 +373,23 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
         old_winner = next((w for w in winners if w.user_tg_id == old_winner_tg_id), None)
         if old_winner is None:
             raise ValueError("not_a_winner")
-        candidates = await crud.list_participants(session, giveaway_id, only_non_winners=True)
+        draw = await crud.get_draw(session, giveaway_id)
 
-    picked, _ = await _pick_eligible(bot, candidates, giveaway.required_channels, 1)
-    if not picked:
+    new_winner: Participant | None
+    if draw is None:
+        new_winner = await _random_eligible(bot, giveaway)
+    else:
+        picked, passed = await _walk(bot, giveaway, draw, 1)
+        new_winner = picked[0] if picked else None
+        if new_winner:
+            assert old_winner.ticket and new_winner.ticket
+            draw.passed = {**draw.passed, **passed, old_winner.ticket: "replaced"}
+            draw.winners = [new_winner.ticket if t == old_winner.ticket else t for t in draw.winners]
+    if new_winner is None:
         return None
-    new_winner = picked[0]
 
     async with session_maker() as session:
-        await crud.replace_winner(session, giveaway_id, old_winner_tg_id, new_winner.user_tg_id)
+        await crud.replace_winner(session, giveaway_id, old_winner_tg_id, new_winner.user_tg_id, draw)
         winners = await crud.list_winners(session, giveaway_id)
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
 

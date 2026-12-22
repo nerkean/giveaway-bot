@@ -55,7 +55,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from bot.database import crud
 from bot.database.engine import engine, init_db, session_maker
 from bot.database.models import Base
-from bot.services import antifraud
+from bot.services import antifraud, fairness
 from bot.services import scheduler as gw_scheduler
 from bot.services.giveaway_flow import publish_giveaway
 from bot.web.server import create_app
@@ -119,6 +119,12 @@ def init_data(user_id: int, lang: str = "ru", age: int = 0) -> str:
     return urlencode({**fields, "hash": hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()})
 
 
+async def fake_beacon(number: int) -> fairness.Beacon:
+    """Маяк без интернета: для каждого раунда всегда одно и то же число."""
+    signature = hashlib.sha384(str(number).encode()).hexdigest()
+    return fairness.parse_beacon({"round": number, "signature": signature}, number)
+
+
 class Api:
     def __init__(self, client: TestClient) -> None:
         self.client = client
@@ -150,6 +156,7 @@ def fresh_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("bot.web.join_api.challenges", antifraud.challenges)
     monkeypatch.setattr(antifraud, "_locks", {})
     monkeypatch.setattr(gw_scheduler, "CHECK_DELAY", 0)
+    monkeypatch.setattr(fairness, "fetch_beacon", fake_beacon)
     # Таймеры в тестах не нужны: завершение вызываем сами.
     monkeypatch.setattr("bot.services.giveaway_flow.schedule_finish", lambda *a, **k: None)
 

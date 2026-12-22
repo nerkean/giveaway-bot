@@ -1,4 +1,5 @@
 """ORM-модели. Даты хранятся в UTC через UTCDateTime (переносимо между SQLite и PostgreSQL)."""
+import secrets
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -138,6 +139,8 @@ class Participant(Base):
     user_tg_id: Mapped[int] = mapped_column(BigInteger)
     username: Mapped[str | None] = mapped_column(String(64))
     joined_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Анонимный билет для открытой проверки итогов.
+    ticket: Mapped[str | None] = mapped_column(String(16), default=lambda: secrets.token_hex(8))
     is_winner: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Хэши признаков устройства с солью розыгрыша; стираются при подведении итогов.
     device_hash: Mapped[str | None] = mapped_column(String(32))
@@ -148,6 +151,23 @@ class Participant(Base):
     # Язык личного сообщения об итогах; пусто — человек о нём не просил.
     notify_lang: Mapped[str | None] = mapped_column(String(8))
     notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class Draw(Base):
+    """Протокол розыгрыша для открытой проверки (см. services/fairness.py). Только билеты, без имён и ID."""
+
+    __tablename__ = "draws"
+
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), primary_key=True)
+    closed_at: Mapped[datetime] = mapped_column(UTCDateTime)  # когда закрылся приём участников
+    frozen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    tickets: Mapped[list[str]] = mapped_column(JSON)
+    beacon_round: Mapped[int] = mapped_column(BigInteger)
+    randomness: Mapped[str | None] = mapped_column(String(64))
+    signature: Mapped[str | None] = mapped_column(String(96))  # пусто — маяк не ответил, число придумал бот
+    winners: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced.
+    passed: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
 
 
 class BlockedJoin(Base):

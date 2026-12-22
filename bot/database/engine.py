@@ -40,6 +40,7 @@ _ADDED_COLUMNS = [
     ("giveaways", "stage", "VARCHAR(16)"),
     ("giveaways", "stage_at", "TIMESTAMP WITH TIME ZONE"),
     ("giveaways", "disqualified", "INTEGER NOT NULL DEFAULT 0"),
+    ("participants", "ticket", "VARCHAR(16)"),
     ("participants", "notified", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 

@@ -36,6 +36,7 @@ from bot.services.giveaway_post import (
     join_markup,
     render_post,
     resolve_channel_refs,
+    verify_link,
 )
 from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import post_link, visible_len, visible_text
@@ -133,6 +134,8 @@ async def _giveaway_json(
             "channel_id": channels[giveaway.channel_id].id if giveaway.channel_id in channels else None,
             "required_ids": [channels[c].id for c in giveaway.required_channels if c in channels],
             "winners": [_participant_json(w) for w in winners],
+            "verify": verify_link(giveaway.id)
+            if not giveaway.is_drawing and await crud.has_draw(session, giveaway.id) else None,
             "timeline": await _timeline(session, giveaway),
             "protection": giveaway.protection,
             "blocked": blocked,

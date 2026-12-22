@@ -52,6 +52,7 @@
         { k: "big", n: "Большой розыгрыш", d: "5 победителей · неделя", w: 5, h: 168, t: "🎉 <b>Большой розыгрыш!</b>\n\nГлавный приз: …\nЕщё четырём победителям: …\n\nИтоги через неделю. Удачи!" }],
       repeat: "Повторить", photo_reused: "Фото из прошлого розыгрыша", repeat_fail: "Не смогла открыть прошлый розыгрыш",
       drum_wait: "Мешаю имена…", drawing: "Подвожу итоги…", data_link: "Какие данные я храню", data_del: "Удалить мои данные", data_ask: "Удалить профиль, каналы, розыгрыши и участие, в том числе выигрыши? Вернуть это нельзя.", data_done: "Готово, я всё забыла", drum_one: "Победитель", drum_many: "Победители", drum_none: "Победителей нет: условия никто не выполнил", drum_ok: "Мур, отлично!",
+      j_ticket: "Твой билет", a_verify: "Проверка", j_verify: "Проверить честность", j_fair: "Победителя определит публичный маяк случайности. После итогов любой сможет пересчитать результат.",
       j_invite: "Позвать друзей", j_invite_text: "Смотри, тут розыгрыш. Я уже участвую!", j_notify: "Сообщить об итогах", j_notify_on: "Напишу тебе об итогах", j_no_access: "Без разрешения я не смогу тебе написать.",
       next_up: "Ближайшие итоги", others: "Ещё идут", done_title: "Завершённые", people_total: "Участников всего",
       steps: ["Пост", "Условия", "Итоги", "Проверка"], next: "Дальше",
@@ -153,6 +154,7 @@
         { k: "big", n: "Big giveaway", d: "5 winners · 1 week", w: 5, h: 168, t: "🎉 <b>Big giveaway!</b>\n\nMain prize: …\nFour more winners get: …\n\nResults in a week. Good luck!" }],
       repeat: "Repeat", photo_reused: "Photo from the last giveaway", repeat_fail: "I couldn't open the past giveaway",
       drum_wait: "Shuffling the names…", drawing: "Picking the winners…", data_link: "What data I store", data_del: "Delete my data", data_ask: "Delete your profile, channels, giveaways and entries, including prizes you won? This can't be undone.", data_done: "Done, all forgotten", drum_one: "The winner", drum_many: "The winners", drum_none: "No winners: nobody met the conditions", drum_ok: "Purr-fect!",
+      j_ticket: "Your ticket", a_verify: "Check", j_verify: "Check fairness", j_fair: "A public randomness beacon picks the winner. After the results anyone can recalculate them.",
       j_invite: "Invite friends", j_invite_text: "Look, a giveaway. I'm already in!", j_notify: "Message me the results", j_notify_on: "I'll message you the results", j_no_access: "I can't message you without permission.",
       next_up: "Ending next", others: "Also running", done_title: "Finished", people_total: "Total participants",
       steps: ["Post", "Conditions", "Draw", "Review"], next: "Next",
@@ -270,6 +272,10 @@
     if (tg && tg.openTelegramLink && inTelegram && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else window.open(url, "_blank", "noopener");
   }
+  // Обычная веб-страница — в браузере, чтобы было видно: проверка работает и без Telegram.
+  function openPage(url) {
+    if (tg && tg.openLink && inTelegram) tg.openLink(url); else window.open(url, "_blank", "noopener");
+  }
   const initial = (s) => esc((s || "?").trim().replace(/^@/, "").charAt(0).toUpperCase());
   const roundMin = (d) => { const x = new Date(d); x.setSeconds(0, 0); return x; };
   const fmtUtc = (d) => `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} (UTC)`;
@@ -292,6 +298,7 @@
   }
   const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
+    shield: svgIcon('<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.50 7-10V6l-7-3ZM9 12l2.2 2.2L15.5 10"/>'),
     bell: svgIcon('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4"/>'),
     check: svgIcon('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
     repeat: svgIcon('<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>'),
@@ -861,7 +868,7 @@
       page.innerHTML = `
         ${sceneHtml(`${pill}<span>${esc(g.channel.title)}</span>`, `<div class="scene-big ${active ? "mono" : ""}" id="left">${active ? fmtLeft(end - Date.now()) : esc(g.status === "cancelled" ? L.cancelled_title : L.finished_title)}</div>`)}
         <h2 class="gtitle">${esc(g.preview) || "—"}</h2>
-        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : action("repeat", ICON.repeat, L.repeat)}</div>
+        <div class="dock section">${g.post_url ? action("openPost", ICON.open, L.a_post) : ""}${active ? action("edit", ICON.edit, L.edit) + action("finish", ICON.flag, L.finish_now) + action("cancel", ICON.close, L.cancel_gw) : (g.verify ? action("verify", ICON.shield, L.a_verify) : "") + action("repeat", ICON.repeat, L.repeat)}</div>
         <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="mono" data-n="${k}">${c}</span></button>`).join("")}</div>
         <div data-pane="overview">
           ${g.winners.length ? `<div class="card section">${g.winners.map((w, i) => `<div class="row person">
@@ -886,6 +893,7 @@
       const on = (sel, fn) => { const el = $(sel, page); if (el) el.addEventListener("click", fn); };
       on("#openPost", () => openTg(g.post_url));
       on("#edit", openEditor);
+      on("#verify", () => openPage(g.verify));
       on("#repeat", () => navigate(`#/new?from=${id}`));
       on("#finish", async () => {
         if (!(await confirmBox(L.confirm_finish))) return;
@@ -1136,12 +1144,14 @@
       setMain(...main);
       const extras = g.joined && g.open && !blocked ? `<div class="duo"><button type="button" class="tile act" id="notify" ${g.notify ? "disabled" : ""}>${ICON[g.notify ? "check" : "bell"]}<strong>${esc(g.notify ? L.j_notify_on : L.j_notify)}</strong></button>
           <button type="button" class="tile act" id="invite">${ICON.open}<strong>${esc(L.j_invite)}</strong></button></div>` : "";
+      const ticket = g.ticket || g.verify ? `<div class="fair section">${g.ticket ? `<div><small>${esc(L.j_ticket)}</small><b class="mono">${esc(g.ticket)}</b></div>` : ""}
+          ${g.verify ? `<button type="button" class="btn sm" id="verify">${esc(L.j_verify)}</button>` : `<p>${esc(L.j_fair)}</p>`}</div>` : "";
       const showConditions = g.open && !g.joined && !g.removed && !blocked;
       $("#kick", page).textContent = g.channel;
       const winners = g.status === "finished" && !g.drawing ? `<div class="section"><div class="section-title">${esc(L.sec_winners_list)}<span class="rule"></span></div><div class="card">${g.winners.length
         ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
-      $("#body", page).innerHTML = `${winners}${extras}
+      $("#body", page).innerHTML = `${winners}${extras}${ticket}
         <div class="ticket section"><div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
           <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
           <div class="trio ticket-stub"><div><b>${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div>
@@ -1150,6 +1160,7 @@
           <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
             ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div>
           ${g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}</div>` : ""}`;
+      if (g.verify) $("#verify", page).addEventListener("click", () => openPage(g.verify + (g.ticket ? `&t=${g.ticket}` : "")));
       if (extras) {
         $("#notify", page).addEventListener("click", askNotify);
         $("#invite", page).addEventListener("click", () => { haptic(); openTg(`https://t.me/share/url?url=${encodeURIComponent(g.link)}&text=${encodeURIComponent(L.j_invite_text)}`); });

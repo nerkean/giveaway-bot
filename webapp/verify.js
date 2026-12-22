@@ -1,0 +1,129 @@
+/* Проверка розыгрыша: страница сама пересчитывает итоги в браузере.
+   Число маяка берётся напрямую у drand, а не у бота, — поэтому боту не нужно верить на слово.
+   Правила — в bot/services/fairness.py. */
+(() => {
+  "use strict";
+  const CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971", GENESIS = 1692803367, PERIOD = 3;
+  const HOSTS = ["https://api.drand.sh", "https://drand.cloudflare.com"];
+  const RU = /^(ru|uk|be|kk)/i.test(navigator.language || "");
+  document.documentElement.lang = RU ? "ru" : "en";
+  document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const T = RU ? {
+    title: "Проверка розыгрыша", work: "Пересчитываю…", ok: "Итоги сошлись! Проверено лапой.", bad: "Итоги не сошлись. Спроси организатора.",
+    part: "Расчёт сошёлся, но случайное число проверить не удалось.", notfound: "Не нашла такой розыгрыш или итоги ещё не подведены.", offline: "Не могу загрузить данные. Попробуй позже.",
+    checks: "Что я проверила", round: "Номер раунда следует из времени окончания", round_d: (n, t) => `Приём закрылся ${t}. Первый раунд маяка после этого: ${n}.`,
+    beacon: "Случайное число совпадает с маяком drand", beacon_d: "Взяла число прямо у drand, без бота.", beacon_off: "Маяк сейчас не ответил этой странице. Открой число сама по ссылке ниже и сравни.",
+    beacon_bot: "Маяк не работал, число придумал бот", beacon_bot_d: "Такое бывает редко. Итоги посчитаны по правилам, но случайность проверить нельзя.",
+    order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной.`,
+    winners: "Победители", place: "место", find: "Найди свой билет", find_ph: "Например, 7f3a91c2…", find_hint: "Номер билета виден в приложении на странице розыгрыша.",
+    found: (p, n) => `Билет участвовал: ${p}-е место в очереди из ${n}.`, missing: "Такого билета в списке нет. Проверь номер.",
+    queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", noname: "без @username",
+    how: "Как это устроено", how_t: ["Каждый участник получает случайный анонимный билет.", "Когда приём закрыт, список билетов замораживается.",
+      "Дальше берётся число публичного маяка drand, которое появилось уже после закрытия. Предсказать или выбрать его не может ни бот, ни организатор.",
+      "Для каждого билета считается SHA-256 от строки «число:билет». По этим значениям билеты выстраиваются в очередь, и побеждают первые, кто выполнил условия."],
+    limits: "Чего эта проверка не доказывает: что все участники — разные люди и что отметка «нет подписки» верна. Если ты был подписан, а тебя так отметили, напиши организатору.",
+    raw: "Данные для своей проверки", drand: "Число на сайте drand", print: "Отпечаток списка", num: "Случайное число", rnd: "Раунд",
+  } : {
+    title: "Giveaway check", work: "Recalculating…", ok: "The results match! Paw-checked.", bad: "The results don't match. Ask the organizer.",
+    part: "The maths matches, but the random number couldn't be verified.", notfound: "I can't find this giveaway, or the results aren't in yet.", offline: "I can't load the data. Try again later.",
+    checks: "What I checked", round: "The round follows from the closing time", round_d: (n, t) => `Entries closed ${t}. The first beacon round after that: ${n}.`,
+    beacon: "The random number matches the drand beacon", beacon_d: "I took the number straight from drand, not from the bot.", beacon_off: "The beacon didn't answer this page. Open the number with the link below and compare.",
+    beacon_bot: "The beacon was down, so the bot made up the number", beacon_bot_d: "This is rare. The results follow the rules, but the randomness can't be verified.",
+    order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them.`,
+    winners: "Winners", place: "place", find: "Find your ticket", find_ph: "For example, 7f3a91c2…", find_hint: "Your ticket number is on the giveaway page in the app.",
+    found: (p, n) => `The ticket took part: place ${p} of ${n} in the queue.`, missing: "This ticket isn't on the list. Check the number.",
+    queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", noname: "no @username",
+    how: "How it works", how_t: ["Every participant gets a random anonymous ticket.", "When entries close, the list of tickets is frozen.",
+      "Then a number from the public drand beacon is used, one that appeared after closing. Neither the bot nor the organizer can predict or choose it.",
+      "For each ticket, SHA-256 of “number:ticket” is calculated. The tickets line up by these values, and the first ones who met the conditions win."],
+    limits: "What this check doesn't prove: that all participants are different people, or that a “not subscribed” mark is right. If you were subscribed but got that mark, contact the organizer.",
+    raw: "Data for your own check", drand: "The number on drand", print: "List fingerprint", num: "Random number", rnd: "Round",
+  };
+  const app = document.getElementById("app"), $ = (s) => app.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const sha = async (data) => hex(await crypto.subtle.digest("SHA-256", typeof data === "string" ? new TextEncoder().encode(data) : data));
+  const params = new URLSearchParams(location.search), code = params.get("g") || "";
+
+  app.innerHTML = `<div class="page"><header class="scene"><div class="scene-txt"><div class="scene-kick">${esc(T.title)}</div><div class="scene-say" id="say" aria-live="polite">${esc(T.work)}</div></div>
+    <div id="cat"><div class="perch">${Object.entries(window.KLYAKSA || {}).map(([m, svg]) => `<div class="pose${m === "check" ? " on" : ""}" data-mood="${m}">${svg}</div>`).join("")}</div></div></header><div id="body"></div></div>`;
+  function mood(name, text) {
+    app.querySelectorAll(".pose").forEach((p) => p.classList.toggle("on", p.dataset.mood === name));
+    $("#say").textContent = text; $("#say").classList.toggle("long", text.length > 60);
+  }
+
+  async function beaconFromDrand(round) {
+    for (const host of HOSTS) {
+      try {
+        const res = await fetch(`${host}/${CHAIN}/public/${round}`, { signal: AbortSignal.timeout(6000) });
+        const data = await res.json();
+        const bytes = Uint8Array.from(data.signature.match(/../g), (b) => parseInt(b, 16));
+        if (res.ok && data.round === round) return await sha(bytes);
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  async function check(d) {
+    const closed = Math.floor(Date.parse(d.closed_at) / 1000);
+    const round = Math.floor((closed - GENESIS) / PERIOD) + 2;
+    const real = d.beacon.signature ? await beaconFromDrand(round) : null;
+    const scored = await Promise.all(d.tickets.map(async (t) => [await sha(`${d.beacon.randomness}:${t}`), t]));
+    const queue = scored.sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+    const winners = new Set(d.winners.map((w) => w.ticket));
+    // Идём по очереди: до последнего победителя каждый — либо победитель, либо пропущен с причиной.
+    let left = winners.size, orderOk = left === d.winners.length && left <= d.winners_count && new Set(queue).size === queue.length;
+    for (const t of queue) {
+      if (!left && winners.size === d.winners_count) break;
+      if (winners.has(t)) left--;
+      else if (!Object.hasOwn(d.passed, t)) { orderOk = false; break; }
+    }
+    return { queue, winners, round, print: await sha([...d.tickets].sort().join("\n")),
+      roundOk: d.beacon.chain === CHAIN && d.beacon.round === round && closed <= Date.parse(d.end_at) / 1000,
+      beacon: !d.beacon.signature ? "bot" : real === null ? "off" : real === d.beacon.randomness ? "ok" : "bad",
+      orderOk: orderOk && left === 0 };
+  }
+
+  function draw(d, r) {
+    const loc = RU ? "ru-RU" : "en-GB", when = new Date(d.closed_at).toLocaleString(loc, { dateStyle: "medium", timeStyle: "medium" });
+    const failed = !r.roundOk || r.beacon === "bad" || !r.orderOk;
+    failed ? mood("sad", T.bad) : r.beacon === "ok" ? mood("win", T.ok) : mood("hero", T.part);
+    const item = (state, name, text) => `<div class="verdict ${state}"><i aria-label="${state}">${state === "ok" ? "✓" : state === "bad" ? "✕" : "?"}</i><div><b>${esc(name)}</b><p>${esc(text)}</p></div></div>`;
+    const title = (t) => `<div class="section-title">${esc(t)}<span class="rule"></span></div>`;
+    const place = (t) => r.queue.indexOf(t) + 1;
+    const names = Object.fromEntries(d.winners.map((w) => [w.ticket, w.username ? "@" + w.username : T.noname]));
+    const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced }[d.passed[t]] || "");
+    const row = (t) => `<div class="row ${r.winners.has(t) ? "on" : ""}"><div class="avatar">${place(t)}</div><div class="title mono ticket-no">${esc(t)}</div><span class="${r.winners.has(t) ? "winner-tag" : "meta"}">${esc(reason(t))}</span></div>`;
+    const last = Math.max(0, ...d.winners.map((w) => place(w.ticket)));
+    const drandUrl = `${HOSTS[0]}/${CHAIN}/public/${r.round}`;
+    $("#body").innerHTML = `<h2 class="gtitle">${esc(d.title)}</h2>
+      <div class="section">${title(T.checks)}<div class="card">
+        ${item(r.roundOk ? "ok" : "bad", T.round, T.round_d(r.round, when))}
+        ${r.beacon === "bot" ? item("unknown", T.beacon_bot, T.beacon_bot_d) : item(r.beacon === "off" ? "unknown" : r.beacon, T.beacon, r.beacon === "off" ? T.beacon_off : T.beacon_d)}
+        ${item(r.orderOk ? "ok" : "bad", T.order, T.order_d(d.tickets.length))}</div></div>
+      <div class="section">${title(T.winners)}<div class="card">${d.winners.map((w) => `<div class="row on"><div class="avatar">${place(w.ticket)}</div><div class="title">${esc(names[w.ticket])}<small class="mono">${esc(w.ticket)}</small></div></div>`).join("") || `<div class="empty">—</div>`}</div></div>
+      <div class="section">${title(T.find)}<input class="field mono" id="mine" placeholder="${esc(T.find_ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="answer" aria-live="polite">${esc(T.find_hint)}</p></div>
+      <div class="section">${title(T.queue)}<div class="card">${r.queue.slice(0, Math.min(Math.max(last + 3, 10), 100)).map(row).join("")}</div></div>
+      <div class="section">${title(T.how)}<ol class="how">${T.how_t.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="hint">${esc(T.limits)}</p></div>
+      <dl class="raw"><dt>${esc(T.rnd)}</dt><dd class="mono">${r.round}</dd><dt>${esc(T.num)}</dt><dd class="mono">${esc(d.beacon.randomness)}</dd><dt>${esc(T.print)}</dt><dd class="mono">${r.print}</dd></dl>
+      <div class="foot-links"><a href="${drandUrl}" target="_blank" rel="noopener">${esc(T.drand)}</a><a href="/verify/${encodeURIComponent(code)}" target="_blank" rel="noopener">${esc(T.raw)}</a></div>`;
+    const input = $("#mine"), answer = $("#answer");
+    const look = () => {
+      const t = input.value.trim().toLowerCase(), p = place(t);
+      answer.textContent = !t ? T.find_hint : p ? `${T.found(p, r.queue.length)} ${reason(t) ? "(" + reason(t) + ")" : ""}` : T.missing;
+    };
+    input.addEventListener("input", look);
+    input.value = params.get("t") || ""; look();
+  }
+
+  (async () => {
+    let data;
+    try {
+      const res = await fetch(`/verify/${encodeURIComponent(code)}`);
+      if (res.status === 404) { mood("sad", T.notfound); return; }
+      if (!res.ok) throw new Error(res.status);
+      data = await res.json();
+    } catch (e) { mood("sad", T.offline); return; }
+    draw(data, await check(data));
+  })();
+})();

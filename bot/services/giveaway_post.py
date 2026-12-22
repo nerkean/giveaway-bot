@@ -118,6 +118,13 @@ def render_post(
     return text
 
 
+def verify_link(giveaway_id: int) -> str | None:
+    """Открытая страница, где любой может пересчитать итоги."""
+    if not settings.public_url:
+        return None
+    return f"{settings.public_url.rstrip('/')}/app/verify.html?g={giveaway_code(giveaway_id)}"
+
+
 async def join_link(bot: Bot, giveaway_id: int) -> str:
     """Ссылка, открывающая участие в Mini App.
 
@@ -205,7 +212,7 @@ async def _reply_in_channel(
 async def _results_markup(bot: Bot, giveaway: Giveaway) -> InlineKeyboardMarkup | None:
     if not settings.public_url:
         return None
-    return results_kb(giveaway.lang or "ru", await join_link(bot, giveaway.id))
+    return results_kb(giveaway.lang or "ru", await join_link(bot, giveaway.id), verify_link(giveaway.id))
 
 
 async def publish_results(
