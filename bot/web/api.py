@@ -14,13 +14,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import partners as team_db
+from bot.database import play as play_db
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant, PayStatus
+from bot.database.models import (
+    Channel,
+    Giveaway,
+    GiveawayStatus,
+    Participant,
+    Partner,
+    PayStatus,
+)
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
-from bot.services import afisha, billing, insight, planner
+from bot.services import afisha, billing, insight, planner, team
 from bot.services import scheduler as gw_scheduler
-from bot.services.antifraud import Protection, Reason, giveaway_code
+from bot.services.antifraud import Protection, Reason, giveaway_code, partner_code
 from bot.services.giveaway_flow import (
     MAX_DURATION,
     MIN_DURATION,
@@ -36,10 +45,11 @@ from bot.services.giveaway_flow import (
     validate_form,
 )
 from bot.services.giveaway_post import (
+    app_link,
     counter_updater,
     edit_post,
     join_link,
-    join_markup,
+    live_link,
     prize_for,
     render_post,
     resolve_channel_refs,
@@ -58,6 +68,7 @@ routes = web.RouteTableDef()
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp"}
 TIMELINE_BUCKETS = 12
+WAITING = (GiveawayStatus.SCHEDULED, GiveawayStatus.GATHERING)
 
 
 # ---------------------------------------------------------------- helpers
@@ -83,8 +94,8 @@ async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway
     giveaway = await crud.get_giveaway(session, giveaway_id)
     if giveaway is None or giveaway.owner_tg_id != _user(request).id:
         return None
-    # Поста ещё нет только у запланированных; остальные без поста — неудачные публикации.
-    return giveaway if giveaway.message_id is not None or giveaway.status == GiveawayStatus.SCHEDULED else None
+    # Поста ещё нет только у тех, кто его ждёт; остальные без поста — неудачные публикации.
+    return giveaway if giveaway.message_id is not None or giveaway.status in WAITING else None
 
 
 def _participant_json(p: Participant) -> dict[str, Any]:
@@ -119,6 +130,7 @@ async def _giveaway_json(
         session, giveaway.owner_tg_id, [giveaway.channel_id, *giveaway.required_channels]
     )
     channel = channels.get(giveaway.channel_id)
+    others = await team_db.list_partners(session, giveaway.id) if full or giveaway.status == GiveawayStatus.GATHERING else []
     data: dict[str, Any] = {
         "id": giveaway.id,
         "status": giveaway.status,
@@ -139,11 +151,12 @@ async def _giveaway_json(
     }
     if full:
         winners = [] if giveaway.is_drawing else await crud.list_winners(session, giveaway.id)
+        titles: dict[int, Channel | Partner] = {**{p.channel_id: p for p in others}, **channels}
         blocked, flagged = await crud.protection_counts(session, giveaway.id)
         data.update({
             "text": giveaway.text,
             "required": [
-                {"title": channels[c].title if c in channels else str(c), "username": channels[c].username if c in channels else None}
+                {"title": titles[c].title if c in titles else str(c), "username": titles[c].username if c in titles else None}
                 for c in giveaway.required_channels
             ],
             # для «Повторить»: те же каналы, если они ещё подключены
@@ -166,6 +179,17 @@ async def _giveaway_json(
             "task": {key: value for key, value in giveaway.task.items() if key != "salt"} if giveaway.task else None,
             "quiz": giveaway.quiz,
             "quiz_tries": giveaway.quiz_tries,
+            "live": giveaway.live,
+            "live_url": await live_link(bot, giveaway.id) if giveaway.live and giveaway.message_id else None,
+            "screen": f"{settings.public_url.rstrip('/')}/app/live.html?g={giveaway_code(giveaway.id)}"
+            if giveaway.live and settings.public_url else None,
+            "code": giveaway_code(giveaway.id),
+            "instant": {"total": len(giveaway.instant["codes"]), "odds": giveaway.instant["odds"],
+                        "given": await play_db.prizes_given(session, giveaway.id)} if giveaway.instant else None,
+            "partners": await team.partners_json(session, giveaway),
+            "came": (await team.stats(session, giveaway))[0] if others and giveaway.message_id else None,
+            "invite": await app_link(bot, f"c_{partner_code(giveaway.id)}") if giveaway.status == GiveawayStatus.GATHERING else None,
+            "room": team.room(giveaway, len(others)),
             "options": {"bt": giveaway.button_text or "", "bs": giveaway.button_style or "", "rm": giveaway.remind_before or 0,
                         "fr": giveaway.friends, "kw": giveaway.secret_word or "", "kh": giveaway.word_hint or "",
                         "cs": giveaway.codes or []},
@@ -422,7 +446,7 @@ async def giveaway_create(request: web.Request) -> web.Response:
             publish_giveaway, bot, session,
             owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
             winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
-            protection=form.protection, options=form.options, extra=form.extra, publish_at=form.publish_at, repeat=form.repeat,
+            protection=form.protection, options=form.options, extra=form.extra, publish_at=form.publish_at, repeat=form.repeat, joint=form.joint,
         )
         try:
             if premium:
@@ -469,7 +493,7 @@ async def giveaway_update(request: web.Request) -> web.Response:
         giveaway = await _own_giveaway(session, request)
         if giveaway is None:
             return json_error(404, t(lang, "manage.not_found"))
-        planned = giveaway.status == GiveawayStatus.SCHEDULED
+        planned = giveaway.status in WAITING
         if not planned and giveaway.status != GiveawayStatus.ACTIVE:
             return json_error(409, t(lang, "manage.not_active"))
         try:
@@ -488,12 +512,12 @@ async def giveaway_update(request: web.Request) -> web.Response:
         assert giveaway is not None
         count = await crud.count_participants(session, giveaway.id)
         post_ok = True
-        if planned:
+        if giveaway.status == GiveawayStatus.SCHEDULED:
             gw_scheduler.schedule_publish(bot, giveaway)
-        elif {"text", "end_at"} & set(values):
+        elif not planned and {"text", "end_at"} & set(values):
             refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
             text = render_post(giveaway, refs, (await bot.me()).username or "")
-            post_ok = await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
+            post_ok = await edit_post(bot, giveaway, text, count)
         if not planned and "end_at" in values:
             gw_scheduler.schedule_finish(bot, giveaway)
         if not planned and "text" in values:
@@ -553,9 +577,40 @@ async def giveaway_publish_now(request: web.Request) -> web.Response:
         giveaway = await _own_giveaway(session, request)
     if giveaway is None:
         return json_error(404, t(lang, "manage.not_found"))
+    if giveaway.status == GiveawayStatus.GATHERING:
+        try:
+            await team.launch(_bot(request), giveaway.id)
+        except team.TeamError as error:
+            return json_error(409, t(lang, str(error)))
+        except PublishError as error:
+            return json_error(502, t(lang, "create.publish_failed", error=html.escape(str(error))))
+        return web.json_response({"ok": True})
     if await planner.launch(_bot(request), giveaway.id, now=True):
         return web.json_response({"ok": True})
     return json_error(409, t(lang, "manage.not_active"))
+
+
+@routes.delete("/api/giveaways/{gid}/partners/{pid}")
+async def giveaway_drop_partner(request: web.Request) -> web.Response:
+    """Организатор убирает канал из совместного розыгрыша, пока тот не вышел."""
+    lang, pid = request["lang"], request.match_info["pid"]
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None or not pid.isdecimal() or len(pid) > 9:
+            return json_error(404, t(lang, "manage.not_found"))
+        if not await team.leave(_bot(request), session, giveaway, partner_id=int(pid)):
+            return json_error(409, t(lang, "team.closed"))
+    return web.json_response({"ok": True})
+
+
+@routes.get("/api/teams")
+async def teams(request: web.Request) -> web.Response:
+    """Совместные розыгрыши, куда человек вошёл партнёром."""
+    async with session_maker() as session:
+        rows = await team_db.teams_of(session, _user(request).id)
+        items = [{"code": partner_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
+                  "channel": partner.title, "end_at": _iso(giveaway.end_at), "premium": giveaway.is_premium} for partner, giveaway in rows]
+    return web.json_response(items)
 
 
 @routes.post("/api/giveaways/{gid}/skip")
@@ -669,6 +724,11 @@ async def giveaway_finish(request: web.Request) -> web.Response:
         giveaway = await _own_giveaway(session, request)
     if giveaway is None:
         return json_error(404, t(request["lang"], "manage.not_found"))
+    if giveaway.live:  # показ длится до минуты: ответ не ждёт, а организатор смотрит его вместе со всеми
+        if giveaway.status != GiveawayStatus.ACTIVE:
+            return json_error(409, t(request["lang"], "manage.already_done"))
+        gw_scheduler.finish_in_background(_bot(request), giveaway.id)
+        return web.json_response({"ok": True, "live": True, "winners": []})
     try:
         result = await gw_scheduler.finish_now(_bot(request), giveaway.id)
     except Exception:  # записано в лог; бот сам доведёт дело до конца
@@ -797,7 +857,7 @@ async def giveaway_upgrade(request: web.Request) -> web.Response:
                 refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
                 count = await crud.count_participants(session, giveaway.id)
                 text = render_post(giveaway, refs, (await bot.me()).username or "")
-                await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
+                await edit_post(bot, giveaway, text, count)
     return web.json_response({"ok": True})
 
 

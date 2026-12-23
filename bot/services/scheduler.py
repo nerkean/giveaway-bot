@@ -34,13 +34,14 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import claim_kb, manage_link_kb
-from bot.services import fairness, play
+from bot.services import fairness, live, play
 from bot.services.billing import release_credit, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
     edit_results,
     join_link,
     prize_for,
+    publish_partner_results,
     publish_results,
     render_post,
     reply_in_channel,
@@ -320,6 +321,11 @@ async def _complete_steps(bot: Bot, giveaway_id: int) -> FinishResult | None:
             giveaway = await crud.get_giveaway(session, giveaway_id)
         assert giveaway is not None
 
+    if giveaway.live and giveaway.stage == Stage.POSTING:  # сначала показ для зрителей, потом итоги в канале
+        async with session_maker() as session:
+            winners = await crud.list_winners(session, giveaway_id)
+        await live.hold_show(giveaway, winners)
+
     async with session_maker() as session:
         if giveaway.stage == Stage.POSTING and (until := claim_deadline(giveaway)):
             await crud.start_claims(session, giveaway_id, until)
@@ -372,6 +378,7 @@ def _summary(result: FinishResult) -> str:
 
 async def _send_letters(bot: Bot, giveaway_id: int, link: str) -> None:
     async with _working_on(giveaway_id):
+        await publish_partner_results(bot, giveaway_id)
         await send_result_letters(bot, giveaway_id, link)
     async with session_maker() as session:
         await crud.update_giveaway(session, giveaway_id, stage=None, stage_at=None)
@@ -404,9 +411,10 @@ async def resume_unfinished(bot: Bot) -> None:
             if giveaway.message_id and giveaway.end_at < utcnow() - LEASE:
                 _in_background(finish_giveaway(bot, giveaway.id))
     # Не вверху файла: они сами пользуются планировщиком.
-    from bot.services import planner, prizes
+    from bot.services import instant, planner, prizes, team
 
-    for name, work in (("plan", planner.publish_due), ("unpublished", planner.drop_unpublished),
+    for name, work in (("plan", planner.publish_due), ("live", live.call_viewers), ("instant", instant.open_forgotten),
+                       ("gathering", team.expire), ("unpublished", planner.drop_unpublished),
                        ("reminders", send_reminders), ("announcements", announce_missed), ("claims", prizes.expire_claims)):
         try:
             await work(bot)
@@ -449,9 +457,15 @@ async def finish_now(bot: Bot, giveaway_id: int) -> FinishResult | None:
     return await finish_giveaway(bot, giveaway_id)
 
 
+def finish_in_background(bot: Bot, giveaway_id: int) -> None:
+    unschedule(giveaway_id)
+    _in_background(finish_giveaway(bot, giveaway_id))
+
+
 async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
     async with session_maker() as session:
-        if await crud.change_status(session, giveaway_id, GiveawayStatus.SCHEDULED, GiveawayStatus.CANCELLED):
+        if await crud.change_status(session, giveaway_id, GiveawayStatus.SCHEDULED, GiveawayStatus.CANCELLED) \
+                or await crud.change_status(session, giveaway_id, GiveawayStatus.GATHERING, GiveawayStatus.CANCELLED):
             giveaway = await crud.get_giveaway(session, giveaway_id)
             assert giveaway is not None
             await release_credit(session, giveaway)  # поста не было — золотой пост возвращается владельцу

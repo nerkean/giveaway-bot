@@ -33,6 +33,7 @@ QUICK_END_HOURS: tuple[tuple[str, int], ...] = (("kb.plus_1h", 1), ("kb.plus_24h
 
 STATUS_ICONS = {
     GiveawayStatus.SCHEDULED: "🕒",
+    GiveawayStatus.GATHERING: "🤝",
     GiveawayStatus.ACTIVE: "🟢",
     GiveawayStatus.FINISHED: "🏁",
     GiveawayStatus.CANCELLED: "❌",
@@ -315,6 +316,18 @@ def claim_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "kb.claim"), url=url)]])
 
 
+def live_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "kb.live"), url=url)]])
+
+
+def screen_kb(lang: str, path: str, key: str) -> InlineKeyboardMarkup | None:
+    """Открыть экран приложения (path — например ?p=c_<код>) из личного сообщения."""
+    url = app_url(path)
+    if not url:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, key), web_app=WebAppInfo(url=url))]])
+
+
 def winner_kb(lang: str, code: str, *, claim: bool) -> InlineKeyboardMarkup | None:
     """То же в личном сообщении."""
     url = app_url(f"?p=j_{code}")
@@ -351,7 +364,7 @@ def giveaways_list_kb(lang: str, giveaways: Sequence[Giveaway]) -> InlineKeyboar
 
 def giveaway_manage_kb(lang: str, giveaway: Giveaway, has_winners: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    if giveaway.status == GiveawayStatus.SCHEDULED:
+    if giveaway.status in (GiveawayStatus.SCHEDULED, GiveawayStatus.GATHERING):
         kb.button(text=t(lang, "kb.publish_now"), callback_data=ManageCb(action="publish_ask", giveaway_id=giveaway.id))
         kb.button(text=t(lang, "kb.unschedule"), callback_data=ManageCb(action="cancel_ask", giveaway_id=giveaway.id))
     elif giveaway.status == GiveawayStatus.ACTIVE:

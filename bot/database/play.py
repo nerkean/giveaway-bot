@@ -168,10 +168,10 @@ async def prizes_given(session: AsyncSession, giveaway_id: int) -> int:
 
 
 async def open_scratch(
-    session: AsyncSession, scratch_id: int, randomness: str, *, won: bool, code: str | None
+    session: AsyncSession, scratch_id: int, randomness: str, *, won: bool, code: str | None, number: int
 ) -> None:
     await session.execute(update(Scratch).where(Scratch.id == scratch_id, Scratch.won.is_(None)).values(
-        randomness=randomness, won=won, code=code))
+        randomness=randomness, won=won, code=code, round=number))
     await session.commit()
 
 

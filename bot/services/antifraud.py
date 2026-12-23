@@ -26,6 +26,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import NamedTuple
 
 from bot.config import settings
 from bot.database.models import Participant, Vote
@@ -59,10 +60,28 @@ def giveaway_code(giveaway_id: int) -> str:
     return f"{giveaway_id}-{_sign('code', str(giveaway_id))[:12]}"
 
 
-def split_ref(code: str) -> tuple[str, str | None]:
-    """«1-abc-r<билет>» → («1-abc», билет пригласившего)."""
-    match = re.fullmatch(r"(.+)-r([0-9a-f]{16})", code)
-    return (match[1], match[2]) if match else (code, None)
+class Ref(NamedTuple):
+    code: str
+    ticket: str | None  # билет пригласившего
+    source: int | None  # пост какого партнёра привёл
+
+
+def split_ref(code: str) -> Ref:
+    """«1-abc-r<билет>-s<партнёр>» → («1-abc», билет, партнёр). Хвосты необязательны."""
+    match = re.fullmatch(r"(.+?)(?:-r([0-9a-f]{16}))?(?:-s([0-9]{1,9}))?", code)
+    return Ref(match[1], match[2], int(match[3]) if match[3] else None) if match else Ref(code, None, None)
+
+
+def partner_code(giveaway_id: int) -> str:
+    """Приглашение каналу-партнёру. Подпись другая, поэтому из ссылки для участников его не получить."""
+    return f"{giveaway_id}-{_sign('partner', str(giveaway_id))[:12]}"
+
+
+def parse_partner_code(code: str) -> int | None:
+    head = code.split("-", 1)[0]
+    if not re.fullmatch(r"[0-9]{1,9}", head):
+        return None
+    return int(head) if hmac.compare_digest(code.encode(), partner_code(int(head)).encode()) else None
 
 
 def parse_giveaway_code(code: str) -> int | None:

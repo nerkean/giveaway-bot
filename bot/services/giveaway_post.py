@@ -27,8 +27,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import partners as team_db
 from bot.database.engine import session_maker
-from bot.database.models import Channel, Giveaway, GiveawayStatus, Mode, Participant
+from bot.database.models import (
+    Channel,
+    Giveaway,
+    GiveawayStatus,
+    Mode,
+    Participant,
+    Partner,
+)
 from bot.i18n import t
 from bot.keyboards.inline import participate_kb, results_kb
 from bot.services import card, play
@@ -76,7 +84,9 @@ async def _invite_link(bot: Bot, chat_id: int) -> str | None:
 async def resolve_channel_refs(
     bot: Bot, session: AsyncSession, owner_tg_id: int, chat_ids: Sequence[int]
 ) -> list[ChannelRef]:
-    channels = await crud.get_channels_by_chat_ids(session, owner_tg_id, chat_ids)
+    channels: dict[int, Channel | Partner] = {**await crud.get_channels_by_chat_ids(session, owner_tg_id, chat_ids)}
+    if missing := [chat_id for chat_id in chat_ids if chat_id not in channels]:  # каналы партнёров принадлежат другим людям
+        channels.update(await team_db.partner_channels(session, owner_tg_id, missing))
     refs: list[ChannelRef] = []
     for chat_id in chat_ids:
         channel = channels.get(chat_id)
@@ -174,6 +184,8 @@ def render_post(
         parts.append(t(lang, "post.word", hint=html.escape(giveaway.word_hint or t(lang, "post.word_hint"))))
     if going and giveaway.friends:
         parts.append(t(lang, "post.friends"))
+    if going and giveaway.instant:
+        parts.append(t(lang, "post.instant", count=len(giveaway.instant["codes"])))
     summary = [
         t(lang, "post.prizes", prizes=prizes_text(giveaway)) if giveaway.prizes
         else t(lang, "post.winners", winners=giveaway.winners_count),
@@ -181,6 +193,8 @@ def render_post(
     ]
     if going and giveaway.claim_hours:
         summary.append(t(lang, "post.claim", time=t(lang, f"claim.{giveaway.claim_hours}")))
+    if going and giveaway.live:
+        summary.append(t(lang, "post.live"))
     parts.append("\n".join(summary))
     if giveaway.status == GiveawayStatus.FINISHED:
         parts.append(results or t(lang, "post.finished"))
@@ -199,21 +213,30 @@ def verify_link(giveaway_id: int) -> str | None:
     return f"{settings.public_url.rstrip('/')}/app/verify.html?g={giveaway_code(giveaway_id)}"
 
 
-async def join_link(bot: Bot, giveaway_id: int, ref: str | None = None) -> str:
+async def app_link(bot: Bot, param: str) -> str:
+    """Ссылка t.me на экран приложения: с Main App он открывается сразу, без него — кнопкой в чате с ботом."""
+    me = await bot.me()
+    return f"https://t.me/{me.username}?{'startapp' if me.has_main_web_app else 'start'}={param}"
+
+
+async def live_link(bot: Bot, giveaway_id: int) -> str:
+    return await app_link(bot, f"l_{giveaway_code(giveaway_id)}")
+
+
+async def join_link(bot: Bot, giveaway_id: int, ref: str | None = None, source: int | None = None) -> str:
     """Ссылка, открывающая участие в Mini App.
 
     Если в BotFather включён Main App, приложение открывается сразу поверх канала. Если нет —
     ссылка ведёт в чат с ботом, и он присылает кнопку приложения (см. handlers/start.py).
     """
-    me = await bot.me()
-    param = "startapp" if me.has_main_web_app else "start"
     invite = f"-r{ref}" if ref else ""  # билет пригласившего: за друга он получит ещё один
-    return f"https://t.me/{me.username}?{param}=j_{giveaway_code(giveaway_id)}{invite}"
+    origin = f"-s{source}" if source else ""  # из поста какого партнёра пришёл человек
+    return await app_link(bot, f"j_{giveaway_code(giveaway_id)}{invite}{origin}")
 
 
-async def join_markup(bot: Bot, giveaway: Giveaway, count: int) -> InlineKeyboardMarkup:
+async def join_markup(bot: Bot, giveaway: Giveaway, count: int, source: int | None = None) -> InlineKeyboardMarkup:
     """Кнопка «Участвовать (N)»: в Mini App, если у бота есть публичный адрес, иначе — прямо в канале."""
-    url = await join_link(bot, giveaway.id) if settings.public_url else None
+    url = await join_link(bot, giveaway.id, source=source) if settings.public_url else None
     return participate_kb(
         giveaway.lang or "ru", giveaway.id, count, url, text=giveaway.button_text, style=giveaway.button_style)
 
@@ -258,17 +281,14 @@ async def publish_post(bot: Bot, giveaway: Giveaway, text: str, photo: str | Inp
         bot, giveaway.channel_id, text, photo=photo or giveaway.photo_file_id, markup=await join_markup(bot, giveaway, 0))
 
 
-async def edit_post(
-    bot: Bot, giveaway: Giveaway, text: str, reply_markup: InlineKeyboardMarkup | None = None
+async def _edit_at(
+    bot: Bot, chat_id: int, message_id: int, text: str, *, photo: bool, markup: InlineKeyboardMarkup | None
 ) -> bool:
-    """Редактирует пост розыгрыша. False — если пост удалён или у бота нет прав."""
-    if giveaway.message_id is None:
-        return False
-    target: dict[str, Any] = {
-        "chat_id": giveaway.channel_id, "message_id": giveaway.message_id, "reply_markup": reply_markup}
+    """Правит одно сообщение. False — если его удалили или у бота нет прав."""
+    target: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id, "reply_markup": markup}
 
     async def edit(body: str) -> object:
-        if giveaway.photo_file_id:
+        if photo:
             return await bot.edit_message_caption(caption=body, **target)
         return await bot.edit_message_text(text=body, **target)
 
@@ -281,33 +301,72 @@ async def edit_post(
         except TelegramBadRequest as error:
             if is_not_modified(error):
                 return True
-            logger.warning("Cannot edit giveaway #%s post: %s", giveaway.id, error.message)
+            logger.warning("Cannot edit a post in %s: %s", chat_id, error.message)
             return False
         except TelegramAPIError as error:
-            logger.warning("Cannot edit giveaway #%s post: %s", giveaway.id, error)
+            logger.warning("Cannot edit a post in %s: %s", chat_id, error)
             return False
     return False
+
+
+async def edit_post(bot: Bot, giveaway: Giveaway, text: str, count: int | None = None) -> bool:
+    """Редактирует пост розыгрыша во всех каналах. count — сколько участников показать на кнопке (None — без кнопки).
+
+    False — если пост в основном канале удалён или у бота нет прав."""
+    if giveaway.message_id is None:
+        return False
+    photo = bool(giveaway.photo_file_id)
+    markup = await join_markup(bot, giveaway, count) if count is not None else None
+    done = await _edit_at(bot, giveaway.channel_id, giveaway.message_id, text, photo=photo, markup=markup)
+    async with session_maker() as session:
+        partners = await team_db.with_posts(session, giveaway.id)
+    for partner in partners:
+        assert partner.message_id is not None
+        markup = await join_markup(bot, giveaway, count, partner.id) if count is not None else None
+        await _edit_at(bot, partner.channel_id, partner.message_id, text, photo=photo, markup=markup)
+    return done
+
+
+async def _reply_at(
+    bot: Bot, chat_id: int, reply_to: int, text: str, markup: InlineKeyboardMarkup | None, photo: str | InputFile | None
+) -> Message | None:
+    """Новое сообщение ответом на пост. None — если Telegram не дал отправить."""
+    for _ in range(3):
+        try:
+            return await send_rich(bot, chat_id, text, photo=photo, markup=markup, reply_to=reply_to)
+        except TelegramRetryAfter as error:
+            await asyncio.sleep(error.retry_after)
+        except (TelegramNetworkError, TelegramServerError):
+            raise  # Telegram временно недоступен: это не отказ, шаг повторят позже
+        except TelegramAPIError as error:
+            logger.warning("Cannot post to %s: %s", chat_id, error)
+            return None
+    return None
 
 
 async def reply_in_channel(
     bot: Bot, giveaway: Giveaway, text: str, markup: InlineKeyboardMarkup | None = None,
     photo: InputFile | None = None,
 ) -> int | None:
-    """Новое сообщение ответом на пост розыгрыша. None — если Telegram не дал отправить."""
+    """Новое сообщение в основном канале ответом на пост розыгрыша. None — если Telegram не дал отправить."""
     assert giveaway.message_id is not None
-    for _ in range(3):
+    message = await _reply_at(bot, giveaway.channel_id, giveaway.message_id, text, markup, photo)
+    return message.message_id if message else None
+
+
+async def reply_everywhere(
+    bot: Bot, giveaway: Giveaway, text: str, markup: Callable[[int | None], Awaitable[InlineKeyboardMarkup | None]]
+) -> None:
+    """То же сообщение во всех каналах. markup получает номер партнёра: у каждого канала своя ссылка."""
+    await reply_in_channel(bot, giveaway, text, await markup(None))
+    async with session_maker() as session:
+        partners = await team_db.with_posts(session, giveaway.id)
+    for partner in partners:
+        assert partner.message_id is not None
         try:
-            message = await send_rich(
-                bot, giveaway.channel_id, text, photo=photo, markup=markup, reply_to=giveaway.message_id)
-            return message.message_id
-        except TelegramRetryAfter as error:
-            await asyncio.sleep(error.retry_after)
-        except (TelegramNetworkError, TelegramServerError):
-            raise  # Telegram временно недоступен: это не отказ, шаг повторят позже
-        except TelegramAPIError as error:
-            logger.warning("Cannot post to the channel of giveaway #%s: %s", giveaway.id, error)
-            return None
-    return None
+            await _reply_at(bot, partner.channel_id, partner.message_id, text, await markup(partner.id), None)
+        except TelegramAPIError as error:  # у основного канала уже вышло: из-за партнёра не повторяем
+            logger.warning("A partner of giveaway #%s missed a message: %s", giveaway.id, error)
 
 
 # ---------------------------------------------------------------- итоги
@@ -367,23 +426,64 @@ async def publish_results(
     return Results(await edit_post(bot, giveaway, post), results_id, with_photo)
 
 
+async def publish_partner_results(bot: Bot, giveaway_id: int) -> None:
+    """Итоги в каналах партнёров. Кому уже отправили, отмечено в базе: после сбоя продолжим с остальных."""
+    async with session_maker() as session:
+        partners = [p for p in await team_db.with_posts(session, giveaway_id) if p.results_message_id is None]
+        giveaway = await crud.get_giveaway(session, giveaway_id) if partners else None
+        if giveaway is None:
+            return
+        winners = await crud.list_winners(session, giveaway_id)
+        participants = await crud.count_participants(session, giveaway_id)
+        channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+    channel = channels.get(giveaway.channel_id)
+    lang, username = giveaway.lang or "ru", (await bot.me()).username or ""
+    text = results_text(giveaway, winners, participants)
+    markup = await _results_markup(bot, giveaway)
+    photo = await _picture(bot, giveaway, channel.title if channel else "", winners, participants, text)
+    for partner in partners:
+        assert partner.message_id is not None
+        message = await _reply_at(bot, partner.channel_id, partner.message_id, text, markup, photo) if photo else None
+        message = message or await _reply_at(bot, partner.channel_id, partner.message_id, text, markup, None)
+        async with session_maker() as session:  # 0 — отправить нельзя, больше не пробуем
+            await team_db.set_messages(session, partner.id, results_message_id=message.message_id if message else 0)
+        status = t(lang, "post.finished_link", link=post_link(partner.channel_id, message.message_id, partner.username)) \
+            if message else text
+        post = render_post(giveaway, refs, username, results=status)
+        if visible_len(post) > post_limit(giveaway):
+            post = render_post(giveaway, refs, username)
+        await _edit_at(bot, partner.channel_id, partner.message_id, post, photo=bool(giveaway.photo_file_id), markup=None)
+
+
 async def edit_results(
     bot: Bot, giveaway: Giveaway, channel_title: str, winners: Sequence[Participant], participants: int, *, redraw: bool
 ) -> None:
     """Правит сообщение с итогами: приз забрали или победитель сменился (redraw — тогда нужна и новая картинка)."""
     text = results_text(giveaway, winners, participants)
-    target: dict[str, Any] = {"chat_id": giveaway.channel_id, "message_id": giveaway.results_message_id,
-                              "reply_markup": await _results_markup(bot, giveaway)}
+    markup = await _results_markup(bot, giveaway)
     photo = await _picture(bot, giveaway, channel_title, winners, participants, text) if giveaway.results_photo and redraw else None
 
-    async def edit(body: str) -> object:
-        if photo:
-            return await bot.edit_message_media(InputMediaPhoto(media=photo, caption=body), **target)
-        if giveaway.results_photo:
-            return await bot.edit_message_caption(caption=body, **target)
-        return await bot.edit_message_text(body, **target)
+    async def update(chat_id: int, message_id: int | None) -> None:
+        target: dict[str, Any] = {"chat_id": chat_id, "message_id": message_id, "reply_markup": markup}
 
-    await _safely(text, edit)
+        async def edit(body: str) -> object:
+            if photo:
+                return await bot.edit_message_media(InputMediaPhoto(media=photo, caption=body), **target)
+            if giveaway.results_photo:
+                return await bot.edit_message_caption(caption=body, **target)
+            return await bot.edit_message_text(body, **target)
+
+        await _safely(text, edit)
+
+    async with session_maker() as session:
+        partners = [p for p in await team_db.with_posts(session, giveaway.id) if p.results_message_id]
+    for partner in partners:
+        try:
+            await update(partner.channel_id, partner.results_message_id)
+        except TelegramAPIError as error:
+            logger.info("Cannot edit the results of a partner: %s", error)
+    await update(giveaway.channel_id, giveaway.results_message_id)
 
 
 def reroll_text(giveaway: Giveaway, pairs: Sequence[tuple[Participant, Participant]], *, silent: bool) -> str:
@@ -472,6 +572,15 @@ async def _update_counter(bot: Bot, giveaway_id: int) -> None:
         if giveaway is None or giveaway.status != GiveawayStatus.ACTIVE or giveaway.message_id is None:
             return
         count = await crud.count_participants(session, giveaway_id)
+        partners = await team_db.with_posts(session, giveaway_id)
+    for partner in partners:
+        try:
+            await bot.edit_message_reply_markup(
+                chat_id=partner.channel_id, message_id=partner.message_id, reply_markup=await join_markup(bot, giveaway, count, partner.id))
+        except TelegramRetryAfter:
+            raise
+        except TelegramAPIError as error:
+            logger.info("Cannot update a partner's counter: %s", error)
     await bot.edit_message_reply_markup(
         chat_id=giveaway.channel_id, message_id=giveaway.message_id, reply_markup=await join_markup(bot, giveaway, count))
 

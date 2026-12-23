@@ -82,6 +82,7 @@ class Extra:
     task: dict[str, Any] | None = None
     quiz: list[dict[str, Any]] | None = None
     quiz_tries: int | None = None
+    live: bool = False
 
 
 @dataclass(slots=True)
@@ -96,6 +97,7 @@ class GiveawayForm:
     extra: Extra
     publish_at: datetime | None = None
     repeat: str | None = None
+    joint: bool = False
 
 
 def parse_moment(raw: Any, lang: str) -> datetime:
@@ -191,6 +193,11 @@ async def validate_form(
         if not (user and user.has_active_premium):
             raise FormError(t(lang, "plan.repeat_sub"))
     check_times(end_at, publish_at, repeat, tz, lang)
+    joint = payload.get("jt") is True and bool(settings.public_url)
+    if joint and publish_at:
+        raise FormError(t(lang, "team.no_plan"))
+    if joint and not premium and len(required) >= settings.free_required_channels_limit:
+        raise FormError(t(lang, "team.no_room"))
 
     protection = payload.get("p", Protection.STANDARD)
     if protection not in list(Protection):
@@ -199,7 +206,7 @@ async def validate_form(
     try:
         options = parse_options(payload.get("go"), winners) if premium else Options()
     except ValueError as error:
-        raise FormError(t(lang, {"word": "wa.word", "codes": "wa.codes"}.get(str(error), "wa.outdated"))) from None
+        raise FormError(t(lang, {"word": "wa.word", "codes": "wa.codes", "instant": "instant.bad"}.get(str(error), "wa.outdated"))) from None
 
     claim_hours = payload.get("cl") or None
     if claim_hours not in (None, *CLAIM_HOURS):
@@ -217,10 +224,10 @@ async def validate_form(
     extra = Extra(
         tz=tz, prizes=parse_prizes(payload.get("pz"), winners, lang),
         claim_hours=claim_hours if settings.public_url else None, card=payload.get("cd") is not False, listed=listed,
-        mode=mode, task=task, quiz=quiz, quiz_tries=tries)
+        mode=mode, task=task, quiz=quiz, quiz_tries=tries, live=payload.get("lv") is True and bool(settings.public_url))
     return GiveawayForm(
         channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection,
-        options=options, extra=extra, publish_at=publish_at, repeat=repeat,
+        options=options, extra=extra, publish_at=publish_at, repeat=repeat, joint=joint,
     )
 
 
@@ -234,7 +241,7 @@ async def required_chat_ids(session: AsyncSession, owner_tg_id: int, db_ids: lis
     return [channels[i].channel_id for i in db_ids if i in channels]
 
 
-async def _post_text(bot: Bot, session: AsyncSession, giveaway: Giveaway, with_photo: bool) -> str:
+async def post_text(bot: Bot, session: AsyncSession, giveaway: Giveaway, with_photo: bool) -> str:
     refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
     text = render_post(giveaway, refs, (await bot.me()).username or "")
     if visible_len(text) > (CAPTION_MAX_LEN if with_photo else TEXT_MAX_LEN):
@@ -246,7 +253,7 @@ async def _post_text(bot: Bot, session: AsyncSession, giveaway: Giveaway, with_p
 async def send_post(bot: Bot, session: AsyncSession, giveaway: Giveaway, photo: str | InputFile | None = None) -> None:
     """Публикует пост уже созданного розыгрыша, ставит таймер итогов и просится в афишу. Не вышло — PublishError."""
     photo = photo or giveaway.photo_file_id
-    text = await _post_text(bot, session, giveaway, bool(photo))
+    text = await post_text(bot, session, giveaway, bool(photo))
     try:
         post = await publish_post(bot, giveaway, text, photo=photo)
     except TelegramAPIError as error:
@@ -268,7 +275,7 @@ async def send_post(bot: Bot, session: AsyncSession, giveaway: Giveaway, photo: 
 async def _put_on_schedule(bot: Bot, session: AsyncSession, giveaway: Giveaway, photo: str | InputFile | None) -> None:
     """Вместо канала показывает пост организатору: так он видит, что выйдет, а фото остаётся у Telegram до публикации."""
     lang = giveaway.lang or "ru"
-    text = await _post_text(bot, session, giveaway, bool(photo))
+    text = await post_text(bot, session, giveaway, bool(photo))
     markup = preview_post_kb(lang, giveaway.button_text, giveaway.button_style)
     try:
         preview = await send_rich(bot, giveaway.owner_tg_id, text, photo=photo, markup=markup)
@@ -278,8 +285,9 @@ async def _put_on_schedule(bot: Bot, session: AsyncSession, giveaway: Giveaway, 
     if preview.photo:
         giveaway.photo_file_id = preview.photo[-1].file_id
         await crud.update_giveaway(session, giveaway.id, photo_file_id=giveaway.photo_file_id)
-    schedule_publish(bot, giveaway)
-    logger.info("Giveaway #%s is scheduled for %s", giveaway.id, giveaway.publish_at)
+    if giveaway.publish_at:
+        schedule_publish(bot, giveaway)
+    logger.info("Giveaway #%s is scheduled for %s", giveaway.id, giveaway.publish_at or "the moment its partners gather")
 
 
 async def publish_giveaway(
@@ -300,13 +308,16 @@ async def publish_giveaway(
     extra: Extra | None = None,
     publish_at: datetime | None = None,
     repeat: str | None = None,
+    joint: bool = False,
 ) -> Giveaway:
     """Создаёт запись и публикует пост в канал, а если указано publish_at — ставит его в расписание.
+
+    joint — совместный розыгрыш: пост ждёт партнёров и выйдет по кнопке организатора (services/team.py).
 
     Если Telegram не дал это сделать — PublishError, розыгрыш остаётся отменённым."""
     db_user = await crud.get_user(session, owner_tg_id)
     premium = hold is not None or bool(db_user and db_user.has_active_premium)
-    status = GiveawayStatus.SCHEDULED if publish_at else GiveawayStatus.ACTIVE
+    status = GiveawayStatus.GATHERING if joint else GiveawayStatus.SCHEDULED if publish_at else GiveawayStatus.ACTIVE
     giveaway = await crud.create_giveaway(
         session,
         owner_tg_id=owner_tg_id,
@@ -332,7 +343,7 @@ async def publish_giveaway(
         giveaway.remind_before = None
         await crud.update_giveaway(session, giveaway.id, remind_before=None)
     try:
-        if publish_at:
+        if publish_at or joint:
             await _put_on_schedule(bot, session, giveaway, photo)
         else:
             await send_post(bot, session, giveaway, photo)

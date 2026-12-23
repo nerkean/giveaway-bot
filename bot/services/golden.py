@@ -4,6 +4,7 @@
 - напоминание в канале незадолго до итогов;
 - дополнительные билеты за приглашённых друзей;
 - кодовое слово, без которого не вступить;
+- мгновенные призы (services/instant.py);
 - промокоды, которые бот сам покажет победителям (services/prizes.py);
 - выход по расписанию и повтор (services/planner.py).
 """
@@ -12,6 +13,7 @@ import io
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 from aiogram import Bot
@@ -21,7 +23,8 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway
 from bot.i18n import t
-from bot.services.giveaway_post import join_markup, prize_for, reply_in_channel
+from bot.services import instant
+from bot.services.giveaway_post import join_markup, prize_for, reply_everywhere
 from bot.utils.time import ensure_utc, utcnow, zone, zone_label
 
 logger = logging.getLogger(__name__)
@@ -44,6 +47,7 @@ class Options:
     secret_word: str | None = None
     word_hint: str | None = None
     codes: list[str | None] | None = None
+    instant: dict[str, Any] | None = None
 
 
 def plain_word(text: str) -> str:
@@ -78,7 +82,8 @@ def parse_options(raw: Any, winners: int = 1) -> Options:
         raise ValueError("word")
     return Options(
         text or None, style, remind, raw.get("fr") is True,
-        secret_word=word or None, word_hint=(hint or None) if word else None, codes=parse_codes(raw.get("cs"), winners))
+        secret_word=word or None, word_hint=(hint or None) if word else None, codes=parse_codes(raw.get("cs"), winners),
+        instant=instant.parse(raw.get("in")))
 
 
 def fmt_left(lang: str, seconds: float) -> str:
@@ -104,7 +109,7 @@ async def send_reminders(bot: Bot) -> None:
             lang = giveaway.lang or "ru"
             key = "post.remind_many" if count >= 5 else "post.remind"
             text = t(lang, key, left=fmt_left(lang, left), count=count)
-            await reply_in_channel(bot, giveaway, text, await join_markup(bot, giveaway, count))
+            await reply_everywhere(bot, giveaway, text, partial(join_markup, bot, giveaway, count))
             logger.info("Giveaway #%s: reminder is sent", giveaway.id)
 
 

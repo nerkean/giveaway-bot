@@ -11,17 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import partners as team_db
 from bot.database import play as play_db
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Mode, Participant
 from bot.i18n import t
-from bot.services import afisha, fairness, play, prizes
+from bot.services import afisha, fairness, instant, play, prizes
 from bot.services.antifraud import (
     Protection,
     Reason,
     Signals,
     challenges,
     client_ip,
+    giveaway_code,
     giveaway_lock,
     issue_device_token,
     judge,
@@ -77,11 +79,19 @@ async def load_giveaway(request: web.Request) -> Giveaway | None:
 
 async def _inviter(session: AsyncSession, giveaway: Giveaway, request: web.Request, user_id: int) -> int | None:
     """Кто пригласил: по билету в ссылке. Самого себя пригласить нельзя."""
-    ref = split_ref(request.match_info["code"])[1]
+    ref = split_ref(request.match_info["code"]).ticket
     if not giveaway.friends or not ref:
         return None
     inviter = await crud.user_by_ticket(session, giveaway.id, ref)
     return inviter if inviter != user_id else None
+
+
+async def _source(session: AsyncSession, giveaway: Giveaway, request: web.Request) -> int | None:
+    """Из поста какого партнёра человек открыл приложение."""
+    source = split_ref(request.match_info["code"]).source
+    if source is None:
+        return None
+    return source if source in {p.id for p in await team_db.list_partners(session, giveaway.id)} else None
 
 
 async def _verify_url(session: AsyncSession, giveaway: Giveaway) -> str | None:
@@ -111,6 +121,8 @@ async def join_view(request: web.Request) -> web.Response:
         # Пока идёт выбор (а в эфире — показ), победителей не раскрываем даже им самим.
         winners = [] if giveaway.is_drawing else await crud.list_winners(session, giveaway.id)
         quiz_done, quiz_wrong = await play_db.quiz_state(session, giveaway.id, user.id) if giveaway.quiz else (0, 0)
+        scratch = await play_db.get_scratch(session, giveaway.id, user.id) if giveaway.instant else None
+        given = await play_db.prizes_given(session, giveaway.id) if giveaway.instant else 0
         works = len(await play_db.work_ids(session, giveaway.id)) if giveaway.mode == Mode.CONTEST else 0
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         verified = await _verify_url(session, giveaway)
@@ -125,7 +137,8 @@ async def join_view(request: web.Request) -> web.Response:
         async with session_maker() as session:
             await crud.remember_visit(
                 session, giveaway.id, user.id, check.missing, ready=check.ok, lang=user.language_code,
-                tg_premium=bool(user.is_premium), invited_by=await _inviter(session, giveaway, request, user.id))
+                tg_premium=bool(user.is_premium), invited_by=await _inviter(session, giveaway, request, user.id),
+                source=await _source(session, giveaway, request))
 
     protected = giveaway.protection != Protection.OFF
     response = web.json_response({
@@ -149,6 +162,8 @@ async def join_view(request: web.Request) -> web.Response:
         "mode": giveaway.mode,
         "task": play.task_json(giveaway, participant),
         "works": works,
+        "instant": instant.state(giveaway, scratch, given, joined=participant is not None),
+        "live": {"code": giveaway_code(giveaway.id), "on": giveaway.is_drawing} if giveaway.live else None,
         "quiz": {
             "questions": [{"q": item["q"], "o": item["o"]} for item in giveaway.quiz], "done": quiz_done,
             "left": max(0, giveaway.quiz_tries - quiz_wrong) if giveaway.quiz_tries else None,
@@ -209,6 +224,7 @@ async def verify_data(request: web.Request) -> web.Response:
             return json_error(404, "not drawn")
         names = {number: p.username for number, p in (await crud.participants_by_tickets(session, giveaway.id, draw.winners)).items()}
         channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+        scratches = await play_db.scratch_log(session, giveaway.id) if giveaway.instant else []
     channel = channels.get(giveaway.channel_id)
     response = web.json_response({
         "title": " ".join(visible_text(giveaway.text).split())[:120],
@@ -226,6 +242,10 @@ async def verify_data(request: web.Request) -> web.Response:
         "mode": giveaway.mode,
         "scores": draw.scores,
         "task": play.task_json(giveaway, None),
+        # Раунд 0 — маяк молчал, и число придумал бот.
+        "instant": {"odds": giveaway.instant["odds"], "log": [
+            {"ticket": s.ticket, "round": s.round, "randomness": s.randomness, "won": s.won} for s in scratches]}
+        if giveaway.instant else None,
     }, headers={"Cache-Control": "no-cache"})
     response.enable_compression()
     return response
@@ -251,6 +271,28 @@ async def join_notify(request: web.Request) -> web.Response:
                 return fail(409, "no_access", t(lang, "letter.no_access"))
             await crud.set_notify_lang(session, participant, lang)
     return web.json_response({"ok": True})
+
+
+@routes.post("/api/join/{code}/scratch")
+async def join_scratch(request: web.Request) -> web.Response:
+    """Мгновенный приз. Первый запрос назначает раунд маяка, следующие узнают результат.
+
+    Номер раунда человек получает раньше, чем станет известно его число: подогнать исход нельзя."""
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await load_giveaway(request)
+    if giveaway is None or not giveaway.instant:
+        return json_error(404, t(lang, "join.not_found"))
+    async with session_maker() as session:
+        person = await crud.get_participant(session, giveaway.id, user.id)
+        if person is None or person.ticket is None:
+            return fail(409, "closed", t(lang, "instant.join_first"))
+        scratch = await instant.start(session, giveaway, person)
+    if scratch is not None and scratch.won is None:
+        scratch = await instant.reveal(giveaway, scratch, patience=0.5)
+    async with session_maker() as session:
+        given = await play_db.prizes_given(session, giveaway.id)
+    return web.json_response(instant.state(giveaway, scratch, given, joined=True))
 
 
 @routes.post("/api/join/{code}/claim")
@@ -444,7 +486,7 @@ async def join_submit(request: web.Request) -> web.Response:
             device_hash=signals.device_hash if signals else None,
             fp_hash=signals.fp_hash if signals else None,
             ip_hash=signals.ip_hash if signals else None,
-            similar_to=similar_to, **ready,
+            similar_to=similar_to, source=visit.source if visit else None, **ready,
         )
         if added and invited_by and similar_to != invited_by:  # за похожий на свой аккаунт билет не даём
             await crud.add_bonus_ticket(session, giveaway.id, invited_by, user.id, MAX_BONUS)

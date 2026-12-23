@@ -39,7 +39,7 @@ async def test_anyone_can_recompute(bot, api, telegram):
     assert set(data["passed"].values()) <= {"unsubscribed"}
     # Ничего личного: имена только у победителей, остальные — анонимные билеты.
     assert set(data) == {"title", "channel", "end_at", "closed_at", "winners_count", "tickets", "beacon", "winners", "passed",
-                         "swaps", "prizes"}
+                         "swaps", "prizes", "mode", "scores", "task", "instant"}
     assert all(set(w) == {"ticket", "username"} for w in data["winners"])
     assert all(re.fullmatch(r"[0-9a-f]{16}", t) for t in [*data["tickets"], *data["passed"]])
 

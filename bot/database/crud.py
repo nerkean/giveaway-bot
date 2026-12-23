@@ -29,16 +29,20 @@ from bot.database.models import (
     Delivery,
     Draw,
     ErrorNote,
+    GiftSend,
     Giveaway,
     GiveawayStatus,
     Listing,
     Participant,
+    Partner,
     Report,
+    Scratch,
     Stage,
     User,
     Visit,
     Vote,
 )
+from bot.database.partners import is_busy_partner
 from bot.utils.time import DEFAULT_TZ, utcnow
 
 # ---------------------------------------------------------------- users
@@ -207,7 +211,7 @@ async def list_owner_giveaways(session: AsyncSession, owner_tg_id: int, limit: i
     result = await session.scalars(
         select(Giveaway)
         .where(Giveaway.owner_tg_id == owner_tg_id,
-               or_(Giveaway.message_id.is_not(None), Giveaway.status == GiveawayStatus.SCHEDULED))
+               or_(Giveaway.message_id.is_not(None), Giveaway.status.in_((GiveawayStatus.SCHEDULED, GiveawayStatus.GATHERING))))
         .order_by(Giveaway.id.desc())
         .limit(limit)
     )
@@ -295,11 +299,13 @@ async def list_scheduled(session: AsyncSession, before: datetime | None = None) 
     return list(await session.scalars(query.order_by(Giveaway.publish_at, Giveaway.id)))
 
 
-async def begin_publish(session: AsyncSession, giveaway_id: int, end_at: datetime) -> bool:
-    """scheduled -> active. True получит только один процесс, он и публикует пост."""
+async def begin_publish(
+    session: AsyncSession, giveaway_id: int, end_at: datetime, was: GiveawayStatus = GiveawayStatus.SCHEDULED
+) -> bool:
+    """scheduled (или gathering) -> active. True получит только один процесс, он и публикует пост."""
     result = await session.execute(
-        update(Giveaway).where(Giveaway.id == giveaway_id, Giveaway.status == GiveawayStatus.SCHEDULED)
-        .values(status=GiveawayStatus.ACTIVE, created_at=utcnow(), end_at=end_at))
+        update(Giveaway).where(Giveaway.id == giveaway_id, Giveaway.status == was)
+        .values(status=GiveawayStatus.ACTIVE, created_at=utcnow(), end_at=end_at, closed_at=None))
     await session.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
 
@@ -316,7 +322,8 @@ async def move_scheduled(session: AsyncSession, giveaway: Giveaway, **values: ob
     """Меняет ещё не вышедший розыгрыш. False — он уже вышел, отменён или перенесён кем-то ещё."""
     result = await session.execute(
         update(Giveaway).where(
-            Giveaway.id == giveaway.id, Giveaway.status == GiveawayStatus.SCHEDULED, Giveaway.publish_at == giveaway.publish_at,
+            Giveaway.id == giveaway.id, Giveaway.status == giveaway.status, Giveaway.message_id.is_(None),
+            Giveaway.publish_at == giveaway.publish_at if giveaway.publish_at else Giveaway.publish_at.is_(None),
         ).values(**values))
     await session.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -456,6 +463,20 @@ async def giveaways_to_remind(session: AsyncSession) -> list[Giveaway]:
     return list(await session.scalars(select(Giveaway).where(
         Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.message_id.is_not(None), Giveaway.is_premium.is_(True),
         Giveaway.remind_before.is_not(None), Giveaway.reminded_at.is_(None), Giveaway.end_at > utcnow())))
+
+
+async def lives_to_call(session: AsyncSession, before: datetime) -> list[Giveaway]:
+    """Скоро эфир, а канал ещё не позвали."""
+    return list(await session.scalars(select(Giveaway).where(
+        Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.message_id.is_not(None), Giveaway.live.is_(True),
+        Giveaway.live_called.is_(False), Giveaway.end_at <= before, Giveaway.end_at > utcnow())))
+
+
+async def claim_live_call(session: AsyncSession, giveaway_id: int) -> bool:
+    result = await session.execute(update(Giveaway).where(
+        Giveaway.id == giveaway_id, Giveaway.live_called.is_(False)).values(live_called=True))
+    await session.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
 async def claim_reminder(session: AsyncSession, giveaway_id: int) -> bool:
@@ -828,6 +849,13 @@ async def get_participant(session: AsyncSession, giveaway_id: int, user_tg_id: i
     )
 
 
+async def some_names(session: AsyncSession, giveaway_id: int, limit: int) -> list[tuple[int, str | None]]:
+    """Последние вступившие — для барабана в прямом эфире."""
+    rows = await session.execute(select(Participant.user_tg_id, Participant.username).where(
+        Participant.giveaway_id == giveaway_id).order_by(Participant.id.desc()).limit(limit))
+    return [(int(user_id), name) for user_id, name in rows.all()]
+
+
 async def usernames_by_id(session: AsyncSession, giveaway_id: int, user_ids: Sequence[int]) -> dict[int, str]:
     rows = await session.execute(select(Participant.user_tg_id, Participant.username).where(
         Participant.giveaway_id == giveaway_id, Participant.user_tg_id.in_(user_ids)))
@@ -1013,13 +1041,13 @@ shuffle = random.SystemRandom().shuffle
 
 async def remember_visit(
     session: AsyncSession, giveaway_id: int, user_tg_id: int, needed: Sequence[int], *, ready: bool,
-    lang: str | None = None, tg_premium: bool = False, invited_by: int | None = None,
+    lang: str | None = None, tg_premium: bool = False, invited_by: int | None = None, source: int | None = None,
 ) -> None:
     """Запоминает первое открытие розыгрыша. Потом меняется только отметка «условия выполнены»."""
     visit = await session.get(Visit, (giveaway_id, user_tg_id))
     if visit is None:
         session.add(Visit(giveaway_id=giveaway_id, user_tg_id=user_tg_id, needed=list(needed), ready=ready,
-                          lang=(lang or "")[:8].split("-")[0] or None, tg_premium=tg_premium, invited_by=invited_by))
+                          lang=(lang or "")[:8].split("-")[0] or None, tg_premium=tg_premium, invited_by=invited_by, source=source))
     elif ready and not visit.ready:
         visit.ready = True
     else:
@@ -1120,7 +1148,7 @@ async def has_active_giveaways(session: AsyncSession, tg_id: int) -> bool:
     """Идущие или ещё не до конца подведённые розыгрыши организатора."""
     return await session.scalar(select(Giveaway.id).where(
         Giveaway.owner_tg_id == tg_id, or_(Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.stage.is_not(None)),
-    ).limit(1)) is not None
+    ).limit(1)) is not None or await is_busy_partner(session, tg_id)
 
 
 async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
@@ -1133,11 +1161,17 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
         select(Participant.giveaway_id).where(Participant.user_tg_id == tg_id, Participant.giveaway_id.in_(active))
     ))
     own = select(Giveaway.id).where(Giveaway.owner_tg_id == tg_id)
-    for table in (Participant, BlockedJoin, Draw, Visit, BonusTicket, Report):
+    for table in (Vote, Scratch, Partner, GiftSend, Participant, BlockedJoin, Draw, Visit, BonusTicket, Report):
         await session.execute(delete(table).where(table.giveaway_id.in_(own)))
     await session.execute(delete(Giveaway).where(Giveaway.owner_tg_id == tg_id))
+    works = select(Participant.id).where(Participant.user_tg_id == tg_id)
+    await session.execute(delete(Vote).where(or_(Vote.user_tg_id == tg_id, Vote.participant_id.in_(works))))
     await session.execute(delete(Participant).where(Participant.user_tg_id == tg_id))
-    await session.execute(delete(Visit).where(Visit.user_tg_id == tg_id))
+    # Ошибки в викторине и стёртые чернила тоже помним до конца розыгрыша: иначе удалением можно было бы получить ещё попытку.
+    await session.execute(delete(Visit).where(
+        Visit.user_tg_id == tg_id, or_(Visit.giveaway_id.not_in(active), Visit.quiz_wrong == 0)))
+    await session.execute(delete(Scratch).where(Scratch.user_tg_id == tg_id, Scratch.giveaway_id.not_in(active)))
+    await session.execute(delete(Partner).where(Partner.user_tg_id == tg_id))
     await session.execute(delete(BonusTicket).where(
         or_(BonusTicket.user_tg_id == tg_id, BonusTicket.friend_tg_id == tg_id)))
     await session.execute(delete(Report).where(Report.user_tg_id == tg_id))

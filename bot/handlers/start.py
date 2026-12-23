@@ -11,13 +11,33 @@ from bot.database import crud
 from bot.handlers.channels import start_adding
 from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
-from bot.keyboards.inline import afisha_kb, app_url, join_app_kb, main_menu_kb
-from bot.services.antifraud import parse_giveaway_code, split_ref
+from bot.keyboards.inline import (
+    afisha_kb,
+    app_url,
+    join_app_kb,
+    main_menu_kb,
+    open_app_kb,
+)
+from bot.services.antifraud import (
+    parse_giveaway_code,
+    parse_partner_code,
+    split_ref,
+)
 from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
 
 router = Router(name="start")
 router.message.filter(F.chat.type == ChatType.PRIVATE)
+
+
+def _screen(param: str) -> str | None:
+    """Ключ приветствия, если ссылка ведёт на экран приложения и её код настоящий."""
+    kind, _, code = param.partition("_")
+    if kind == "l" and parse_giveaway_code(code) is not None:
+        return "live.open"
+    if kind == "c" and parse_partner_code(code) is not None:
+        return "team.open"
+    return None
 
 
 def _is_admin(user_id: int) -> bool:
@@ -38,10 +58,15 @@ async def cmd_start(
     if command.args and command.args.startswith("j_"):
         code = command.args.removeprefix("j_")
         url = app_url(f"?p=j_{code}")
-        if url and parse_giveaway_code(split_ref(code)[0]) is not None:
+        if url and parse_giveaway_code(split_ref(code).code) is not None:
             await mascot.send(bot, user.id, "wave", t(lang, "join.open_app"), join_app_kb(lang, url))
         else:
             await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
+        return
+
+    # Прямой эфир, приглашение партнёра и приглашение организатора: открываются в приложении
+    if command.args and (screen := _screen(command.args)) and (url := app_url(f"?p={command.args}")):
+        await mascot.send(bot, user.id, "wave", t(lang, screen), open_app_kb(lang, url))
         return
 
     # t.me/бот?start=afisha — ссылка на афишу, которой можно делиться

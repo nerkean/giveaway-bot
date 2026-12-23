@@ -39,5 +39,55 @@ MORE: dict[str, dict[str, str]] = {
     "post.contest": {
         "ru": "✍️ <b>Конкурс:</b> {question}\nПобедителей выберут голосованием.",
         "en": "✍️ <b>Contest:</b> {question}\nThe winners are chosen by vote."},
+    # ------------------------------------------------------------ мгновенные призы
+    "post.instant": {
+        "ru": "⚡️ <b>Мгновенные призы:</b> {count}. Вступи, сотри чернила и сразу узнай, выиграл ли.",
+        "en": "⚡️ <b>Instant prizes:</b> {count}. Join, rub off the ink and find out at once."},
+    "instant.bad": {
+        "ru": "Проверь мгновенные призы: до 300 кодов, каждый до 300 символов.", "en": "Check the instant prizes: up to 300 codes, 300 characters each."},
+    "instant.join_first": {"ru": "Сначала вступи в розыгрыш.", "en": "Join the giveaway first."},
+    "instant.letter": {
+        "ru": "Мур-р! Под чернилами был <b>мгновенный приз</b>, и он твой ⚡️\n\nКод ждёт в приложении.",
+        "en": "Purr! There was an <b>instant prize</b> under the ink, and it's yours ⚡️\n\nThe code is waiting in the app."},
+    # ------------------------------------------------------------ прямой эфир
+    "kb.live": {"ru": "🔴 Смотреть эфир", "en": "🔴 Watch live"},
+    "post.live": {"ru": "🔴 Итоги в прямом эфире", "en": "🔴 Results go live"},
+    "live.soon": {
+        "ru": "🔴 <b>Скоро прямой эфир!</b>\n\nПобедителей выберем через {left}, и все увидят это одновременно. Вступить ещё можно.",
+        "en": "🔴 <b>Going live soon!</b>\n\nThe winners will be picked in {left}, and everyone will see it at the same time. You can still join."},
+    "live.open": {"ru": "Места в первом ряду ещё есть! Эфир открывается кнопкой ниже.", "en": "There are front-row seats left! The show opens with the button below."},
+    # ------------------------------------------------------------ совместные розыгрыши
+    "kb.team": {"ru": "Открыть статистику", "en": "Open statistics"},
+    "manage.status_gathering": {"ru": "🤝 собирает партнёров", "en": "🤝 gathering partners"},
+    "team.open": {
+        "ru": "Тебя зовут в совместный розыгрыш! Условия и канал — в приложении.",
+        "en": "You're invited to a joint giveaway! The terms and the channel are in the app."},
+    "team.gone": {"ru": "Это приглашение больше не действует.", "en": "This invitation is no longer valid."},
+    "team.closed": {"ru": "Состав уже не изменить: розыгрыш вышел или отменён.", "en": "The line-up is final: the giveaway is out or cancelled."},
+    "team.already": {"ru": "Этот канал уже участвует.", "en": "This channel is already in."},
+    "team.one_channel": {"ru": "От одного человека — один канал.", "en": "One channel per person."},
+    "team.full": {
+        "ru": "Мест больше нет. Организатор может открыть ещё с «Золотыми чернилами».",
+        "en": "No places left. The organizer can open more with Golden Ink."},
+    "team.no_room": {
+        "ru": "Бесплатно в розыгрыше до двух каналов вместе с партнёрами. Убери лишний канал или выбери «Золотые чернила».",
+        "en": "Free giveaways have up to two channels, partners included. Remove one or choose Golden Ink."},
+    "team.no_plan": {
+        "ru": "Совместный розыгрыш выходит по твоей кнопке, поэтому расписание для него не нужно.",
+        "en": "A joint giveaway goes out when you tap the button, so it doesn't need a schedule."},
+    "team.yourself": {"ru": "Это твой собственный розыгрыш. Отправь ссылку партнёру.", "en": "This is your own giveaway. Send the link to a partner."},
+    "team.end_past": {"ru": "Время итогов уже близко или прошло. Измени его и публикуй.", "en": "The end time is too close or has passed. Change it, then publish."},
+    "team.joined": {"ru": "🤝 <b>{channel}</b> с нами! Каналов-партнёров теперь: {count}.", "en": "🤝 <b>{channel}</b> is in! Partner channels now: {count}."},
+    "team.left": {"ru": "<b>{channel}</b> больше не участвует в совместном розыгрыше.", "en": "<b>{channel}</b> has left the joint giveaway."},
+    "team.started": {
+        "ru": "🚀 <b>Совместный розыгрыш начался!</b>\n\n{title}\n\nКанал <b>{channel}</b> в условиях, итоги {end}. Сколько людей пришло к тебе, видно в приложении.",
+        "en": "🚀 <b>The joint giveaway has started!</b>\n\n{title}\n\n<b>{channel}</b> is in the conditions, results {end}. The app shows how many people came to you."},
+    "team.not_posted": {
+        "ru": "Совместный розыгрыш начался, но в <b>{channel}</b> я не смогла опубликовать пост. Проверь мои права в канале и перешли пост сам.\n\n{title}",
+        "en": "The joint giveaway has started, but I couldn't post in <b>{channel}</b>. Check my rights in the channel and forward the post yourself.\n\n{title}"},
+    "team.some_failed": {"ru": "Розыгрыш вышел, но не во всех каналах. Не получилось: {list}.", "en": "The giveaway is out, but not in every channel. Failed: {list}."},
+    "team.expired": {
+        "ru": "Партнёры так и не собрались за месяц, и я закрыла сбор: «{title}». Золотой пост, если он был, вернулся к тебе.",
+        "en": "The partners didn't gather within a month, so I closed it: “{title}”. The golden post, if there was one, is back with you."},
     "results.answer": {"ru": "🔢 Правильный ответ: <b>{answer}</b>", "en": "🔢 The right answer: <b>{answer}</b>"},
 }

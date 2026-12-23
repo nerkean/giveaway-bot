@@ -30,12 +30,14 @@ router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 MOODS = {
     GiveawayStatus.SCHEDULED: "check",
+    GiveawayStatus.GATHERING: "wave",
     GiveawayStatus.ACTIVE: "hero",
     GiveawayStatus.FINISHED: "win",
     GiveawayStatus.CANCELLED: "sad",
 }
 STATUS_KEYS = {
     GiveawayStatus.SCHEDULED: "manage.status_scheduled",
+    GiveawayStatus.GATHERING: "manage.status_gathering",
     GiveawayStatus.ACTIVE: "manage.status_active",
     GiveawayStatus.FINISHED: "manage.status_finished",
     GiveawayStatus.CANCELLED: "manage.status_cancelled",

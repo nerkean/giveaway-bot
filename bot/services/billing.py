@@ -297,6 +297,6 @@ async def sync_transactions(bot: Bot) -> None:
             # Пост мог успеть выйти (или встать в расписание) до перезапуска — тогда золотой пост потрачен.
             used = await session.scalar(select(Giveaway.id).where(
                 Giveaway.payment_id == payment.id,
-                or_(Giveaway.message_id.is_not(None), Giveaway.status == GiveawayStatus.SCHEDULED)))
+                or_(Giveaway.message_id.is_not(None), Giveaway.status.in_((GiveawayStatus.SCHEDULED, GiveawayStatus.GATHERING)))))
             await _change(session, payment.id, PayStatus.HELD, held_at=None, giveaway_id=used,
                           status=PayStatus.USED if used else PayStatus.PAID)
