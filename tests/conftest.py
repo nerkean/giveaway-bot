@@ -173,7 +173,11 @@ async def database() -> AsyncIterator[None]:
         await conn.run_sync(Base.metadata.drop_all)
     await init_db()
     yield
+    # Порядок как при остановке бота. Прерванная правка сообщения иначе оставила бы открытую транзакцию,
+    # и PostgreSQL не дал бы следующему тесту пересоздать таблицы.
     await gw_scheduler.close_background()
+    await giveaway_post.counter_updater.close()
+    await giveaway_post.results_updater.close()
     await engine.dispose()
 
 
