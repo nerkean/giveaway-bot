@@ -16,6 +16,7 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Listing
 from bot.i18n import t
+from bot.services import gifts
 from bot.services.billing import release_credit
 from bot.services.giveaway_flow import PublishError, send_post
 from bot.services.golden import REPEATS
@@ -131,6 +132,7 @@ async def _give_up(bot: Bot, giveaway: Giveaway, reason: str) -> None:
         else:
             return
         returned = await release_credit(session, giveaway)
+    await gifts.refund(bot, giveaway)
     logger.warning("Giveaway #%s was not published: %s", giveaway.id, reason)
     lang = giveaway.lang or "ru"
     text = t(lang, "plan.failed", title=html.escape(headline(giveaway.text, 80)), reason=html.escape(reason))

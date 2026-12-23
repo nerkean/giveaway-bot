@@ -11,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import gifts as gift_db
 from bot.database import partners as team_db
 from bot.database import play as play_db
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Mode, Participant
+from bot.database.models import GiftSend, Giveaway, GiveawayStatus, Mode, Participant
 from bot.i18n import t
-from bot.services import afisha, fairness, instant, play, prizes
+from bot.services import afisha, fairness, gifts, instant, play, prizes
 from bot.services.antifraud import (
     Protection,
     Reason,
@@ -123,6 +124,7 @@ async def join_view(request: web.Request) -> web.Response:
         quiz_done, quiz_wrong = await play_db.quiz_state(session, giveaway.id, user.id) if giveaway.quiz else (0, 0)
         scratch = await play_db.get_scratch(session, giveaway.id, user.id) if giveaway.instant else None
         given = await play_db.prizes_given(session, giveaway.id) if giveaway.instant else 0
+        sends = await gift_db.by_place(session, giveaway.id) if giveaway.gifts else {}
         works = len(await play_db.work_ids(session, giveaway.id)) if giveaway.mode == Mode.CONTEST else 0
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         verified = await _verify_url(session, giveaway)
@@ -179,7 +181,7 @@ async def join_view(request: web.Request) -> web.Response:
         "prizes": giveaway.prizes,
         "claim_hours": giveaway.claim_hours,
         "word": {"hint": giveaway.word_hint} if giveaway.secret_word else None,
-        "prize": _prize_json(giveaway, participant) if participant and participant.is_winner and not giveaway.is_drawing else None,
+        "prize": _prize_json(giveaway, participant, sends) if participant and participant.is_winner and not giveaway.is_drawing else None,
         "card": card_link(giveaway.id) if winners and giveaway.status == GiveawayStatus.FINISHED and not giveaway.is_drawing else None,
         "trust": trust,
         "own": giveaway.owner_tg_id == user.id,
@@ -195,7 +197,7 @@ async def join_view(request: web.Request) -> web.Response:
     return response
 
 
-def _prize_json(giveaway: Giveaway, winner: Participant) -> dict[str, Any]:
+def _prize_json(giveaway: Giveaway, winner: Participant, sends: dict[int, GiftSend]) -> dict[str, Any]:
     """Всё о призе для самого победителя. Промокод показываем только после «Забираю!»."""
     code = prize_code(giveaway, winner.place)
     return {
@@ -204,6 +206,7 @@ def _prize_json(giveaway: Giveaway, winner: Participant) -> dict[str, Any]:
         "until": ensure_utc(winner.claim_until).isoformat() if winner.claim_until else None,
         "has_code": code is not None, "code": code if winner.claimed_at else None,
         "delivery": winner.delivery, "can_complain": prizes.can_complain(giveaway),
+        "gift": gifts.state(giveaway, winner, sends.get(winner.place or 0)),
     }
 
 
@@ -308,9 +311,12 @@ async def join_claim(request: web.Request) -> web.Response:
     done = await prizes.claim(request.app["bot"], giveaway, user.id)
     async with session_maker() as session:
         winner = await crud.get_participant(session, giveaway.id, user.id)
+        if winner and winner.is_winner and winner.claimed_at and giveaway.gifts and not done:
+            await gifts.award(request.app["bot"], giveaway, winner)  # разрешил подарки и нажал ещё раз
+        sends = await gift_db.by_place(session, giveaway.id) if giveaway.gifts else {}
     if winner is None or not winner.is_winner or not (done or winner.claimed_at):
         return fail(409, "late", t(lang, "join.claim_late"))
-    return web.json_response({"ok": True, "prize": _prize_json(giveaway, winner)})
+    return web.json_response({"ok": True, "prize": _prize_json(giveaway, winner, sends)})
 
 
 @routes.post("/api/join/{code}/received")

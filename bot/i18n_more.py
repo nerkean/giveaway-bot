@@ -89,5 +89,50 @@ MORE: dict[str, dict[str, str]] = {
     "team.expired": {
         "ru": "Партнёры так и не собрались за месяц, и я закрыла сбор: «{title}». Золотой пост, если он был, вернулся к тебе.",
         "en": "The partners didn't gather within a month, so I closed it: “{title}”. The golden post, if there was one, is back with you."},
+    # ------------------------------------------------------------ подарки Telegram
+    "gift.name": {"ru": "Подарок Telegram {emoji} за {stars} ⭐", "en": "Telegram gift {emoji} worth {stars} ⭐"},
+    "gift.premium_3": {"ru": "Telegram Premium на 3 месяца", "en": "Telegram Premium for 3 months"},
+    "gift.premium_6": {"ru": "Telegram Premium на 6 месяцев", "en": "Telegram Premium for 6 months"},
+    "gift.premium_12": {"ru": "Telegram Premium на год", "en": "Telegram Premium for a year"},
+    "gift.text": {"ru": "Твой приз от Кляксы. Мур!", "en": "Your prize from Klyaksa. Purr!"},
+    "gift.text_back": {"ru": "Этот подарок никто не забрал, поэтому он твой.", "en": "Nobody claimed this gift, so it's yours."},
+    "gift.off": {"ru": "Подарки Telegram сейчас выключены.", "en": "Telegram gifts are switched off right now."},
+    "gift.unavailable": {"ru": "Telegram не показал список подарков. Попробуй через пару минут.", "en": "Telegram didn't show the list of gifts. Try again in a couple of minutes."},
+    "gift.gone": {"ru": "Одного из подарков больше нет в Telegram. Выбери другой.", "en": "One of the gifts is gone from Telegram. Pick another one."},
+    "gift.too_much": {"ru": "Все подарки вместе — не дороже {limit} ⭐ за один розыгрыш.", "en": "All the gifts together can't cost more than {limit} ⭐ per giveaway."},
+    "gift.no_repeat": {
+        "ru": "Розыгрыш с подарками Telegram нельзя повторять по расписанию: каждый раз их нужно оплатить.",
+        "en": "A giveaway with Telegram gifts can't repeat on schedule: they have to be paid for each time."},
+    "gift.not_paid": {"ru": "Подарки ещё не оплачены или их цена изменилась. Проверь призы.", "en": "The gifts aren't paid for yet, or their price has changed. Check the prizes."},
+    "gift.kept": {
+        "ru": "\n\nОплата за подарки осталась у тебя: её можно использовать снова или вернуть в «Золотых чернилах».",
+        "en": "\n\nYour payment for the gifts is safe: use it again or get it back in Golden Ink."},
+    "gift.refunded": {
+        "ru": "Победителей в розыгрыше «{title}» нет, поэтому все звёзды за подарки вернулись к тебе.",
+        "en": "The giveaway “{title}” has no winners, so all the stars for the gifts are back with you."},
+    "gift.returned": {
+        "ru": "В розыгрыше «{title}» остались подарки без хозяина: {count}. Отправила их тебе, они в твоём профиле Telegram.",
+        "en": "The giveaway “{title}” had gifts without an owner: {count}. I've sent them to you, they're in your Telegram profile."},
+    "manage.err_gift_sent": {"ru": "Этот победитель уже получил подарок, заменить его нельзя.", "en": "This winner already has the gift, so they can't be replaced."},
+    "pay.gifts_title": {"ru": "Подарки победителям", "en": "Gifts for the winners"},
+    "pay.gifts_text": {
+        "ru": "Подарки — {gifts} ⭐, сервис — {fee} ⭐. Никто не победит или отменишь розыгрыш — всё вернётся.",
+        "en": "Gifts {gifts} ⭐, service {fee} ⭐. No winners or you cancel: everything comes back."},
+    "pay.gifts_post": {"ru": " Золотой пост — {post} ⭐.", "en": " Golden post {post} ⭐."},
+    "pay.thanks_gifts": {
+        "ru": "Подарки оплачены 🎁 Осталось опубликовать розыгрыш. Передумаешь — звёзды можно вернуть в «Золотых чернилах».",
+        "en": "The gifts are paid for 🎁 Now publish the giveaway. Changed your mind? Get the stars back in Golden Ink."},
+    "pay.admin_free": {"ru": "Это подарочный золотой пост: звёзд за него не платили.", "en": "This golden post was a present: no stars were paid for it."},
+    "pay.admin_gifts": {
+        "ru": "Часть подарков из этого счёта уже у победителей, поэтому вернуть его нельзя.",
+        "en": "Some gifts from this payment are already with the winners, so it can't be refunded."},
+    # ------------------------------------------------------------ свои чернила
+    "pay.brand_title": {"ru": "Свои чернила на месяц", "en": "Your own ink for a month"},
+    "pay.brand_text": {
+        "ru": "Цвет и логотип канала на страницах розыгрышей, в эфире и на картинке с итогами. Весь золотой месяц внутри.",
+        "en": "Your channel's colour and logo on giveaway pages, live shows and the results picture. The golden month is included."},
+    "pay.thanks_brand": {
+        "ru": "Мур-р! «Свои чернила» твои до {until} 🎨 Цвет и логотип выбираются в приложении. Золотой месяц уже внутри: если он продлевался сам, я это отключила.",
+        "en": "Purr! Your own ink is yours until {until} 🎨 Pick the colour and the logo in the app. The golden month is included: if it was renewing, I've turned that off."},
     "results.answer": {"ru": "🔢 Правильный ответ: <b>{answer}</b>", "en": "🔢 The right answer: <b>{answer}</b>"},
 }

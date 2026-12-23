@@ -20,7 +20,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Partner
 from bot.i18n import t
 from bot.keyboards.inline import screen_kb
-from bot.services import insight
+from bot.services import gifts, insight
 from bot.services.antifraud import partner_code
 from bot.services.billing import release_credit
 from bot.services.giveaway_flow import MIN_DURATION, PublishError, post_text, send_post
@@ -166,6 +166,7 @@ async def expire(bot: Bot) -> None:
         for giveaway in stale:
             if await crud.change_status(session, giveaway.id, GiveawayStatus.GATHERING, GiveawayStatus.CANCELLED):
                 await release_credit(session, giveaway)
+                await gifts.refund(bot, giveaway)
                 lang = giveaway.lang or "ru"
                 await notify_owner(bot, giveaway.owner_tg_id, t(
                     lang, "team.expired", title=html.escape(headline(giveaway.text, 80))), giveaway.id, lang, "sad")

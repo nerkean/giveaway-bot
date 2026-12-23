@@ -23,9 +23,10 @@ from bot.database import crud
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Listing, Mode
 from bot.i18n import t
 from bot.keyboards.inline import preview_post_kb
-from bot.services import afisha, play
+from bot.services import afisha, gifts, play
 from bot.services.antifraud import Protection
 from bot.services.billing import (
+    SUBSCRIPTIONS,
     BillingError,
     CreditHold,
     has_renewing_subscription,
@@ -83,6 +84,7 @@ class Extra:
     quiz: list[dict[str, Any]] | None = None
     quiz_tries: int | None = None
     live: bool = False
+    gifts: list[dict[str, Any] | None] | None = None
 
 
 @dataclass(slots=True)
@@ -128,7 +130,7 @@ def check_times(end_at: datetime, publish_at: datetime | None, repeat: str | Non
 
 def parse_prizes(raw: Any, winners: int, lang: str) -> list[str] | None:
     """Призы по местам. Их может быть меньше, чем победителей: последний достаётся всем остальным."""
-    if not raw:
+    if not raw or not any(raw):
         return None
     if not isinstance(raw, list) or len(raw) > min(winners, MAX_PRIZES):
         raise FormError(t(lang, "wa.outdated"))
@@ -143,7 +145,8 @@ def text_limit(with_photo: bool) -> int:
 
 
 async def validate_form(
-    payload: Any, session: AsyncSession, owner_tg_id: int, lang: str, *, with_photo: bool = False, premium: bool = False
+    payload: Any, session: AsyncSession, owner_tg_id: int, lang: str, *, with_photo: bool = False, premium: bool = False,
+    presents: list[dict[str, Any] | None] | None = None,
 ) -> GiveawayForm:
     """Проверяет форму {ch, t, r, w, e}. Данным клиента не доверяем: всё сверяется с БД."""
     if not isinstance(payload, dict) or payload.get("v") != 1:
@@ -208,7 +211,17 @@ async def validate_form(
     except ValueError as error:
         raise FormError(t(lang, {"word": "wa.word", "codes": "wa.codes", "instant": "instant.bad"}.get(str(error), "wa.outdated"))) from None
 
-    claim_hours = payload.get("cl") or None
+    prizes = payload.get("pz")
+    if presents:  # названия подарков пишем сами: в посте должно быть ровно то, что оплачено
+        names = [*(prizes if isinstance(prizes, list) else [])]
+        names += [""] * (len(presents) - len(names))
+        prizes = [gifts.name(gift, lang) if gift else names[place] for place, gift in enumerate(presents)] + names[len(presents):]
+        presents = [*presents, *[None] * (len(prizes) - len(presents))]
+        if gifts.total(presents, winners) > settings.gift_limit:
+            raise FormError(t(lang, "gift.too_much", limit=settings.gift_limit))
+        if repeat:
+            raise FormError(t(lang, "gift.no_repeat"))
+    claim_hours = payload.get("cl") or (gifts.CLAIM_HOURS if presents else None)
     if claim_hours not in (None, *CLAIM_HOURS):
         raise FormError(t(lang, "wa.outdated"))
     listed = Listing.PENDING if payload.get("af") is True and can_list(channel) else None
@@ -222,9 +235,9 @@ async def validate_form(
     if mode == Mode.NUMBER and repeat:
         raise FormError(t(lang, "play.number_once"))
     extra = Extra(
-        tz=tz, prizes=parse_prizes(payload.get("pz"), winners, lang),
+        tz=tz, prizes=parse_prizes(prizes, winners, lang),
         claim_hours=claim_hours if settings.public_url else None, card=payload.get("cd") is not False, listed=listed,
-        mode=mode, task=task, quiz=quiz, quiz_tries=tries, live=payload.get("lv") is True and bool(settings.public_url))
+        mode=mode, task=task, quiz=quiz, quiz_tries=tries, live=payload.get("lv") is True and bool(settings.public_url), gifts=presents)
     return GiveawayForm(
         channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection,
         options=options, extra=extra, publish_at=publish_at, repeat=repeat, joint=joint,
@@ -316,7 +329,7 @@ async def publish_giveaway(
 
     Если Telegram не дал это сделать — PublishError, розыгрыш остаётся отменённым."""
     db_user = await crud.get_user(session, owner_tg_id)
-    premium = hold is not None or bool(db_user and db_user.has_active_premium)
+    premium = bool((hold and hold.golden) or (db_user and db_user.has_active_premium))
     status = GiveawayStatus.GATHERING if joint else GiveawayStatus.SCHEDULED if publish_at else GiveawayStatus.ACTIVE
     giveaway = await crud.create_giveaway(
         session,
@@ -330,6 +343,7 @@ async def publish_giveaway(
         with_signature=not premium,
         is_premium=premium,
         payment_id=hold.payment_id if hold else None,
+        gift_payment_id=hold.gift_payment_id if hold else None,
         lang=lang,
         # Проверка идёт в Mini App: без публичного адреса её негде показать.
         protection=protection if settings.public_url else Protection.OFF,
@@ -357,10 +371,11 @@ async def publish_giveaway(
 
 async def erase_user(bot: Bot, session: AsyncSession, tg_id: int) -> bool:
     """Удаляет все данные человека. False — у него есть незавершённый розыгрыш, а участники ждут итогов."""
-    if await crud.has_active_giveaways(session, tg_id):
+    if await crud.has_active_giveaways(session, tg_id) or await gifts.owed_stars(session, tg_id):
         return False
-    if await has_renewing_subscription(session, tg_id) and not await set_renewal(bot, session, tg_id, on=False):
-        raise BillingError("pay.cancel_first")  # иначе звёзды списывались бы и после удаления
+    for kind in SUBSCRIPTIONS:
+        if await has_renewing_subscription(session, tg_id, kind) and not await set_renewal(bot, session, tg_id, on=False, kind=kind):
+            raise BillingError("pay.cancel_first")  # иначе звёзды списывались бы и после удаления
     for giveaway_id in await crud.delete_user_data(session, tg_id):
         counter_updater.request(bot, giveaway_id)
     logger.info("User data was deleted on request")

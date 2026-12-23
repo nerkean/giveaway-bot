@@ -19,6 +19,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Delivery, Giveaway, Participant
 from bot.i18n import t
 from bot.keyboards.inline import delivery_kb
+from bot.services import gifts
 from bot.services.giveaway_post import prize_for, results_updater
 from bot.services.notify import prize_code, send_letter
 from bot.services.scheduler import notify_owner, replace_winners, winners_list
@@ -44,6 +45,7 @@ async def claim(bot: Bot, giveaway: Giveaway, user_id: int) -> bool:
         if not await crud.claim_prize(session, giveaway.id, user_id, delivered=code is not None):
             return False
         waiting = [w for w in await crud.list_winners(session, giveaway.id) if w.claimed_at is None]
+    await gifts.award(bot, giveaway, winner)
     logger.info("Giveaway #%s: the prize is claimed", giveaway.id)
     if giveaway.results_message_id and giveaway.claim_hours:
         results_updater.request(bot, giveaway.id)

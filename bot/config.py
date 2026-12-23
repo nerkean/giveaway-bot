@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     # Цены в звёздах Telegram: золотой пост и подписка на 30 дней.
     price_post: int = Field(50, ge=1, le=10_000)
     price_subscription: int = Field(150, ge=1, le=10_000)
+    price_brand: int = Field(450, ge=1, le=10_000)  # «Свои чернила»: золотой месяц и оформление под бренд
+    # Подарки Telegram победителям: комиссия сервиса в процентах и предел одного счёта в звёздах.
+    gifts_enabled: bool = True
+    gift_fee_percent: int = Field(10, ge=0, le=100)
+    gift_limit: int = Field(5000, ge=15, le=10_000)
     # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.
     support_contact: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.

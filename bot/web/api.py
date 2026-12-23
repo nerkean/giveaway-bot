@@ -27,11 +27,12 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
-from bot.services import afisha, billing, insight, planner, team
+from bot.services import afisha, billing, gifts, insight, planner, team
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason, giveaway_code, partner_code
 from bot.services.giveaway_flow import (
     MAX_DURATION,
+    MAX_PRIZES,
     MIN_DURATION,
     FormError,
     PublishError,
@@ -179,6 +180,7 @@ async def _giveaway_json(
             "task": {key: value for key, value in giveaway.task.items() if key != "salt"} if giveaway.task else None,
             "quiz": giveaway.quiz,
             "quiz_tries": giveaway.quiz_tries,
+            "gifts": giveaway.gifts,
             "live": giveaway.live,
             "live_url": await live_link(bot, giveaway.id) if giveaway.live and giveaway.message_id else None,
             "screen": f"{settings.public_url.rstrip('/')}/app/live.html?g={giveaway_code(giveaway.id)}"
@@ -436,8 +438,11 @@ async def giveaway_create(request: web.Request) -> web.Response:
                 reused = previous.photo_file_id
         try:
             premium = isinstance(payload, dict) and payload.get("pm") is True
+            presents = await gifts.parse(bot, payload.get("gf"), MAX_PRIZES) if isinstance(payload, dict) else None
             form = await validate_form(
-                payload, session, user.id, lang, with_photo=bool(photo or reused), premium=premium)
+                payload, session, user.id, lang, with_photo=bool(photo or reused), premium=premium, presents=presents)
+        except gifts.GiftError as error:
+            return json_error(400, t(lang, str(error)))
         except FormError as error:
             return json_error(400, str(error))
         await crud.upsert_user(session, user.id, user.username, user.first_name)
@@ -449,14 +454,16 @@ async def giveaway_create(request: web.Request) -> web.Response:
             protection=form.protection, options=form.options, extra=form.extra, publish_at=form.publish_at, repeat=form.repeat, joint=form.joint,
         )
         try:
-            if premium:
-                async with billing.premium_for_one(session, user.id) as hold:
+            stars = gifts.total(form.extra.gifts, form.winners) if form.extra.gifts else 0
+            if premium or stars:
+                bill = (stars, gifts.fee(stars)) if stars else None
+                async with billing.purchase(session, user.id, golden=premium, bill=bill) as hold:
                     giveaway = await publish(hold=hold)
             else:
                 giveaway = await publish()
         except PublishError as error:
             text = t(lang, "create.publish_failed", error=html.escape(str(error)))
-            return json_error(502, text + (t(lang, "pay.kept") if premium else ""))
+            return json_error(502, text + (t(lang, "gift.kept") if stars else t(lang, "pay.kept") if premium else ""))
         except billing.BillingError as error:
             return json_error(402, t(lang, str(error)))
         return web.json_response(await _giveaway_json(session, bot, giveaway, 0), status=201)
@@ -796,10 +803,78 @@ async def premium_view(request: web.Request) -> web.Response:
     })
 
 
+@routes.get("/api/gifts")
+async def gift_catalog(request: web.Request) -> web.Response:
+    """Подарки, которые можно разыграть: {gifts, premium, fee — комиссия в процентах, limit}."""
+    try:
+        offers = await gifts.catalog(_bot(request))
+    except TelegramAPIError as error:
+        logger.warning("Cannot load the gifts: %s", error)
+        return json_error(502, t(request["lang"], "gift.unavailable"))
+    return web.json_response({
+        "on": settings.gifts_enabled, "fee": settings.gift_fee_percent, "limit": settings.gift_limit,
+        "gifts": [{"id": o.id, "stars": o.stars, "emoji": o.emoji, "thumb": f"/gift/{o.id}.webp" if o.thumb else None} for o in offers],
+        "premium": [{"months": months, "stars": stars} for months, stars in gifts.PREMIUM.items()] if settings.gifts_enabled else [],
+    })
+
+
+_thumbs: dict[str, bytes] = {}
+
+
+@routes.get("/gift/{id}.webp")
+async def gift_thumb(request: web.Request) -> web.Response:
+    """Картинка подарка. Открыта всем: тег img не умеет подписывать запросы, а секретов здесь нет."""
+    gift_id = request.match_info["id"]
+    if gift_id not in _thumbs:
+        try:
+            offer = next((o for o in await gifts.catalog(_bot(request)) if o.id == gift_id and o.thumb), None)
+            data = await _bot(request).download(offer.thumb) if offer and offer.thumb else None
+        except TelegramAPIError as error:
+            logger.info("Cannot load a gift picture: %s", error)
+            data = None
+        if data is None:
+            return json_error(404, "not found")
+        _thumbs[gift_id] = data.read()
+    return web.Response(body=_thumbs[gift_id], content_type="image/webp", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@routes.post("/api/pay/gifts")
+async def pay_gifts(request: web.Request) -> web.Response:
+    """Счёт за подарки: {gf: по местам, w: победителей, post: нужен ли золотой пост}. Уже оплачено — url пустой."""
+    lang, user = request["lang"], _user(request)
+    try:
+        body = await request.json()
+        raw, winners, post = body["gf"], body["w"], body.get("post") is True
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return json_error(400, t(lang, "wa.bad_data"))
+    if type(winners) is not int or not 1 <= winners <= settings.max_winners:
+        return json_error(400, t(lang, "wa.bad_data"))
+    try:
+        chosen = await gifts.parse(_bot(request), raw, min(winners, MAX_PRIZES))
+        if not chosen:
+            return json_error(400, t(lang, "wa.bad_data"))
+        stars = gifts.total(chosen, winners)
+        if stars > settings.gift_limit:
+            return json_error(400, t(lang, "gift.too_much", limit=settings.gift_limit))
+        async with session_maker() as session:
+            db_user = await crud.get_user(session, user.id)
+            covered = bool(db_user and db_user.has_active_premium) or bool(await billing.list_credits(session, user.id))
+            parts = {"gifts": stars, "fee": gifts.fee(stars), "post": settings.price_post if post and not covered else 0}
+            ready = await billing.gift_credit(session, user.id, parts["gifts"], parts["fee"], post=bool(parts["post"]))
+        if ready and (not parts["post"] or (ready.parts or {}).get("post")):
+            return web.json_response({"url": None, "paid": True, "parts": parts})
+        return web.json_response({"url": await billing.create_gift_invoice(_bot(request), user.id, parts, lang), "paid": False, "parts": parts})
+    except gifts.GiftError as error:
+        return json_error(400, t(lang, str(error)))
+    except TelegramAPIError as error:
+        logger.error("Cannot create an invoice: %s", error)
+        return json_error(502, t(lang, "pay.unavailable"))
+
+
 @routes.post("/api/pay/{kind}")
 async def pay(request: web.Request) -> web.Response:
     kind, lang = request.match_info["kind"], request["lang"]
-    if kind not in (billing.POST, billing.SUB):
+    if kind not in (billing.POST, *billing.SUBSCRIPTIONS):
         return json_error(404, "not found")
     async with session_maker() as session:
         try:

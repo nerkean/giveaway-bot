@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import gifts as gift_db
 from bot.database.engine import session_maker
 from bot.database.models import (
     Channel,
@@ -34,7 +35,7 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import claim_kb, manage_link_kb
-from bot.services import fairness, live, play
+from bot.services import fairness, gifts, live, play
 from bot.services.billing import release_credit, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
@@ -379,6 +380,10 @@ def _summary(result: FinishResult) -> str:
 async def _send_letters(bot: Bot, giveaway_id: int, link: str) -> None:
     async with _working_on(giveaway_id):
         await publish_partner_results(bot, giveaway_id)
+        async with session_maker() as session:
+            giveaway, winners = await crud.get_giveaway(session, giveaway_id), await crud.list_winners(session, giveaway_id)
+        if giveaway:
+            await gifts.after_draw(bot, giveaway, winners)
         await send_result_letters(bot, giveaway_id, link)
     async with session_maker() as session:
         await crud.update_giveaway(session, giveaway_id, stage=None, stage_at=None)
@@ -428,7 +433,8 @@ async def housekeeping(bot: Bot) -> None:
     """Сверка оплат, анализ и вопросы победителям. Сбой одного не мешает другому; повторим при следующем запуске."""
     from bot.services import prizes
 
-    for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery)):
+    for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery),
+                       ("gifts", gifts.settle)):
         try:
             await work(bot)
         except TelegramNetworkError as error:
@@ -470,6 +476,7 @@ async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
             assert giveaway is not None
             await release_credit(session, giveaway)  # поста не было — золотой пост возвращается владельцу
             logger.info("Scheduled giveaway #%s cancelled by owner", giveaway_id)
+            await gifts.refund(bot, giveaway)
             return True
         if not await crud.change_status(session, giveaway_id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED):
             return False
@@ -480,6 +487,7 @@ async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
     unschedule(giveaway_id)
     bot_username = (await bot.me()).username or ""
     await edit_post(bot, giveaway, render_post(giveaway, refs, bot_username))
+    await gifts.refund(bot, giveaway)
     logger.info("Giveaway #%s cancelled by owner", giveaway_id)
     return True
 
@@ -502,6 +510,9 @@ async def replace_winners(
         olds = [w for w in await crud.list_winners(session, giveaway_id) if w.user_tg_id in set(old_ids)]
         if len(olds) != len(set(old_ids)):
             raise ValueError("not_a_winner")
+        for old in olds:  # подарок уже у человека или в пути: передать его другому нельзя
+            if giveaway.gifts and old.place and not await gift_db.drop_waiting(session, giveaway_id, old.place):
+                raise ValueError("gift_sent")
         draw = await crud.get_draw(session, giveaway_id)
 
     if draw is None:  # розыгрыш подвела прежняя версия бота, без протокола

@@ -15,6 +15,7 @@ from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.services.antifraud import client_ip, giveaway_code, parse_giveaway_code
 from bot.services.card import SIZES, results_card
+from bot.services.gifts import gift_for
 from bot.services.notify import prize_code
 from bot.utils.telegram import headline
 from bot.utils.time import ensure_utc
@@ -29,7 +30,7 @@ NEWCOMER = {"held": 0, "prizes": 0, "got": 0}
 
 def claimable(giveaway: Giveaway, person: Participant) -> bool:
     """Нужно ли победителю нажимать «Забираю!»: так просил организатор или его ждёт промокод."""
-    return bool(giveaway.claim_hours or prize_code(giveaway, person.place))
+    return bool(giveaway.claim_hours or prize_code(giveaway, person.place) or gift_for(giveaway, person.place))
 
 
 async def poster_json(

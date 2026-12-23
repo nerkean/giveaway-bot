@@ -49,9 +49,12 @@ from aiogram.types import (
     Chat,
     ChatMemberLeft,
     ChatMemberMember,
+    Gift,
+    Gifts,
     Message,
     PhotoSize,
     StarTransactions,
+    Sticker,
     Update,
     User,
 )
@@ -107,6 +110,8 @@ class FakeTelegram(BaseSession):
             return "https://t.me/$invoice"
         if isinstance(method, methods.GetStarTransactions):
             return StarTransactions(transactions=self.transactions[method.offset:method.offset + method.limit])
+        if isinstance(method, methods.GetAvailableGifts):
+            return Gifts(gifts=[make_gift(*item) for item in (("bear", 15, "🧸"), ("cake", 50, "🎂"), ("rare", 100, "💎", 500))])
         if isinstance(method, methods.GetChat):
             raise TelegramBadRequest(method=method, message="chat not found")
         if isinstance(method, methods.GetChatMember):
@@ -120,6 +125,11 @@ class FakeTelegram(BaseSession):
             )
             return Message(message_id=next(self._ids), date=now, chat=chat, **extra)
         return True
+
+
+def make_gift(gift_id: str, stars: int, emoji: str, supply: int | None = None) -> Gift:
+    sticker = Sticker(file_id=f"S{gift_id}", file_unique_id="s", type="regular", width=1, height=1, is_animated=True, is_video=False, emoji=emoji)
+    return Gift(id=gift_id, sticker=sticker, star_count=stars, total_count=supply)
 
 
 def init_data(user_id: int, lang: str = "ru", age: int = 0) -> str:
@@ -172,6 +182,7 @@ def fresh_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gw_scheduler, "CHECK_DELAY", 0)
     monkeypatch.setattr("bot.services.insight.CHECK_DELAY", 0)
     monkeypatch.setattr("bot.services.billing._offset", 0)
+    monkeypatch.setattr("bot.services.gifts._catalog", (0.0, []))
     monkeypatch.setattr(fairness, "fetch_beacon", fake_beacon)
     # Таймеры в тестах не нужны: завершение вызываем сами.
     monkeypatch.setattr("bot.services.giveaway_flow.schedule_finish", lambda *a, **k: None)

@@ -26,7 +26,7 @@ router.message.filter(F.chat.type == ChatType.PRIVATE)
 async def on_pre_checkout(query: PreCheckoutQuery) -> None:
     """Последняя проверка перед списанием. На ответ у бота 10 секунд, поэтому без базы."""
     parsed = billing.parse_payload(query.invoice_payload)
-    ok = query.currency == billing.CURRENCY and parsed is not None and parsed[1] == query.from_user.id
+    ok = query.currency == billing.CURRENCY and parsed is not None and parsed.user_id == query.from_user.id
     error = None if ok else t(detect_lang(query.from_user.language_code), "pay.wrong_user")
     await query.answer(ok=ok, error_message=error)
 
@@ -39,18 +39,20 @@ async def on_paid(message: Message, session: AsyncSession, bot: Bot, lang: str) 
     if parsed is None:
         logger.error("Payment with an unknown payload")
         return
-    kind, user_id = parsed
+    kind, user_id, parts = parsed
     paid_at = ensure_utc(message.date)
     until = None
-    if kind == billing.SUB:
+    if kind in billing.SUBSCRIPTIONS:
         expires = payment.subscription_expiration_date
         until = from_unix(expires) if expires else paid_at + billing.SUB_PERIOD
     recorded = await billing.record_payment(
         session, user_id=user_id, kind=kind, stars=payment.total_amount,
-        charge_id=payment.telegram_payment_charge_id, paid_at=paid_at, until=until,
+        charge_id=payment.telegram_payment_charge_id, paid_at=paid_at, until=until, parts=parts,
     )
     if recorded and not (payment.is_recurring and not payment.is_first_recurring):  # о продлениях молчим
         tz = await crud.user_tz(session, message.chat.id)
+        if kind == billing.BRAND:
+            await billing.stop_smaller_plan(bot, session, user_id)
         text = t(lang, f"pay.thanks_{kind}", until=fmt_dt(until, tz, lang) if until else "")
         await mascot.send(bot, message.chat.id, "win", text, premium_kb(lang))
 
@@ -65,9 +67,9 @@ async def on_refunded(message: Message, session: AsyncSession) -> None:
 async def on_subscription(event: BotSubscriptionUpdated, session: AsyncSession, bot: Bot) -> None:
     """Человек сам отключил или вернул продление в настройках Telegram, либо на продление не хватило звёзд."""
     parsed = billing.parse_payload(event.invoice_payload)
-    if parsed is None or parsed[1] != event.user.id:
+    if parsed is None or parsed.user_id != event.user.id:
         return
-    await billing.remember_renewal(session, event.user.id, on=event.state == "active")
+    await billing.remember_renewal(session, event.user.id, on=event.state == "active", kind=parsed.kind)
     if event.state == "failed":
         lang = detect_lang(event.user.language_code)
         await mascot.send(bot, event.user.id, "sad", t(lang, "pay.sub_failed"), premium_kb(lang))
