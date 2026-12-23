@@ -27,6 +27,9 @@ os.environ.update(
     PUBLIC_URL="https://example.test",
     SUPPORT_CONTACT="@support",
     BROADCAST_DELAY="0",
+    PRICE_POST="50",  # тесты не зависят от того, какие цены стоят сейчас
+    PRICE_SUBSCRIPTION="150",
+    PRICE_BRAND="450",
     COUNTER_UPDATE_INTERVAL="0",
     DATABASE_URL=os.environ.get("TEST_DATABASE_URL")
     or f"sqlite+aiosqlite:///{tempfile.mkdtemp()}/test.db",
