@@ -221,6 +221,7 @@ async def drain() -> None:
     """Дожидается фоновой работы: личных сообщений и правок."""
     while tasks := [*gw_scheduler._tasks, *giveaway_post.results_updater.tasks, *giveaway_post.counter_updater.tasks]:
         await asyncio.gather(*tasks)
+        await asyncio.sleep(0)  # gather уже законченных задач не отдаёт управление, и отметка о них не снялась бы никогда
 
 
 async def edit(giveaway_id: int, **values: Any) -> None:

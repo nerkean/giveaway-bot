@@ -2,6 +2,7 @@
 import asyncio
 import io
 import logging
+import time
 from datetime import timedelta
 
 import pytest
@@ -191,7 +192,17 @@ async def test_only_recent_errors(bot):
     async with session_maker() as session:
         for number in range(8):
             await crud.note_error(session, str(number), "s", f"e{number}", keep=5)
-        assert len(await crud.list_errors(session)) <= 6
+        assert [e.text for e in await crud.list_errors(session)] == ["e7", "e6", "e5", "e4", "e3"]
+
+
+async def test_same_error_at_once(bot):
+    async def note():
+        async with session_maker() as session:
+            await crud.note_error(session, "k", "s", "boom")
+
+    await asyncio.gather(*(note() for _ in range(5)))
+    async with session_maker() as session:
+        assert [(e.text, e.count) for e in await crud.list_errors(session)] == [("boom", 5)]
 
 
 # ---------------------------------------------------------------- картинка
@@ -247,6 +258,15 @@ async def test_results_without_a_picture(bot, telegram, monkeypatch):
     monkeypatch.undo()
     assert [type(c) for c in telegram.calls if getattr(c, "chat_id", 0) == CHANNEL and "Итоги розыгрыша" in str(c)].count(methods.SendPhoto) == 0
     assert len([t for t in telegram.sent(CHANNEL) if "Итоги розыгрыша" in t]) == 2
+
+
+async def test_slow_picture_does_not_hold_the_results(bot, telegram, monkeypatch):
+    monkeypatch.setattr(card, "DRAW_FOR", 0.05)
+    monkeypatch.setattr(card, "render", lambda data: time.sleep(0.4) or b"late")
+    gid = await make_giveaway(bot, text="Долгая картинка")
+    await gw.finish_now(bot, gid)
+    assert "Итоги розыгрыша" in telegram.sent(CHANNEL)[-1]
+    assert not [c for c in telegram.calls if isinstance(c, methods.SendPhoto) and c.chat_id == CHANNEL]
 
 
 async def test_long_list_goes_as_text(bot, telegram):

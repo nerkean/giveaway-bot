@@ -128,7 +128,7 @@ async def test_alerts(bot, telegram):
             except RuntimeError:
                 log.exception("Something broke")
         await asyncio.sleep(0.05)
-        [text] = telegram.sent(900)  # повторы не приходят
+        [text] = [t for t in telegram.sent(900) if "Something broke" in t]  # повторы не приходят
         assert TOKEN not in text and "RuntimeError" in text and "&lt;b&gt;" in text
         for i in range(MAX_PER_HOUR * 2):
             log.error("error %s" % i)

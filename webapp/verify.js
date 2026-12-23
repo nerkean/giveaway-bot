@@ -14,7 +14,7 @@
     checks: "Что я проверила", round: "Номер раунда следует из времени окончания", round_d: (n, t) => `Приём закрылся ${t}. Первый раунд маяка после этого: ${n}.`,
     beacon: "Случайное число совпадает с маяком drand", beacon_d: "Взяла число прямо у drand, без бота.", beacon_off: "Маяк сейчас не ответил этой странице. Открой число сама по ссылке ниже и сравни.",
     beacon_bot: "Маяк не работал, число придумал бот", beacon_bot_d: "Такое бывает редко. Итоги посчитаны по правилам, но случайность проверить нельзя.",
-    order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной, а места идут по порядку.`,
+    order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной. Места и замены идут по той же очереди.`,
     winners: "Победители", place: "место", find: "Найди свой билет", find_ph: "Например, 7f3a91c2…", find_hint: "Номер билета виден в приложении на странице розыгрыша.",
     found: (p, n) => `Билет участвовал: ${p}-е место в очереди из ${n}.`, best: "Лучший из твоих билетов.", missing: "Такого билета в списке нет. Проверь номер.",
     queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", silent: "не забрал приз вовремя", again: "ещё один билет того же человека", noname: "без @username",
@@ -29,7 +29,7 @@
     checks: "What I checked", round: "The round follows from the closing time", round_d: (n, t) => `Entries closed ${t}. The first beacon round after that: ${n}.`,
     beacon: "The random number matches the drand beacon", beacon_d: "I took the number straight from drand, not from the bot.", beacon_off: "The beacon didn't answer this page. Open the number with the link below and compare.",
     beacon_bot: "The beacon was down, so the bot made up the number", beacon_bot_d: "This is rare. The results follow the rules, but the randomness can't be verified.",
-    order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them, and the places follow the queue.`,
+    order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them. Places and replacements follow the same queue.`,
     winners: "Winners", place: "place", find: "Find your ticket", find_ph: "For example, 7f3a91c2…", find_hint: "Your ticket number is on the giveaway page in the app.",
     found: (p, n) => `The ticket took part: place ${p} of ${n} in the queue.`, best: "The best of your tickets.", missing: "This ticket isn't on the list. Check the number.",
     queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", silent: "didn't claim the prize in time", again: "another ticket of the same person", noname: "no @username",
@@ -82,7 +82,7 @@
     const swaps = d.swaps || [], origin = d.winners.map((w) => w.ticket);
     [...swaps].reverse().forEach(([before, after]) => { const at = origin.indexOf(after); if (at >= 0) origin[at] = before; });
     const line = [...origin, ...swaps.map((x) => x[1])].map((t) => queue.indexOf(t));
-    const old = !swaps.length && Object.values(d.passed).includes("replaced"); // раньше порядок замен не записывался
+    const old = swaps.length < Object.values(d.passed).filter((r) => r === "replaced" || r === "silent").length; // раньше порядок замен не записывался
     if (!old && line.some((at, i) => at < 0 || (i && at <= line[i - 1]))) orderOk = false;
     return { queue, winners, round, print: await sha([...d.tickets].sort().join("\n")),
       roundOk: d.beacon.chain === CHAIN && d.beacon.round === round && closed <= Date.parse(d.end_at) / 1000,

@@ -305,6 +305,7 @@ def render(data: CardData) -> bytes:
 
 _cache: OrderedDict[CardData, bytes] = OrderedDict()
 _lock = asyncio.Lock()  # рисуем по одной: на бесплатном сервере один слабый процессор
+DRAW_FOR = 40  # секунд: дольше итоги картинку не ждут
 
 
 def card_data(
@@ -332,13 +333,16 @@ async def results_card(
     """JPEG или None, если нарисовать не вышло: без картинки итоги всё равно должны выйти."""
     try:
         data = card_data(giveaway, channel_title, winners, participants, bot_username, kind)
-        async with _lock:
+        async with asyncio.timeout(DRAW_FOR), _lock:
             if data not in _cache:
                 _cache[data] = await asyncio.to_thread(render, data)
                 while len(_cache) > KEEP:
                     _cache.popitem(last=False)
             _cache.move_to_end(data)
             return _cache[data]
+    except TimeoutError:
+        logger.error("The results picture of giveaway #%s took too long, publishing without it", giveaway.id)
+        return None
     except Exception:
         logger.exception("Cannot draw the results picture of giveaway #%s", giveaway.id)
         return None

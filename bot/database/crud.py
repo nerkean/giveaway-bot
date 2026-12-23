@@ -949,18 +949,23 @@ async def clear_reports(session: AsyncSession, giveaway_id: int) -> None:
 
 async def note_error(session: AsyncSession, key: str, source: str, text: str, keep: int = 100) -> None:
     """Одинаковые ошибки складываются в одну запись. Храним последние keep разных."""
-    result = await session.execute(
-        update(ErrorNote).where(ErrorNote.key == key).values(count=ErrorNote.count + 1, text=text, last_at=utcnow()))
-    if not result.rowcount:  # type: ignore[attr-defined]
+    for _ in range(2):
+        result = await session.execute(
+            update(ErrorNote).where(ErrorNote.key == key).values(count=ErrorNote.count + 1, text=text, last_at=utcnow()))
+        if result.rowcount:  # type: ignore[attr-defined]
+            break
         session.add(ErrorNote(key=key, source=source, text=text))
+        try:
+            await session.flush()
+        except IntegrityError:  # ту же ошибку в тот же миг записали рядом: прибавим к её записи
+            await session.rollback()
+            continue
         old = select(ErrorNote.id).order_by(ErrorNote.last_at.desc(), ErrorNote.id.desc()).offset(keep)
         stale = list(await session.scalars(old))
         if stale:
             await session.execute(delete(ErrorNote).where(ErrorNote.id.in_(stale)))
-    try:
-        await session.commit()
-    except IntegrityError:  # ту же ошибку в тот же миг записал другой процесс
-        await session.rollback()
+        break
+    await session.commit()
 
 
 async def list_errors(session: AsyncSession, limit: int = 30) -> list[ErrorNote]:
