@@ -20,6 +20,13 @@ from bot.utils.time import utcnow
 BEAR, YEAR = {"id": "bear"}, {"premium": 12}
 
 
+@pytest.fixture(autouse=True)
+async def opened(bot):
+    """Владелец уже проверил подарки и включил их для всех."""
+    async with session_maker() as session:
+        await db.set_open(session, on=True)
+
+
 async def pay(gifts_, fee, post=0, charge="g1", user=OWNER):
     async with session_maker() as session:
         await billing.record_payment(
@@ -280,3 +287,21 @@ async def test_bad_combinations(bot, api):
     async with session_maker() as session:
         item = await crud.get_giveaway(session, created["id"])
         assert item.prizes == ["Худи", "Подарок Telegram 🧸 за 15 ⭐"] and item.status == GiveawayStatus.ACTIVE and gifts.gift_for(item, 1) is None
+
+
+async def test_owner_tries_gifts_first(bot, api):
+    """Пока владелец не включил подарки для всех, их видит и может разыграть только он сам."""
+    admin = 900
+    assert (await api("POST", "/api/admin/gifts", json={"on": False}))[0] == 404  # чужим панель недоступна
+    assert (await api("POST", "/api/admin/gifts", admin, json={"on": False}))[0] == 200
+    assert not (await api("GET", "/api/me"))[1]["gifts"] and (await api("GET", "/api/me", admin))[1]["gifts"]
+    closed, opened_ = (await api("GET", "/api/gifts"))[1], (await api("GET", "/api/gifts", admin))[1]
+    assert not closed["on"] and closed["gifts"] == closed["premium"] == [] and len(opened_["gifts"]) == 2
+    order = {"gf": [BEAR], "w": 1}
+    assert (await api("POST", "/api/pay/gifts", json=order))[0] == 400 and (await api("POST", "/api/pay/gifts", admin, json=order))[0] == 200
+    assert (await create(api, [BEAR]))[0] == 400
+    panel = (await api("GET", "/api/admin", admin))[1]["gifts"]
+    assert panel == {"ready": True, "open": False}
+    assert (await api("POST", "/api/admin/gifts", admin, json={}))[0] == 400
+    await api("POST", "/api/admin/gifts", admin, json={"on": True})
+    assert (await api("GET", "/api/me"))[1]["gifts"] and (await api("POST", "/api/pay/gifts", json=order))[0] == 200

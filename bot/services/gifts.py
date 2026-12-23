@@ -82,11 +82,21 @@ async def catalog(bot: Bot) -> list[Offer]:
     return _catalog[1]
 
 
-async def parse(bot: Bot, raw: Any, places: int) -> list[dict[str, Any] | None] | None:
+async def open_for(user_id: int) -> bool:
+    """Кому доступны подарки. Пока владелец не проверил их и не включил всем в панели — только администраторам."""
+    if not settings.gifts_enabled or not settings.public_url:
+        return False
+    if user_id in settings.admin_ids:
+        return True
+    async with session_maker() as session:
+        return await db.is_open(session)
+
+
+async def parse(bot: Bot, raw: Any, places: int, user_id: int) -> list[dict[str, Any] | None] | None:
     """Подарки по местам: null | {id} | {premium: 3|6|12}. Цены берём у Telegram, а не из формы."""
     if not raw or not any(raw):
         return None
-    if not settings.gifts_enabled or not settings.public_url:
+    if not await open_for(user_id):
         raise GiftError("gift.off")
     if not isinstance(raw, list) or len(raw) > places:
         raise GiftError("wa.outdated")

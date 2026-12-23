@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import gifts as gift_db
 from bot.database.engine import session_maker
 from bot.database.models import (
     ErrorNote,
@@ -97,6 +98,7 @@ async def overview(request: web.Request) -> web.Response:
             "review": len(await crud.list_to_review(session)),
             "errors": await crud.count_rows(session, ErrorNote.id, ErrorNote.last_at >= week),
             "owed": await gifts.owed_stars(session),  # столько звёзд нельзя выводить: они ждут победителей
+            "gifts": {"ready": settings.gifts_enabled and bool(settings.public_url), "open": await gift_db.is_open(session)},
         }
     try:
         data["balance"] = (await request.app["bot"].get_my_star_balance()).amount
@@ -104,6 +106,20 @@ async def overview(request: web.Request) -> web.Response:
         logger.info("Cannot read the star balance: %s", error)
         data["balance"] = None
     return web.json_response(data)
+
+
+@routes.post("/api/admin/gifts")
+@admin_only
+async def open_gifts(request: web.Request) -> web.Response:
+    """{on} — подарки Telegram для всех организаторов. До этого их видят только администраторы."""
+    try:
+        on = (await request.json())["on"] is True
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, "bad request")
+    async with session_maker() as session:
+        await gift_db.set_open(session, on=on)
+    logger.info("Telegram gifts are %s for everyone", "on" if on else "off")
+    return web.json_response({"ok": True})
 
 
 @routes.get("/api/admin/payments")

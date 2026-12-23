@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database.models import (
+    Flag,
     GiftSend,
     GiftStatus,
     Giveaway,
@@ -161,3 +162,16 @@ async def owed(session: AsyncSession, owner_tg_id: int | None = None) -> list[tu
     if owner_tg_id is not None:
         query = query.where(Giveaway.owner_tg_id == owner_tg_id)
     return [(giveaway, await settled_places(session, giveaway.id)) for giveaway in list(await session.scalars(query))]
+
+
+# ---------------------------------------------------------------- доступ
+
+
+async def is_open(session: AsyncSession) -> bool:
+    """Включил ли владелец подарки для всех организаторов."""
+    return bool(await session.scalar(select(Flag.enabled).where(Flag.key == "gifts")))
+
+
+async def set_open(session: AsyncSession, *, on: bool) -> None:
+    await session.merge(Flag(key="gifts", enabled=on))
+    await session.commit()

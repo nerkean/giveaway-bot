@@ -7,7 +7,7 @@ window.KlyaksaAdmin = (x) => {
   const T = RU ? {
     title: "Панель", tabs: { main: "Обзор", review: "Афиша", pays: "Оплаты", errors: "Ошибки" }, up: (t) => `Работает без перезапуска ${t}`,
     month: "Звёзд за месяц", total: (a, b) => `Всего ${a}${b ? `, возвращено ${b}` : ""}`, people: "Люди", gws: "Розыгрыши", joins: "Участия", subs: "Подписки", week: (v) => `+${v} за неделю`, now: (a, b) => `идут ${a}${b ? `, ждут ${b}` : ""}`, credits: (v, b) => [b ? `из них ${b} со своим цветом` : "", v ? `ещё ${v} ${x.plural(v, "золотой пост", "золотых поста", "золотых постов")} в запасе` : ""].filter(Boolean).join(", ") || "активны сейчас",
-    balance: "На балансе бота", owed: (v) => `Из них ${v} ⭐ ждут победителей: это оплаченные подарки, их не выводи.`, free: "Подарков в пути нет.",
+    balance: "На балансе бота", owed: (v) => `Из них ${v} ⭐ ждут победителей: это оплаченные подарки, их не выводи.`, free: "Подарков в пути нет.", gifts: "Подарки Telegram для всех", gifts_off: "Пока их видишь только ты. Проверь на самом дешёвом, потом включи", gifts_on: "Любой организатор может разыграть подарок", gifts_ask: "Включить подарки для всех организаторов? Сначала стоит самому провести розыгрыш с подарком за 15 ⭐ и забрать его.", gifts_done: ["Снова вижу только я и ты", "Подарки доступны всем"],
     chart: "Последние 30 дней", series: { stars: "Звёзды", people: "Новые люди", joins: "Участия" }, sum: (v, name) => `${name}: ${v} за 30 дней`, on: (d, v) => `${d}: ${v}`,
     review_none: "Проверять нечего. Мур!", reports: (v) => `${v} ${x.plural(v, "жалоба", "жалобы", "жалоб")}`, reasons: { scam: "обман", prize: "не отдал приз", other: "другое" }, pending: "просится в афишу", shown: "сейчас в афише", owner: "Организатор", post: "Открыть пост", yes: "В афишу", keep: "Оставить", no: "Отклонить", drop: "Убрать", decided: ["Отклонила", "Теперь в афише"],
     pay_none: "Оплат пока не было.", kinds: { post: "Золотой пост", sub: "Золотой месяц", brand: "Свои чернила", gifts: "Подарки" }, present: "подарок", status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, refund: "Вернуть", refund_ask: (s, who) => `Вернуть ${s} ⭐ для ${who}? Подписка при этом сразу закончится.`, refunded: "Звёзды вернула", more: "Показать ещё",
@@ -15,7 +15,7 @@ window.KlyaksaAdmin = (x) => {
   } : {
     title: "Panel", tabs: { main: "Overview", review: "Directory", pays: "Payments", errors: "Errors" }, up: (t) => `Running without a restart for ${t}`,
     month: "Stars this month", total: (a, b) => `${a} in total${b ? `, ${b} refunded` : ""}`, people: "People", gws: "Giveaways", joins: "Entries", subs: "Subscriptions", week: (v) => `+${v} this week`, now: (a, b) => `${a} running${b ? `, ${b} scheduled` : ""}`, credits: (v, b) => [b ? `${b} with their own colour` : "", v ? `plus ${v} unused golden posts` : ""].filter(Boolean).join(", ") || "active now",
-    balance: "On the bot's balance", owed: (v) => `${v} ⭐ of it is waiting for winners: these are prepaid gifts, don't withdraw them.`, free: "No gifts on the way.",
+    balance: "On the bot's balance", owed: (v) => `${v} ⭐ of it is waiting for winners: these are prepaid gifts, don't withdraw them.`, free: "No gifts on the way.", gifts: "Telegram gifts for everyone", gifts_off: "Only you can see them for now. Try the cheapest one first, then turn them on", gifts_on: "Any organizer can give away a gift", gifts_ask: "Turn gifts on for all organizers? It's worth running a giveaway with a 15 ⭐ gift yourself first and claiming it.", gifts_done: ["Only you and I can see them again", "Everyone can use gifts"],
     chart: "Last 30 days", series: { stars: "Stars", people: "New people", joins: "Entries" }, sum: (v, name) => `${name}: ${v} in 30 days`, on: (d, v) => `${d}: ${v}`,
     review_none: "Nothing to review. Purr!", reports: (v) => `${v} report${v === 1 ? "" : "s"}`, reasons: { scam: "scam", prize: "prize not handed over", other: "other" }, pending: "wants to be listed", shown: "listed now", owner: "Organizer", post: "Open post", yes: "Approve", keep: "Keep", no: "Reject", drop: "Remove", decided: ["Rejected", "Now listed"],
     pay_none: "No payments yet.", kinds: { post: "Golden post", sub: "Golden month", brand: "Own ink", gifts: "Gifts" }, present: "present", status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, refund: "Refund", refund_ask: (s, who) => `Refund ${s} ⭐ to ${who}? A subscription ends right away.`, refunded: "Stars refunded", more: "Show more",
@@ -52,9 +52,16 @@ window.KlyaksaAdmin = (x) => {
         <div class="stats section">${tile(T.people, data.people.total, T.week(data.people.week))}${tile(T.gws, data.giveaways.total, T.now(data.giveaways.active, data.giveaways.scheduled))}
           ${tile(T.joins, data.joins.total, T.week(data.joins.week))}${tile(T.subs, data.golden.subs, T.credits(data.golden.credits, data.golden.brand))}</div>
         ${data.balance === null ? "" : `<div class="card pad section balance ${data.owed > data.balance ? "bad" : ""}"><span>${esc(T.balance)}</span><b>${num(data.balance)} ⭐</b><small>${esc(data.owed ? T.owed(num(data.owed)) : T.free)}</small></div>`}
+        ${data.gifts.ready ? `<div class="opts section">${x.SETUP.toggle("gifts", ICON.gift, T.gifts, data.gifts.open ? T.gifts_on : T.gifts_off, data.gifts.open)}</div>` : ""}
         <div class="section">${x.heading(T.chart)}<div class="card pad"><div class="chips" role="radiogroup" id="series"></div><p class="days-say" id="daysSay" aria-live="polite"></p><div class="days" id="days"></div><div class="days-axis"><span>${esc(day(data.days[0]))}</span><span>${esc(day(data.days[15]))}</span><span>${esc(day(data.days[29]))}</span></div></div></div>
         <p class="hint center">${esc(T.up(since(data.started)))}</p>`;
       drawSeries();
+      const gifts = $('[data-opt="gifts"]', pane);
+      if (gifts) gifts.addEventListener("click", async () => {
+        const on = !data.gifts.open; x.haptic();
+        if (on && !(await x.confirmBox(T.gifts_ask))) return;
+        try { await api("POST", "/api/admin/gifts", { on }); x.haptic("success"); x.toast(T.gifts_done[on ? 1 : 0]); await show(); } catch (e) { x.haptic("error"); x.alertBox(e.message); }
+      });
     }
     function drawSeries() {
       const values = data.series[series], top = Math.max(1, ...values), total = values.reduce((a, b) => a + b, 0), say = $("#daysSay", el), days = $("#days", el);

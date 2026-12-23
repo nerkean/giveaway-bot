@@ -237,7 +237,7 @@ async def me(request: web.Request) -> web.Response:
         "prices": {"post": settings.price_post, "sub": settings.price_subscription, "brand": settings.price_brand},
         "brand": bool(db_user and db_user.has_brand),
         "digest": bool(db_user and db_user.digest),
-        "gifts": bool(settings.gifts_enabled and settings.public_url),
+        "gifts": await gifts.open_for(user.id),
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
@@ -451,7 +451,7 @@ async def giveaway_create(request: web.Request) -> web.Response:
                 reused = previous.photo_file_id
         try:
             premium = isinstance(payload, dict) and payload.get("pm") is True
-            presents = await gifts.parse(bot, payload.get("gf"), MAX_PRIZES) if isinstance(payload, dict) else None
+            presents = await gifts.parse(bot, payload.get("gf"), MAX_PRIZES, user.id) if isinstance(payload, dict) else None
             form = await validate_form(
                 payload, session, user.id, lang, with_photo=bool(photo or reused), premium=premium, presents=presents)
         except gifts.GiftError as error:
@@ -814,15 +814,16 @@ async def premium_view(request: web.Request) -> web.Response:
 @routes.get("/api/gifts")
 async def gift_catalog(request: web.Request) -> web.Response:
     """Подарки, которые можно разыграть: {gifts, premium, fee — комиссия в процентах, limit}."""
+    on = await gifts.open_for(_user(request).id)
     try:
-        offers = await gifts.catalog(_bot(request))
+        offers = await gifts.catalog(_bot(request)) if on else []
     except TelegramAPIError as error:
         logger.warning("Cannot load the gifts: %s", error)
         return json_error(502, t(request["lang"], "gift.unavailable"))
     return web.json_response({
-        "on": settings.gifts_enabled, "fee": settings.gift_fee_percent, "limit": settings.gift_limit,
+        "on": on, "fee": settings.gift_fee_percent, "limit": settings.gift_limit,
         "gifts": [{"id": o.id, "stars": o.stars, "emoji": o.emoji, "thumb": f"/gift/{o.id}.webp" if o.thumb else None} for o in offers],
-        "premium": [{"months": months, "stars": stars} for months, stars in gifts.PREMIUM.items()] if settings.gifts_enabled else [],
+        "premium": [{"months": months, "stars": stars} for months, stars in gifts.PREMIUM.items()] if on else [],
     })
 
 
@@ -860,7 +861,7 @@ async def pay_gifts(request: web.Request) -> web.Response:
     if type(winners) is not int or not 1 <= winners <= settings.max_winners:
         return json_error(400, t(lang, "wa.bad_data"))
     try:
-        chosen = await gifts.parse(_bot(request), raw, min(winners, MAX_PRIZES))
+        chosen = await gifts.parse(_bot(request), raw, min(winners, MAX_PRIZES), user.id)
         if not chosen:
             return json_error(400, t(lang, "wa.bad_data"))
         stars = gifts.total(chosen, winners)

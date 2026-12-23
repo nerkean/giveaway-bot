@@ -467,6 +467,15 @@ class Report(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class Flag(Base):
+    """Переключатель владельца бота: меняется в панели, без перезапуска."""
+
+    __tablename__ = "flags"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class ErrorNote(Base):
     """Ошибка из лога для панели владельца. Одинаковые складываются в одну запись со счётчиком."""
 
