@@ -38,7 +38,8 @@ async def test_anyone_can_recompute(bot, api, telegram):
     assert sorted(w["username"] for w in data["winners"]) == sorted(w.username for w in result.winners)
     assert set(data["passed"].values()) <= {"unsubscribed"}
     # Ничего личного: имена только у победителей, остальные — анонимные билеты.
-    assert set(data) == {"title", "channel", "end_at", "closed_at", "winners_count", "tickets", "beacon", "winners", "passed"}
+    assert set(data) == {"title", "channel", "end_at", "closed_at", "winners_count", "tickets", "beacon", "winners", "passed",
+                         "swaps", "prizes"}
     assert all(set(w) == {"ticket", "username"} for w in data["winners"])
     assert all(re.fullmatch(r"[0-9a-f]{16}", t) for t in [*data["tickets"], *data["passed"]])
 
@@ -49,6 +50,8 @@ async def test_anyone_can_recompute(bot, api, telegram):
     assert after["passed"][old.ticket] == "replaced" and new.ticket in {w["ticket"] for w in after["winners"]}
     assert {w["ticket"] for w in after["winners"]} == set(recompute(after))
     assert after["tickets"] == data["tickets"] and after["beacon"] == data["beacon"]
+    assert data["swaps"] == [] and after["swaps"] == [[old.ticket, new.ticket]]
+    assert [w["ticket"] for w in after["winners"]][winners.index(old.ticket)] == new.ticket  # занял место прежнего
 
 
 async def test_deleting_data_keeps_the_protocol(bot, api):

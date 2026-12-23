@@ -10,6 +10,8 @@ from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiohttp import web
 
 from bot.config import settings
+from bot.web.admin_api import routes as admin_routes
+from bot.web.afisha_api import routes as afisha_routes
 from bot.web.api import routes as api_routes
 from bot.web.auth import auth_middleware
 from bot.web.join_api import routes as join_routes
@@ -79,6 +81,8 @@ def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     app.router.add_static("/app/", WEBAPP_DIR, show_index=False)
     app.add_routes(api_routes)
     app.add_routes(join_routes)
+    app.add_routes(afisha_routes)
+    app.add_routes(admin_routes)
     if dp is not None:
         SimpleRequestHandler(dp, bot, secret_token=webhook_secret()).register(app, path=WEBHOOK_PATH)
     return app

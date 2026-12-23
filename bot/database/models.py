@@ -22,7 +22,7 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-from bot.utils.time import ensure_utc, utcnow
+from bot.utils.time import DEFAULT_TZ, ensure_utc, utcnow
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -54,6 +54,7 @@ class Base(DeclarativeBase):
 
 
 class GiveawayStatus(StrEnum):
+    SCHEDULED = "scheduled"  # пост ещё не вышел, ждёт своего времени (services/planner.py)
     ACTIVE = "active"
     FINISHED = "finished"
     CANCELLED = "cancelled"
@@ -65,6 +66,21 @@ class Stage(StrEnum):
     DRAWING = "drawing"  # выбрать победителей
     POSTING = "posting"  # опубликовать итоги
     LETTERS = "letters"  # разослать личные сообщения
+
+
+class Listing(StrEnum):
+    """Место в афише (services/afisha.py): попасть туда можно только после проверки администратором."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class Delivery(StrEnum):
+    """Что сказал победитель о призе."""
+
+    YES = "yes"
+    NO = "no"
 
 
 class User(Base):
@@ -82,6 +98,8 @@ class User(Base):
 
     # Показали ли туториал при первом открытии приложения.
     tour_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Часовой пояс для постов и сообщений; пусто — московский.
+    tz: Mapped[str | None] = mapped_column(String(40))
 
     @property
     def has_active_premium(self) -> bool:
@@ -137,6 +155,30 @@ class Giveaway(Base):
     remind_before: Mapped[int | None] = mapped_column(Integer)  # минут до итогов
     reminded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     friends: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    secret_word: Mapped[str | None] = mapped_column(String(40))  # без него не вступить
+    word_hint: Mapped[str | None] = mapped_column(String(120))  # где его искать
+    codes: Mapped[list[str | None] | None] = mapped_column(JSON(none_as_null=True))  # промокоды по местам
+    # Пояс, в котором указано время в посте.
+    tz: Mapped[str] = mapped_column(String(40), default=DEFAULT_TZ, server_default=DEFAULT_TZ)
+    # Призы по местам. Если победителей больше, последний приз — для всех остальных мест.
+    prizes: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    # Сколько часов есть у победителя, чтобы нажать «Забираю!» (пусто — подтверждать не нужно).
+    claim_hours: Mapped[int | None] = mapped_column(Integer)
+    claim_rounds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # сколько раз приз переходил сам
+    # Счётчик замен: по нему видно, что список победителей уже поменял кто-то другой.
+    rerolls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Замены, о которых ещё не написали в канале: [[кто был, кто стал, 1 — если не забрал приз], …],
+    # и когда над этим в последний раз работали.
+    announce: Mapped[list[list[int]] | None] = mapped_column(JSON(none_as_null=True))
+    announce_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Картинка с итогами: рисовать ли её и вышли ли итоги картинкой.
+    card: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    results_photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Выход по расписанию и повтор: day | week | weeks2 | month.
+    publish_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    repeat: Mapped[str | None] = mapped_column(String(8))
+    # Афиша: pending | approved | rejected, пусто — организатор не просил.
+    listed: Mapped[str | None] = mapped_column(String(10), index=True)
     # Анализ: итоговые числа после удаления Visit и [проверено, осталось] подписчиков через неделю.
     insight: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     retention: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
@@ -172,6 +214,12 @@ class Participant(Base):
     notify_lang: Mapped[str | None] = mapped_column(String(8))
     invited_by: Mapped[int | None] = mapped_column(BigInteger)  # чья ссылка привела
     notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Для победителя: место, срок «Забираю!», когда забрал, получил ли приз на самом деле и когда об этом спросили.
+    place: Mapped[int | None] = mapped_column(Integer)
+    claim_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    delivery: Mapped[str | None] = mapped_column(String(8))
+    asked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class BonusTicket(Base):
@@ -200,9 +248,11 @@ class Draw(Base):
     randomness: Mapped[str | None] = mapped_column(String(64))
     signature: Mapped[str | None] = mapped_column(String(96))  # пусто — маяк не ответил, число придумал бот
     winners: Mapped[list[str]] = mapped_column(JSON, default=list)
-    # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced | again
-    # (again — ещё один билет человека, который уже был выбран).
+    # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced | silent | again
+    # (silent — не забрал приз вовремя, again — ещё один билет человека, который уже был выбран).
     passed: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    # Замены по порядку: [[прежний билет, новый билет], …]. Новый победитель занимает место прежнего.
+    swaps: Mapped[list[list[str]] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class PayStatus(StrEnum):
@@ -258,3 +308,30 @@ class BlockedJoin(Base):
     match_user_id: Mapped[int | None] = mapped_column(BigInteger)
     allowed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Report(Base):
+    """Жалоба участника на розыгрыш. Одна от человека."""
+
+    __tablename__ = "reports"
+    __table_args__ = (Index("ix_report_unique", "giveaway_id", "user_tg_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger)
+    reason: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ErrorNote(Base):
+    """Ошибка из лога для панели владельца. Одинаковые складываются в одну запись со счётчиком."""
+
+    __tablename__ = "error_notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)
+    source: Mapped[str] = mapped_column(String(80))
+    text: Mapped[str] = mapped_column(Text)
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    first_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)

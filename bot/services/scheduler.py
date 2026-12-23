@@ -1,37 +1,58 @@
 """Планировщик: автозавершение розыгрышей, выбор и переигровка победителей."""
 import asyncio
+import html
 import logging
 import random
 import secrets
-from collections.abc import AsyncIterator, Coroutine
+from collections.abc import AsyncIterator, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramNetworkError,
+)
 from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Draw, Giveaway, GiveawayStatus, Participant, Stage
+from bot.database.models import (
+    Channel,
+    Draw,
+    Giveaway,
+    GiveawayStatus,
+    Participant,
+    Stage,
+)
 from bot.i18n import t
-from bot.keyboards.inline import manage_link_kb
+from bot.keyboards.inline import claim_kb, manage_link_kb
 from bot.services import fairness
-from bot.services.billing import sync_transactions
+from bot.services.billing import release_credit, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
-    publish_reroll,
+    edit_results,
+    join_link,
+    prize_for,
     publish_results,
     render_post,
+    reply_in_channel,
+    reroll_text,
     resolve_channel_refs,
 )
 from bot.services.golden import send_reminders
 from bot.services.insight import update_insights
-from bot.services.notify import send_letter, send_result_letters
+from bot.services.notify import (
+    send_letter,
+    send_result_letters,
+    send_winner_letter,
+)
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
 from bot.utils.telegram import CAPTION_MAX_LEN, post_link, user_mention, visible_len
@@ -75,6 +96,22 @@ def schedule_finish(bot: Bot, giveaway: Giveaway, delay_seconds: float = 1.0) ->
     )
 
 
+def schedule_publish(bot: Bot, giveaway: Giveaway) -> None:
+    """Точный таймер выхода поста. Если он пропадёт (перезапуск), пост заметит ежеминутная проверка."""
+    assert giveaway.publish_at is not None
+    scheduler.add_job(
+        _launch, trigger="date", run_date=max(giveaway.publish_at, utcnow() + timedelta(seconds=1)),
+        id=f"giveaway_publish:{giveaway.id}", replace_existing=True, misfire_grace_time=None,
+        kwargs={"bot": bot, "giveaway_id": giveaway.id},
+    )
+
+
+async def _launch(bot: Bot, giveaway_id: int) -> None:
+    from bot.services import planner
+
+    await planner.launch(bot, giveaway_id)
+
+
 def unschedule(giveaway_id: int) -> None:
     try:
         scheduler.remove_job(_job_id(giveaway_id))
@@ -88,23 +125,22 @@ async def restore_jobs(bot: Bot) -> int:
     Задачи APScheduler живут в памяти, поэтому источник истины — БД: все
     розыгрыши в статусе active ставятся заново. Те, чьё время уже прошло
     (бот был выключен), завершаются сразу с разносом в 2 секунды, чтобы
-    не выстрелить пачкой запросов в Telegram. Розыгрыши без message_id
-    (сбой во время публикации) помечаются отменёнными.
+    не выстрелить пачкой запросов в Telegram.
     """
     restored = 0
     overdue = 0
     async with session_maker() as session:
         for giveaway in await crud.list_active_giveaways(session):
             if giveaway.message_id is None:
-                await crud.change_status(session, giveaway.id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED)
-                logger.warning("Giveaway #%s was never published, marked as cancelled", giveaway.id)
-                continue
+                continue  # публикуется прямо сейчас или сбой: разберётся drop_unpublished
             if giveaway.end_at <= utcnow():
                 overdue += 1
                 schedule_finish(bot, giveaway, delay_seconds=2.0 * overdue)
             else:
                 schedule_finish(bot, giveaway)
             restored += 1
+        for giveaway in await crud.list_scheduled(session):
+            schedule_publish(bot, giveaway)
     logger.info("Restored %s giveaway jobs (%s overdue)", restored, overdue)
     return restored
 
@@ -144,7 +180,7 @@ async def _walk(bot: Bot, giveaway: Giveaway, draw: Draw, count: int) -> tuple[l
     """
     assert draw.randomness
     done = {*draw.winners, *draw.passed}
-    chosen = [*draw.winners, *(ticket for ticket, reason in draw.passed.items() if reason == "replaced")]
+    chosen = [*draw.winners, *(ticket for ticket, reason in draw.passed.items() if reason in ("replaced", "silent"))]
     async with session_maker() as session:
         people = await crud.participants_by_tickets(session, giveaway.id, chosen)
     taken = {person.user_tg_id for person in people.values()}
@@ -190,7 +226,7 @@ async def _random_eligible(bot: Bot, giveaway: Giveaway) -> Participant | None:
     return None
 
 
-async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str, mood: str) -> None:
+async def notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int, lang: str, mood: str) -> None:
     try:
         if visible_len(text) <= CAPTION_MAX_LEN:
             await mascot.send(bot, owner_tg_id, mood, text, manage_link_kb(lang, giveaway_id))
@@ -200,10 +236,22 @@ async def _notify_owner(bot: Bot, owner_tg_id: int, text: str, giveaway_id: int,
         logger.warning("Cannot notify owner %s: %s", owner_tg_id, error)
 
 
-async def _channel_username(session: AsyncSession, giveaway: Giveaway) -> str | None:
+async def _channel(session: AsyncSession, giveaway: Giveaway) -> Channel | None:
     channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
-    channel = channels.get(giveaway.channel_id)
-    return channel.username if channel else None
+    return channels.get(giveaway.channel_id)
+
+
+def results_link(giveaway: Giveaway, channel: Channel | None) -> str:
+    assert giveaway.message_id is not None
+    return post_link(
+        giveaway.channel_id, giveaway.results_message_id or giveaway.message_id, channel.username if channel else None)
+
+
+def claim_deadline(giveaway: Giveaway) -> datetime | None:
+    """До какого времени новому победителю нужно нажать «Забираю!»."""
+    if not giveaway.claim_hours or not settings.public_url:  # подтверждение живёт в приложении
+        return None
+    return utcnow().replace(second=0, microsecond=0) + timedelta(hours=giveaway.claim_hours, minutes=1)
 
 
 @asynccontextmanager
@@ -270,30 +318,40 @@ async def _complete_steps(bot: Bot, giveaway_id: int) -> FinishResult | None:
         assert giveaway is not None
 
     async with session_maker() as session:
+        if giveaway.stage == Stage.POSTING and (until := claim_deadline(giveaway)):
+            await crud.start_claims(session, giveaway_id, until)
         winners = await crud.list_winners(session, giveaway_id)
         total = await crud.count_participants(session, giveaway_id)
-        username = await _channel_username(session, giveaway)
+        channel = await _channel(session, giveaway)
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
     result = FinishResult(giveaway, total, winners, giveaway.disqualified, post_updated=True)
 
     if giveaway.stage == Stage.POSTING:
-        result.post_updated, giveaway.results_message_id = await publish_results(
-            bot, giveaway, refs, username, winners, total
-        )
+        published = await publish_results(bot, giveaway, refs, channel, winners, total)
+        result.post_updated, giveaway.results_message_id = published.post_updated, published.message_id
         async with session_maker() as session:
             await crud.update_giveaway(
                 session, giveaway_id, stage=Stage.LETTERS, stage_at=utcnow(),
-                results_message_id=giveaway.results_message_id,
+                results_message_id=published.message_id, results_photo=published.photo,
             )
         logger.info("Giveaway #%s finished: participants=%s winners=%s disqualified=%s",
                     giveaway_id, total, len(winners), giveaway.disqualified)
-        await _notify_owner(bot, giveaway.owner_tg_id, _summary(result), giveaway.id, giveaway.lang or "ru",
+        await notify_owner(bot, giveaway.owner_tg_id, _summary(result), giveaway.id, giveaway.lang or "ru",
                             "win" if winners else "sad")
 
-    assert giveaway.message_id is not None
-    link = post_link(giveaway.channel_id, giveaway.results_message_id or giveaway.message_id, username)
-    _in_background(_send_letters(bot, giveaway_id, link))  # итоги в канале не ждут личных сообщений
+    _in_background(_send_letters(bot, giveaway_id, results_link(giveaway, channel)))  # итоги в канале не ждут писем
     return result
+
+
+def winners_list(giveaway: Giveaway, winners: Sequence[Participant]) -> str:
+    """«1. @имя — приз» для сообщений организатору."""
+    lang = giveaway.lang or "ru"
+    lines = []
+    for number, winner in enumerate(winners, start=1):
+        prize = prize_for(giveaway, winner.place or number)
+        lines.append(f"{winner.place or number}. {user_mention(winner.user_tg_id, winner.username, lang)}"
+                     + (f" — {html.escape(prize)}" if prize else ""))
+    return "\n".join(lines)
 
 
 def _summary(result: FinishResult) -> str:
@@ -301,11 +359,11 @@ def _summary(result: FinishResult) -> str:
     lang = giveaway.lang or "ru"
     text = t(
         lang, "finish.summary",
-        id=giveaway.id, time=fmt_dt(utcnow()), participants=result.participants, disqualified=result.disqualified,
-        winners="\n".join(
-            f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(result.winners, 1)
-        ) or t(lang, "finish.no_winners"),
+        id=giveaway.id, time=fmt_dt(utcnow(), giveaway.tz, lang), participants=result.participants,
+        disqualified=result.disqualified, winners=winners_list(giveaway, result.winners) or t(lang, "finish.no_winners"),
     )
+    if result.winners and result.winners[0].claim_until:
+        text += t(lang, "finish.claim", time=t(lang, f"claim.{giveaway.claim_hours}"))
     return text if result.post_updated else text + t(lang, "finish.post_not_updated")
 
 
@@ -337,20 +395,29 @@ async def resume_unfinished(bot: Bot) -> None:
         for giveaway_id in await crud.claim_unfinished(session, utcnow() - LEASE):
             logger.info("Resuming giveaway #%s", giveaway_id)
             _in_background(_complete(bot, giveaway_id))
-    try:
-        await send_reminders(bot)
-    except Exception:  # напоминание не должно мешать итогам
-        logger.exception("Cannot send reminders")
     async with session_maker() as session:
         # Таймер мог сработать, когда база была недоступна, — тогда розыгрыш остался активным.
         for giveaway in await crud.list_active_giveaways(session):
             if giveaway.message_id and giveaway.end_at < utcnow() - LEASE:
                 _in_background(finish_giveaway(bot, giveaway.id))
+    # Не вверху файла: они сами пользуются планировщиком.
+    from bot.services import planner, prizes
+
+    for name, work in (("plan", planner.publish_due), ("unpublished", planner.drop_unpublished),
+                       ("reminders", send_reminders), ("announcements", announce_missed), ("claims", prizes.expire_claims)):
+        try:
+            await work(bot)
+        except TelegramNetworkError as error:
+            logger.warning("Minute job (%s) is postponed: %s", name, error)
+        except Exception:  # одна неудача не мешает остальному
+            logger.exception("Minute job failed: %s", name)
 
 
 async def housekeeping(bot: Bot) -> None:
-    """Сверка оплат и анализ. Сбой одного не мешает другому; повторим при следующем запуске."""
-    for name, work in (("payments", sync_transactions), ("insights", update_insights)):
+    """Сверка оплат, анализ и вопросы победителям. Сбой одного не мешает другому; повторим при следующем запуске."""
+    from bot.services import prizes
+
+    for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery)):
         try:
             await work(bot)
         except TelegramNetworkError as error:
@@ -381,6 +448,12 @@ async def finish_now(bot: Bot, giveaway_id: int) -> FinishResult | None:
 
 async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
     async with session_maker() as session:
+        if await crud.change_status(session, giveaway_id, GiveawayStatus.SCHEDULED, GiveawayStatus.CANCELLED):
+            giveaway = await crud.get_giveaway(session, giveaway_id)
+            assert giveaway is not None
+            await release_credit(session, giveaway)  # поста не было — золотой пост возвращается владельцу
+            logger.info("Scheduled giveaway #%s cancelled by owner", giveaway_id)
+            return True
         if not await crud.change_status(session, giveaway_id, GiveawayStatus.ACTIVE, GiveawayStatus.CANCELLED):
             return False
         await crud.wipe_signals(session, giveaway_id)
@@ -394,59 +467,112 @@ async def cancel_giveaway(bot: Bot, giveaway_id: int) -> bool:
     return True
 
 
-async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Participant | None:
-    """Передаёт приз следующему подписанному участнику по той же очереди билетов.
+# ---------------------------------------------------------------- замена победителей
 
-    None — подходящих больше нет, ничего не меняется.
+
+async def replace_winners(
+    bot: Bot, giveaway_id: int, old_ids: Sequence[int], *, silent: bool = False
+) -> list[tuple[Participant, Participant]]:
+    """Передаёт призы следующим подписанным участникам по той же очереди билетов: [(прежний, новый), …].
+
+    Пар может быть меньше, чем просили, если подходящих участников больше нет: остальные победители не меняются.
+    silent — прежние не забрали приз вовремя. ValueError — менять нельзя (ключ причины).
     """
     async with session_maker() as session:
         giveaway = await crud.get_giveaway(session, giveaway_id)
         if giveaway is None or giveaway.status != GiveawayStatus.FINISHED or giveaway.is_drawing:
             raise ValueError("not_finished")
-        winners = await crud.list_winners(session, giveaway_id)
-        old_winner = next((w for w in winners if w.user_tg_id == old_winner_tg_id), None)
-        if old_winner is None:
+        olds = [w for w in await crud.list_winners(session, giveaway_id) if w.user_tg_id in set(old_ids)]
+        if len(olds) != len(set(old_ids)):
             raise ValueError("not_a_winner")
         draw = await crud.get_draw(session, giveaway_id)
 
-    new_winner: Participant | None
-    if draw is None:
-        new_winner = await _random_eligible(bot, giveaway)
+    if draw is None:  # розыгрыш подвела прежняя версия бота, без протокола
+        someone = await _random_eligible(bot, giveaway)
+        pairs = [(olds[0], someone)] if someone else []
     else:
-        picked, passed = await _walk(bot, giveaway, draw, 1)
-        new_winner = picked[0][0] if picked else None
-        if picked:
-            async with session_maker() as session:
-                holders = await crud.participants_by_tickets(session, giveaway_id, draw.winners)
-            old_ticket = next(ticket for ticket, p in holders.items() if p.user_tg_id == old_winner_tg_id)
-            draw.passed = {**draw.passed, **passed, old_ticket: "replaced"}
-            draw.winners = [picked[0][1] if ticket == old_ticket else ticket for ticket in draw.winners]
-    if new_winner is None:
-        return None
+        picked, passed = await _walk(bot, giveaway, draw, len(olds))
+        pairs = [(old, new) for old, (new, _) in zip(olds, picked, strict=False)]
+        async with session_maker() as session:
+            holders = await crud.participants_by_tickets(session, giveaway_id, draw.winners)
+        ticket_of = {person.user_tg_id: ticket for ticket, person in holders.items()}
+        swaps = [[ticket_of[old.user_tg_id], ticket] for (old, _), (_, ticket) in zip(pairs, picked, strict=False)]
+        new_of = {before: after for before, after in swaps}
+        draw.passed = {**draw.passed, **passed, **{before: "silent" if silent else "replaced" for before in new_of}}
+        draw.winners = [new_of.get(ticket, ticket) for ticket in draw.winners]
+        draw.swaps = [*(draw.swaps or []), *swaps]
+    if not pairs:
+        return []
 
+    codes = giveaway.codes
+    if codes:  # прежний победитель уже видел свой промокод: новому его не показываем
+        seen = {old.place for old, _ in pairs if old.claimed_at}
+        codes = [None if place in seen else code for place, code in enumerate(codes, start=1)]
     async with session_maker() as session:
-        await crud.replace_winner(session, giveaway_id, old_winner_tg_id, new_winner.user_tg_id, draw)
+        if not await crud.apply_swaps(
+            session, giveaway, pairs, draw, silent=silent, claim_until=claim_deadline(giveaway), codes=codes,
+        ):
+            raise ValueError("changed")
+    for old, new in pairs:
+        logger.info("Giveaway #%s: winner %s replaced by %s", giveaway_id, old.user_tg_id, new.user_tg_id)
+    try:
+        await announce_swaps(bot, giveaway_id)
+    except TelegramAPIError as error:  # замена уже записана, а рассказать о ней попробуем через пару минут
+        logger.warning("Cannot announce the new winners of giveaway #%s: %s", giveaway_id, error)
+    return pairs
+
+
+async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Participant | None:
+    """Организатор меняет одного победителя. None — подходящих больше нет, ничего не меняется."""
+    pairs = await replace_winners(bot, giveaway_id, [old_winner_tg_id])
+    return pairs[0][1] if pairs else None
+
+
+async def announce_swaps(bot: Bot, giveaway_id: int) -> None:
+    """Рассказывает о заменах: правит сообщение с итогами, пишет в канал и самим победителям."""
+    async with session_maker() as session:
+        giveaway = await crud.get_giveaway(session, giveaway_id)
+        if giveaway is None or not giveaway.announce:
+            return
         winners = await crud.list_winners(session, giveaway_id)
-        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
-
-        username = await _channel_username(session, giveaway)
         participants = await crud.count_participants(session, giveaway_id)
+        channel = await _channel(session, giveaway)
+        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+        people: dict[int, Participant] = {}
+        for user_id in {user_id for item in giveaway.announce for user_id in item[:2]}:
+            # Человек мог успеть удалить свои данные — тогда называем его просто участником.
+            people[user_id] = await crud.get_participant(session, giveaway_id, user_id) or Participant(
+                giveaway_id=giveaway_id, user_tg_id=user_id)
 
-    results_id = giveaway.results_message_id
-    if results_id:
-        await publish_reroll(bot, giveaway, old_winner, new_winner, winners, participants)
-    else:  # розыгрыш завершён прежней версией бота: итоги ещё внутри поста
+    if giveaway.results_message_id:
         try:
-            _, results_id = await publish_results(bot, giveaway, refs, username, winners, participants)
-        except TelegramAPIError as error:
-            logger.warning("Cannot publish results of giveaway #%s: %s", giveaway_id, error)
-        if results_id:
-            async with session_maker() as session:
-                await crud.update_giveaway(session, giveaway_id, results_message_id=results_id)
-    assert giveaway.message_id is not None
-    link = post_link(giveaway.channel_id, results_id or giveaway.message_id, username)
-    for person, mood, key in ((new_winner, "win", "letter.won"), (old_winner, "sad", "letter.replaced")):
-        if person.notify_lang:
-            _in_background(send_letter(bot, person.user_tg_id, person.notify_lang, mood, key, link))
-    logger.info("Giveaway #%s: winner %s replaced by %s", giveaway_id, old_winner_tg_id, new_winner.user_tg_id)
-    return new_winner
+            await edit_results(bot, giveaway, channel.title if channel else "", winners, participants, redraw=True)
+        except TelegramBadRequest as error:
+            logger.warning("Cannot edit the results of giveaway #%s: %s", giveaway_id, error.message)
+        for silent in (False, True):
+            pairs = [(people[old], people[new]) for old, new, quiet in giveaway.announce if bool(quiet) is silent]
+            if pairs:
+                markup = claim_kb(giveaway.lang or "ru", await join_link(bot, giveaway_id)) if giveaway.claim_hours else None
+                await reply_in_channel(bot, giveaway, reroll_text(giveaway, pairs, silent=silent), markup)
+    else:  # розыгрыш завершён прежней версией бота: итоги ещё внутри поста
+        published = await publish_results(bot, giveaway, refs, channel, winners, participants)
+        giveaway.results_message_id = published.message_id
+        async with session_maker() as session:
+            await crud.update_giveaway(
+                session, giveaway_id, results_message_id=published.message_id, results_photo=published.photo)
+    async with session_maker() as session:
+        await crud.announced(session, giveaway)
+    link = results_link(giveaway, channel)
+    for old, new, quiet in giveaway.announce:
+        _in_background(send_winner_letter(bot, giveaway, people[new], link))
+        if people[old].notify_lang:
+            key = "letter.missed" if quiet else "letter.replaced"
+            _in_background(send_letter(bot, old, people[old].notify_lang or "en", "sad", key, link=link))
+
+
+async def announce_missed(bot: Bot) -> None:
+    """Замены, о которых не вышло рассказать сразу: Telegram не ответил или бота перезапустили."""
+    async with session_maker() as session:
+        ids = await crud.giveaways_to_announce(session, utcnow() - LEASE)
+    for giveaway_id in ids:
+        await announce_swaps(bot, giveaway_id)

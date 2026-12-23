@@ -147,7 +147,8 @@ async def test_custom_button_and_friends_line(bot, api, telegram):
     button = post.reply_markup.inline_keyboard[0][0]
     assert status == 201 and (button.text, button.style) == ("Хочу худи! (0)", "success")
     assert "позови друга" in post.text and "klyaksaa_app" not in post.text
-    assert (await api("GET", f"/api/giveaways/{created['id']}"))[1]["options"] == {"bt": "Хочу худи!", "bs": "success", "rm": 60, "fr": True}
+    assert (await api("GET", f"/api/giveaways/{created['id']}"))[1]["options"] == {
+        "bt": "Хочу худи!", "bs": "success", "rm": 60, "fr": True, "kw": "", "kh": "", "cs": []}
     for bad in ({"bt": "x" * 25}, {"bs": "gold"}, {"rm": 5}, "text"):
         assert (await api("POST", "/api/giveaways", json={**form, "go": bad}))[0] == 400
 

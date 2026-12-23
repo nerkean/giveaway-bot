@@ -60,6 +60,28 @@ _ADDED_COLUMNS = [
     ("visits", "invited_by", "BIGINT"),
     ("giveaways", "retention_at", "TIMESTAMP WITH TIME ZONE"),
     ("participants", "notified", "BOOLEAN NOT NULL DEFAULT false"),
+    ("users", "tz", "VARCHAR(40)"),
+    ("giveaways", "tz", "VARCHAR(40) NOT NULL DEFAULT 'Europe/Moscow'"),
+    ("giveaways", "secret_word", "VARCHAR(40)"),
+    ("giveaways", "word_hint", "VARCHAR(120)"),
+    ("giveaways", "codes", "JSON"),
+    ("giveaways", "prizes", "JSON"),
+    ("giveaways", "claim_hours", "INTEGER"),
+    ("giveaways", "claim_rounds", "INTEGER NOT NULL DEFAULT 0"),
+    ("giveaways", "rerolls", "INTEGER NOT NULL DEFAULT 0"),
+    ("giveaways", "announce", "JSON"),
+    ("giveaways", "announce_at", "TIMESTAMP WITH TIME ZONE"),
+    ("giveaways", "card", "BOOLEAN NOT NULL DEFAULT true"),
+    ("giveaways", "results_photo", "BOOLEAN NOT NULL DEFAULT false"),
+    ("giveaways", "publish_at", "TIMESTAMP WITH TIME ZONE"),
+    ("giveaways", "repeat", "VARCHAR(8)"),
+    ("giveaways", "listed", "VARCHAR(10)"),
+    ("participants", "place", "INTEGER"),
+    ("participants", "claim_until", "TIMESTAMP WITH TIME ZONE"),
+    ("participants", "claimed_at", "TIMESTAMP WITH TIME ZONE"),
+    ("participants", "delivery", "VARCHAR(8)"),
+    ("participants", "asked_at", "TIMESTAMP WITH TIME ZONE"),
+    ("draws", "swaps", "JSON"),
 ]
 
 
@@ -70,6 +92,10 @@ def _add_missing_columns(conn: Connection) -> None:
         existing = {c["name"] for c in inspector.get_columns(table)}
         if column not in existing:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    # Индексы к новым колонкам: вместе с таблицей они создаются только в пустой базе.
+    for item in Base.metadata.sorted_tables:
+        for index in item.indexes:
+            index.create(conn, checkfirst=True)
 
 
 async def init_db() -> None:

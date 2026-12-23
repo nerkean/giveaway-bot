@@ -339,6 +339,7 @@ main { padding: 12px 18px 112px; max-width: 560px; margin: 0 auto; }
 .scene #cat { flex: none; pointer-events: auto; border-radius: 40px; -webkit-tap-highlight-color: transparent; }
 .scene [role="button"] { cursor: pointer; }
 .perch { position: relative; width: 128px; height: 116px; }
+.perch * { pointer-events: none; } /* гладить можно саму Кляксу, а хвост и лапы не закрывают кнопки под ней */
 .poke { animation: poke .45s var(--spring); }
 @keyframes poke { 35% { transform: scale(1.07, .92); } 70% { transform: scale(.97, 1.05); } }
 .dot { flex: none; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; }
@@ -468,7 +469,7 @@ a.hero:active { transform: scale(.985); }
 .menu button:active { background: var(--press); }
 .menu span { flex: 1; }
 .menu svg { flex: none; width: 22px; height: 22px; }
-.menu span + svg { width: 17px; height: 17px; opacity: .4; }
+.menu span + svg, .menu-value + svg { width: 17px; height: 17px; opacity: .4; }
 .menu .danger { color: var(--danger); }
 .sheet .menu { margin: 10px -16px 0; }
 .sheet h2 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -525,9 +526,6 @@ a.hero:active { transform: scale(.985); }
 .ticket-id small { font-size: 13px; color: var(--muted); }
 .ticket-id b { font-size: 14px; }
 .ticket .stamp { position: absolute; right: 16px; top: 14px; width: 58px; height: 58px; opacity: .13; transform: rotate(18deg); }
-.ticket.won { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.ticket.won small, .ticket.won .facts span { color: inherit; opacity: .75; }
-.ticket.won .splat2 { position: absolute; right: 6px; top: 4px; width: 150px; height: 150px; opacity: .1; }
 .proof { margin: 0 0 14px; }
 .big-new b { font: 400 36px/1 var(--display); letter-spacing: 0; }
 .dial .value { font-family: var(--display); }
@@ -590,7 +588,8 @@ a.hero:active { transform: scale(.985); }
 .switch[aria-checked="true"] i::after { transform: translateX(20px); }
 
 @media (max-width: 375px) { .dock button { font-size: 13.5px; gap: 5px; } .dock svg { width: 17px; height: 17px; } }
-@media (max-width: 350px) { .nav span:not(.decor) { font-size: 10px; letter-spacing: -.02em; } .hero-time { font-size: 34px; } .scene-say { font-size: 20px; } .perch { width: 112px; height: 102px; } .pagetitle { font-size: 25px; } .dock svg { display: none; } }
+@media (max-width: 350px) { .nav span:not(.decor) { font-size: 10px; letter-spacing: -.02em; } .hero-time { font-size: 34px; } .scene-say { font-size: 20px; } .perch { width: 112px; height: 102px; } .pagetitle { font-size: 25px; } .dock svg { display: none; } .quick .chip { font-size: 12.5px; letter-spacing: -.02em; } }
+@media (max-width: 370px) { .tab { padding-left: 7px; padding-right: 7px; } }
 
 .chanpick { display: flex; gap: 8px; margin: 0 -18px; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
 .toolbar { display: flex; justify-content: space-between; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--line); }

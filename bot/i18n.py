@@ -62,6 +62,17 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.participate": {"ru": "Участвовать ({count})", "en": "Join ({count})"},
     "kb.join_app": {"ru": "🎁 Участвовать", "en": "🎁 Join"},
     "kb.results": {"ru": "🐾 Проверить себя", "en": "🐾 Did I win?"},
+    "kb.claim": {"ru": "🎁 Забрать приз", "en": "🎁 Claim the prize"},
+    "kb.join_page": {"ru": "🐾 Открыть розыгрыш", "en": "🐾 Open the giveaway"},
+    "kb.open_giveaway": {"ru": "🐾 Открыть розыгрыш", "en": "🐾 Open the giveaway"},
+    "kb.got_yes": {"ru": "Да, приз у меня", "en": "Yes, I have it"},
+    "kb.got_no": {"ru": "Ещё нет", "en": "Not yet"},
+    "kb.review_yes": {"ru": "✅ В афишу", "en": "✅ Approve"},
+    "kb.review_no": {"ru": "❌ Отклонить", "en": "❌ Reject"},
+    "kb.panel": {"ru": "📊 Панель владельца", "en": "📊 Owner panel"},
+    "kb.afisha": {"ru": "🎪 Открыть афишу", "en": "🎪 Open the directory"},
+    "kb.publish_now": {"ru": "🚀 Опубликовать сейчас", "en": "🚀 Publish now"},
+    "kb.unschedule": {"ru": "❌ Убрать из расписания", "en": "❌ Remove from the schedule"},
     "kb.verify": {"ru": "🔍 Проверить честность", "en": "🔍 Check fairness"},
     "kb.publish": {"ru": "🚀 Опубликовать", "en": "🚀 Publish"},
     "kb.finish_now": {"ru": "🏁 Завершить сейчас", "en": "🏁 Finish now"},
@@ -278,18 +289,18 @@ TEXTS: dict[str, dict[str, str]] = {
     "create.step5": {
         "ru": (
             "<b>Шаг 5/6.</b> Когда тянем победителей?\n\n"
-            "Пришли дату и время <b>в UTC</b>: <code>ДД.ММ.ГГГГ ЧЧ:ММ</code>, например <code>{example}</code>. Или выбери вариант ниже.\n\n"
-            "Сейчас: {now}"
+            "Пришли дату и время: <code>ДД.ММ.ГГГГ ЧЧ:ММ</code>, например <code>{example}</code>. Или выбери вариант ниже.\n\n"
+            "Сейчас: {now}. Другой часовой пояс можно выбрать в приложении, в профиле."
         ),
         "en": (
             "<b>Step 5/6.</b> When do we draw the winners?\n\n"
-            "Send the date and time <b>in UTC</b>: <code>DD.MM.YYYY HH:MM</code>, e.g. <code>{example}</code>. Or pick an option below.\n\n"
-            "Now: {now}"
+            "Send the date and time: <code>DD.MM.YYYY HH:MM</code>, e.g. <code>{example}</code>. Or pick an option below.\n\n"
+            "Now: {now}. You can pick another time zone in the app, in your profile."
         ),
     },
     "create.date_invalid": {
-        "ru": "Не разобрала дату. Нужно вот так: <code>31.12.2026 18:00</code> (UTC).",
-        "en": "I can't read that date. It should look like this: <code>31.12.2026 18:00</code> (UTC).",
+        "ru": "Не разобрала дату. Нужно вот так: <code>31.12.2026 18:00</code>.",
+        "en": "I can't read that date. It should look like this: <code>31.12.2026 18:00</code>.",
     },
     "create.date_past": {
         "ru": "Это время уже прошло, а назад я не умею. Сейчас {now}.",
@@ -353,6 +364,33 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
     },
 
+    # ------------------------------------------------------------ расписание
+    "plan.past": {"ru": "Выход поста должен быть в будущем. Сейчас {now}.", "en": "The post must come out in the future. Now: {now}."},
+    "plan.too_far": {"ru": "Запланировать можно не дальше, чем на {days} день вперёд.", "en": "You can schedule up to {days} days ahead."},
+    "plan.end_first": {"ru": "Итоги получаются раньше публикации. Поправь время.", "en": "The results would come before the post. Fix the time."},
+    "plan.overlap": {
+        "ru": "Розыгрыш длиннее, чем пауза между повторами: новый начнётся раньше, чем закончится этот.",
+        "en": "The giveaway is longer than the pause between repeats: a new one would start before this one ends.",
+    },
+    "plan.golden": {"ru": "Выход по расписанию доступен в золотых розыгрышах.", "en": "Scheduling is available for golden giveaways."},
+    "plan.repeat_sub": {"ru": "Повтор работает с подпиской «Золотой месяц».", "en": "Repeating needs the Golden month subscription."},
+    "plan.no_channel": {"ru": "Канал больше не подключён.", "en": "The channel is no longer connected."},
+    "plan.no_sub": {"ru": "Подписка «Золотые чернила» закончилась, а серия работает только с ней.", "en": "The Golden Ink subscription has ended, and a series needs it."},
+    "plan.stuck": {
+        "ru": "Меня перезапустили прямо во время публикации. Проверь канал: если пост всё-таки вышел, удали его и создай розыгрыш заново.",
+        "en": "I was restarted right while publishing. Check the channel: if the post did come out, delete it and create the giveaway again.",
+    },
+    "plan.failed": {
+        "ru": "⚠️ <b>Розыгрыш не вышел</b>\n\n{title}\n\nПричина: {reason}",
+        "en": "⚠️ <b>The giveaway didn't come out</b>\n\n{title}\n\nReason: {reason}",
+    },
+    "plan.published": {
+        "ru": '🚀 <b>Розыгрыш вышел по расписанию</b>\n\n{title}\n<a href="{link}">Открыть пост</a>\n\nИтоги подведу {end}.',
+        "en": '🚀 <b>The scheduled giveaway is live</b>\n\n{title}\n<a href="{link}">Open the post</a>\n\nResults: {end}.',
+    },
+    "plan.next": {"ru": "Следующий в серии выйдет {at}.", "en": "The next one in the series comes out on {at}."},
+    "plan.new_codes": {"ru": "Промокоды одноразовые: добавь новые на его странице.", "en": "Promo codes are single-use: add new ones on its page."},
+
     # ------------------------------------------------------------ Mini App
     "wa.bad_data": {"ru": "Не смогла прочитать данные из конструктора.", "en": "I couldn't read the data from the builder."},
     "wa.outdated": {"ru": "Конструктор устарел. Открой его заново.", "en": "The builder is outdated. Please open it again."},
@@ -365,6 +403,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "В бесплатном режиме — не более {limit} каналов для подписки.",
         "en": "The free plan allows up to {limit} required channels.",
     },
+    "wa.prizes": {"ru": "Впиши приз для каждого места, до {max} символов.", "en": "Fill in a prize for every place, up to {max} characters."},
+    "wa.word": {"ru": "Кодовое слово — от 2 до 32 букв или цифр, подсказка — до 100 символов.", "en": "The code word needs 2 to 32 letters or digits, the hint up to 100 characters."},
+    "wa.codes": {"ru": "Промокодов не может быть больше, чем победителей, и каждый — до 300 символов.", "en": "There can't be more promo codes than winners, and each one is up to 300 characters."},
     "wa.empty_text": {"ru": "Текст поста пустой. Что разыгрываем-то?", "en": "The post is empty. So what's the prize?"},
     "wa.long_text": {"ru": "Текст длиннее {limit} символов.", "en": "The text is longer than {limit} characters."},
     "wa.bad_date": {"ru": "Неверная дата окончания.", "en": "Invalid end date."},
@@ -418,17 +459,17 @@ TEXTS: dict[str, dict[str, str]] = {
     "kb.premium": {"ru": "✨ Открыть «Золотые чернила»", "en": "✨ Open Golden Ink"},
     "pay.post_title": {"ru": "Золотой пост", "en": "Golden post"},
     "pay.post_text": {
-        "ru": "Один розыгрыш: билеты за друзей, своя кнопка, напоминание, сколько угодно каналов и подробный анализ.",
-        "en": "One giveaway: tickets for friends, your own button, a reminder, any number of channels and a deep analysis.",
+        "ru": "Один розыгрыш: билеты за друзей, кодовое слово, автовыдача промокодов, расписание, своя кнопка и подробный анализ.",
+        "en": "One giveaway: friend tickets, a code word, automatic promo codes, scheduling, your own button and a deep analysis.",
     },
     "pay.sub_title": {"ru": "Золотые чернила на месяц", "en": "Golden Ink for a month"},
     "pay.sub_text": {
-        "ru": "Все розыгрыши золотые, плюс общая статистика. Продлевается каждые 30 дней, отключить можно в любой момент.",
-        "en": "All your giveaways are golden, plus overall statistics. Renews every 30 days, cancel any time.",
+        "ru": "Все розыгрыши золотые, плюс серии по расписанию и общая статистика. Продлевается каждые 30 дней, отключить можно в любой момент.",
+        "en": "All your giveaways are golden, plus repeating series and overall statistics. Renews every 30 days, cancel any time.",
     },
     "pay.menu": {
-        "ru": "✨ <b>Золотые чернила</b>\n\nПревращают обычный розыгрыш в золотой:\n\n🎟 билеты за приглашённых друзей\n🎨 своя надпись и цвет кнопки\n⏰ напоминание в канале перед итогами\n📢 сколько угодно каналов, без моей подписи\n📈 подробный анализ и выгрузка участников\n\nОдин розыгрыш: <b>{post} ⭐</b>\nВсе розыгрыши месяца: <b>{sub} ⭐</b>",
-        "en": "✨ <b>Golden Ink</b>\n\nTurns a regular giveaway into a golden one:\n\n🎟 tickets for invited friends\n🎨 your own button text and colour\n⏰ a reminder in the channel before the results\n📢 any number of channels, no signature of mine\n📈 a deep analysis and participant export\n\nOne giveaway: <b>{post} ⭐</b>\nEvery giveaway for a month: <b>{sub} ⭐</b>",
+        "ru": "✨ <b>Золотые чернила</b>\n\nПревращают обычный розыгрыш в золотой:\n\n🎟 билеты за приглашённых друзей\n🔑 кодовое слово, спрятанное в твоём посте или видео\n🎁 промокоды победителям выдаю сама\n🗓 выход по расписанию и повтор каждую неделю\n🎨 своя надпись и цвет кнопки, напоминание перед итогами\n📢 сколько угодно каналов, без моей подписи\n📈 подробный анализ и выгрузка участников\n\nОдин розыгрыш: <b>{post} ⭐</b>\nВсе розыгрыши месяца: <b>{sub} ⭐</b>",
+        "en": "✨ <b>Golden Ink</b>\n\nTurns a regular giveaway into a golden one:\n\n🎟 tickets for invited friends\n🔑 a code word hidden in your post or video\n🎁 I hand promo codes to the winners myself\n🗓 scheduling and weekly repeats\n🎨 your own button text and colour, a reminder before the results\n📢 any number of channels, no signature of mine\n📈 a deep analysis and participant export\n\nOne giveaway: <b>{post} ⭐</b>\nEvery giveaway for a month: <b>{sub} ⭐</b>",
     },
     "pay.no_app": {"ru": "«Золотые чернила» пока недоступны: у бота не настроено приложение.", "en": "Golden Ink isn't available yet: the bot has no app configured."},
     "pay.thanks_post": {
@@ -466,7 +507,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "📈 <b>A week has passed</b>\n\nGiveaway: {title}\nNew subscriptions: <b>+{gained}</b>\nStill subscribed: <b>{stayed}%</b>",
     },
     "kb.insight": {"ru": "📈 Открыть анализ", "en": "📈 Open the analysis"},
-    "csv.header": {"ru": "ID|Username|Вступил (UTC)|Победитель|Привёл друзей|Билет", "en": "ID|Username|Joined (UTC)|Winner|Friends invited|Ticket"},
+    "csv.header": {"ru": "ID|Username|Вступил ({tz})|Место|Приз|Привёл друзей|Билет", "en": "ID|Username|Joined ({tz})|Place|Prize|Friends invited|Ticket"},
     "csv.yes": {"ru": "да", "en": "yes"},
     "csv.caption": {"ru": "Участники розыгрыша: {title}", "en": "Giveaway participants: {title}"},
     "left.h": {"ru": "{n} ч", "en": "{n} h"},
@@ -494,10 +535,16 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "📢 <b>Условие участия</b> — подписка на:\n{channels}",
         "en": "📢 <b>To join</b>, subscribe to:\n{channels}",
     },
-    "post.summary": {
-        "ru": "🏆 Победителей: <b>{winners}</b>\n⏰ Итоги: <b>{end}</b>",
-        "en": "🏆 Winners: <b>{winners}</b>\n⏰ Ends: <b>{end}</b>",
-    },
+    "post.winners": {"ru": "🏆 Победителей: <b>{winners}</b>", "en": "🏆 Winners: <b>{winners}</b>"},
+    "post.prizes": {"ru": "🏆 <b>Призы</b>\n{prizes}", "en": "🏆 <b>Prizes</b>\n{prizes}"},
+    "post.end": {"ru": "⏰ Итоги: <b>{end}</b>", "en": "⏰ Ends: <b>{end}</b>"},
+    "post.claim": {"ru": "🎁 Забрать приз нужно за {time}, иначе он перейдёт следующему", "en": "🎁 The prize must be claimed within {time}, or it goes to the next one"},
+    "post.word": {"ru": "🔑 <b>Кодовое слово:</b> {hint}", "en": "🔑 <b>Code word:</b> {hint}"},
+    "post.word_hint": {"ru": "ищи его в публикациях канала", "en": "look for it in the channel's posts"},
+    "claim.24": {"ru": "24 часа", "en": "24 hours"},
+    "claim.48": {"ru": "48 часов", "en": "48 hours"},
+    "claim.72": {"ru": "3 дня", "en": "3 days"},
+    "claim.168": {"ru": "7 дней", "en": "7 days"},
     "post.finished": {"ru": "✅ <b>Розыгрыш завершён!</b>", "en": "✅ <b>The giveaway is over!</b>"},
     "post.finished_link": {
         "ru": '✅ <b>Розыгрыш завершён!</b> <a href="{link}">Смотреть итоги</a>',
@@ -511,9 +558,31 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "🏆 <b>Итоги розыгрыша</b>\n\nПобедители:\n{winners}\n\nУчаствовало: <b>{participants}</b>. Поздравляем!",
         "en": "🏆 <b>Giveaway results</b>\n\nThe winners:\n{winners}\n\nParticipants: <b>{participants}</b>. Congratulations!",
     },
+    "card.results": {"ru": "Итоги розыгрыша", "en": "Giveaway results"},
+    "card.one": {"ru": "Победитель", "en": "The winner"},
+    "card.many": {"ru": "Победители", "en": "The winners"},
+    "card.people": {"ru": "участвовало {n}", "en": "{n} took part"},
+    "card.more": {"ru": "и ещё {n}", "en": "and {n} more"},
+    "card.noname": {"ru": "участник …{tail}", "en": "participant …{tail}"},
     "results.nobody": {
         "ru": "🏁 <b>Розыгрыш завершён</b>\n\nПобедителей нет: условия не выполнил ни один участник.",
         "en": "🏁 <b>The giveaway is over</b>\n\nNo winners: no participant met the conditions.",
+    },
+    "results.claim": {
+        "ru": "🎁 Забрать приз нужно до <b>{until}</b> кнопкой ниже, потом он перейдёт следующему.",
+        "en": "🎁 Claim the prize with the button below by <b>{until}</b>, then it goes to the next one.",
+    },
+    "results.claim_some": {"ru": "🎁 Забрать приз можно кнопкой ниже.", "en": "🎁 Claim the prize with the button below."},
+    "results.all_claimed": {"ru": "🎉 Все призы забрали.", "en": "🎉 All prizes are claimed."},
+    "results.claim_new": {"ru": "🎁 Забрать приз нужно до <b>{until}</b>.", "en": "🎁 The prize must be claimed by <b>{until}</b>."},
+    "results.reroll_many": {"ru": "🔄 <b>Замена победителей</b>\n\n{list}\n\nПоздравляем!", "en": "🔄 <b>Winners replaced</b>\n\n{list}\n\nCongratulations!"},
+    "results.silent": {
+        "ru": "⏰ <b>Приз переходит дальше</b>\n\nЕго не забрали вовремя, поэтому вместо {old} побеждает {new}. Поздравляем!",
+        "en": "⏰ <b>The prize moves on</b>\n\nIt wasn't claimed in time, so {new} wins instead of {old}. Congratulations!",
+    },
+    "results.silent_many": {
+        "ru": "⏰ <b>Призы переходят дальше</b>\n\nИх не забрали вовремя:\n{list}\n\nПоздравляем новых победителей!",
+        "en": "⏰ <b>The prizes move on</b>\n\nThey weren't claimed in time:\n{list}\n\nCongratulations to the new winners!",
     },
     "results.reroll": {
         "ru": "🔄 <b>Замена победителя</b>\n\nВместо {old} приз получает {new}. Поздравляем!",
@@ -523,9 +592,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Договорились! Как только подведу итоги, сразу напишу тебе сюда.",
         "en": "Deal! I'll message you here as soon as the results are in.",
     },
-    "letter.won": {
-        "ru": 'Мяу-у-у! Ты победил! 🏆\n\nВот <a href="{link}">итоги</a>. Организатор свяжется с тобой, а можешь написать ему и сам.',
-        "en": 'Meow! You won! 🏆\n\nHere are the <a href="{link}">results</a>. The organizer will contact you, or you can write to them first.',
+    "letter.won": {"ru": "Мяу-у-у! Ты победил! 🏆", "en": "Meow! You won! 🏆"},
+    "letter.prize": {"ru": "Твой приз: <b>{prize}</b>", "en": "Your prize: <b>{prize}</b>"},
+    "letter.claim": {
+        "ru": "Забери его до <b>{until}</b>: жми кнопку ниже. Не успеешь — приз перейдёт следующему.",
+        "en": "Claim it by <b>{until}</b> with the button below. If you don't, it goes to the next one.",
+    },
+    "letter.code": {"ru": "Он уже ждёт тебя в приложении, жми кнопку ниже.", "en": "It's already waiting for you in the app, tap the button below."},
+    "letter.contact": {"ru": "Организатор свяжется с тобой, а можешь написать ему и сам.", "en": "The organizer will contact you, or you can write to them first."},
+    "letter.link": {"ru": '<a href="{link}">Итоги розыгрыша</a>', "en": '<a href="{link}">Giveaway results</a>'},
+    "letter.missed": {
+        "ru": 'Приз ждал тебя, но время вышло, и он перешёл другому участнику. Очень жаль!\n\n<a href="{link}">Итоги розыгрыша</a>',
+        "en": 'The prize was waiting for you, but time ran out and it went to another participant. So sorry!\n\n<a href="{link}">Giveaway results</a>',
     },
     "letter.lost": {
         "ru": 'Итоги готовы, и в этот раз не ты. Лапа на удачу в следующий раз!\n\n<a href="{link}">Посмотреть, кто победил</a>',
@@ -539,6 +617,56 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Не могу тебе написать. Разреши мне сообщения или напиши боту /start.",
         "en": "I can't message you. Allow messages from me or send the bot /start.",
     },
+    # ------------------------------------------------------------ «Забираю!» и вручение приза
+    "claim.taken": {
+        "ru": "🎁 {name} забирает приз{prize}. Напиши победителю, если он не написал первым.",
+        "en": "🎁 {name} claims the prize{prize}. Write to the winner if they haven't written first.",
+    },
+    "claim.taken_code": {"ru": "🎁 {name} забирает приз{prize}. Промокод я уже показала, делать ничего не нужно.", "en": "🎁 {name} claims the prize{prize}. I've shown the promo code already, nothing to do."},
+    "claim.all_taken": {"ru": "🎉 Все победители забрали призы.", "en": "🎉 Every winner has claimed the prize."},
+    "claim.passed": {
+        "ru": "⏰ <b>Приз не забрали вовремя</b>\n{old}\n\nПо той же очереди вытянула дальше:\n{new}\n\nНа «Забираю!» есть {time}.",
+        "en": "⏰ <b>Not claimed in time</b>\n{old}\n\nI went on down the same queue:\n{new}\n\nThey have {time} to claim.",
+    },
+    "claim.left": {
+        "ru": "🙀 <b>Приз так и не забрали</b>\n{names}\n\nДальше сама не передаю: победитель ещё может забрать приз без срока. Заменить его можно на странице розыгрыша.",
+        "en": "🙀 <b>Still not claimed</b>\n{names}\n\nI won't pass it on by myself any more: the winner can still claim it with no deadline. You can replace them on the giveaway page.",
+    },
+    "delivery.ask": {
+        "ru": "Недавно ты победил в розыгрыше «{title}». Приз уже у тебя?\n\nОтвет увидят будущие участники: так понятно, кому из организаторов можно верить.",
+        "en": "You recently won the giveaway “{title}”. Do you have the prize yet?\n\nFuture participants will see the answer: it shows which organizers can be trusted.",
+    },
+    "delivery.yes": {"ru": "Мур! Рада за тебя. Записала, что приз вручён.", "en": "Purr! Happy for you. I've noted that the prize arrived."},
+    "delivery.no": {"ru": "Поняла. Напомню организатору. Когда приз придёт, отметь это на странице розыгрыша.", "en": "Got it. I'll remind the organizer. When it arrives, mark it on the giveaway page."},
+    "delivery.missing": {
+        "ru": "📦 {name} пишет, что ещё не получил приз.\nРозыгрыш: {title}\n\nСвяжись с победителем: от этого зависит твоя репутация у будущих участников.",
+        "en": "📦 {name} says the prize hasn't arrived yet.\nGiveaway: {title}\n\nContact the winner: your reputation with future participants depends on it.",
+    },
+
+    # ------------------------------------------------------------ афиша
+    "afisha.open": {"ru": "Мяу! В афише собраны розыгрыши, которые идут прямо сейчас. Каждый я показала модератору.", "en": "Meow! The directory lists giveaways running right now. A moderator has checked every one."},
+    "afisha.review_new": {
+        "ru": '🎪 <b>Просится в афишу</b>\n\n<blockquote expandable>{text}</blockquote>\nКанал: <a href="{link}">{channel}</a>\nОрганизатор: {owner}\nРанее: розыгрышей {held}, призов подтверждено {got} из {prizes}',
+        "en": '🎪 <b>Wants into the directory</b>\n\n<blockquote expandable>{text}</blockquote>\nChannel: <a href="{link}">{channel}</a>\nOrganizer: {owner}\nBefore: {held} giveaways, {got} of {prizes} prizes confirmed',
+    },
+    "afisha.review_edited": {
+        "ru": '✏️ <b>Текст изменили после проверки</b>\n\n<blockquote expandable>{text}</blockquote>\nКанал: <a href="{link}">{channel}</a>\nОрганизатор: {owner}\nПока ты не решишь, в афише его нет.',
+        "en": '✏️ <b>The text was edited after approval</b>\n\n<blockquote expandable>{text}</blockquote>\nChannel: <a href="{link}">{channel}</a>\nOrganizer: {owner}\nIt stays out of the directory until you decide.',
+    },
+    "afisha.review_reported": {
+        "ru": '🚩 <b>Жалобы: {reports}</b>\n\n<blockquote expandable>{text}</blockquote>\nКанал: <a href="{link}">{channel}</a>\nОрганизатор: {owner}\nРанее: розыгрышей {held}, призов подтверждено {got} из {prizes}',
+        "en": '🚩 <b>Reports: {reports}</b>\n\n<blockquote expandable>{text}</blockquote>\nChannel: <a href="{link}">{channel}</a>\nOrganizer: {owner}\nBefore: {held} giveaways, {got} of {prizes} prizes confirmed',
+    },
+    "afisha.approved": {"ru": "🎪 Твой розыгрыш в афише!\n\n{title}\n\nТеперь его увидят и те, кто ещё не знает о канале.", "en": "🎪 Your giveaway is in the directory!\n\n{title}\n\nNow people who don't know your channel yet will see it."},
+    "afisha.rejected": {"ru": "Модератор не добавил розыгрыш в афишу:\n\n{title}\n\nВ канале он идёт как обычно.", "en": "The moderator didn't add this giveaway to the directory:\n\n{title}\n\nIt keeps running in the channel as usual."},
+    "afisha.too_late": {"ru": "Решать уже нечего: розыгрыш закончился или его убрали.", "en": "Nothing to decide: the giveaway has ended or was withdrawn."},
+    "afisha.done_yes": {"ru": "✅ Теперь в афише", "en": "✅ Now in the directory"},
+    "afisha.done_no": {"ru": "❌ Отклонено", "en": "❌ Rejected"},
+    "afisha.closed": {"ru": "В афишу берём только открытые каналы.", "en": "Only public channels can be listed."},
+    "afisha.asked": {"ru": "Этот розыгрыш уже проверяли или он ещё на проверке.", "en": "This giveaway has been reviewed already or is still in review."},
+    "report.thanks": {"ru": "Спасибо, передала модератору.", "en": "Thanks, I've told the moderator."},
+    "report.twice": {"ru": "Твоя жалоба на этот розыгрыш уже у модератора.", "en": "The moderator already has your report on this giveaway."},
+
     "post.cancelled": {"ru": "❌ <b>Розыгрыш отменён организатором.</b>", "en": "❌ <b>The giveaway was cancelled by the organizer.</b>"},
     "post.signature": {"ru": "<i>Розыгрыш создан через @{bot}</i>", "en": "<i>Giveaway made with @{bot}</i>"},
 
@@ -584,6 +712,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Another account seems to be taking part from this device already. One person, one entry. If this is a mistake, contact the organizer.",
     },
     "join.blocked_owner": {"ru": "Организатор исключил тебя из этого розыгрыша.", "en": "The organizer removed you from this giveaway."},
+    "join.wrong_word": {"ru": "Это не то слово. Поищи ещё, подсказка в посте.", "en": "That's not the word. Keep looking, the hint is in the post."},
+    "join.claim_late": {"ru": "Время вышло, или приз уже перешёл другому. Обнови страницу.", "en": "Time is up, or the prize has gone to someone else. Refresh the page."},
     "join.wrong_cat": {"ru": "Это не та Клякса. Попробуй ещё раз.", "en": "That's not the right Klyaksa. Try again."},
     "join.too_many": {"ru": "Слишком много попыток. Вернись минут через десять.", "en": "Too many attempts. Come back in about ten minutes."},
     "join.ok": {"ru": "Записала! Держу лапки за тебя.", "en": "You're in! Paws crossed for you."},
@@ -608,6 +738,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "{winners}"
         ),
     },
+    "finish.claim": {"ru": "\n\nПризы нужно забрать за {time}. Кто не успеет, того я заменю сама.", "en": "\n\nPrizes must be claimed within {time}. I'll replace anyone who misses it."},
     "finish.post_not_updated": {
         "ru": (
             "\n\n"
@@ -620,6 +751,10 @@ TEXTS: dict[str, dict[str, str]] = {
     },
 
     # ------------------------------------------------------------ управление
+    "manage.status_scheduled": {"ru": "🕒 ждёт публикации", "en": "🕒 scheduled"},
+    "manage.publish_at": {"ru": "Выйдет: <b>{at}</b>", "en": "Comes out: <b>{at}</b>"},
+    "manage.ask_publish": {"ru": "Опубликовать прямо сейчас, не дожидаясь срока?", "en": "Publish right now, without waiting?"},
+    "manage.ask_unschedule": {"ru": "Убрать из расписания? В канале он не появится, а золотой пост вернётся тебе.", "en": "Remove it from the schedule? It won't appear in the channel, and a golden post comes back to you."},
     "manage.status_active": {"ru": "🟢 активен", "en": "🟢 active"},
     "manage.status_finished": {"ru": "🏁 завершён", "en": "🏁 finished"},
     "manage.status_cancelled": {"ru": "❌ отменён", "en": "❌ cancelled"},
@@ -669,6 +804,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "manage.err_not_finished": {"ru": "Розыгрыш не завершён", "en": "The giveaway hasn't finished"},
     "manage.err_not_a_winner": {"ru": "Этот пользователь не является победителем", "en": "This user is not a winner"},
+    "manage.err_changed": {"ru": "Победители только что изменились. Обнови страницу и посмотри ещё раз.", "en": "The winners have just changed. Refresh the page and look again."},
     "manage.no_candidates": {
         "ru": "Заменить не на кого: подходящих участников не осталось.",
         "en": "There's nobody to swap in: no eligible participants left.",

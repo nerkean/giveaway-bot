@@ -22,14 +22,17 @@ from bot.keyboards.callbacks import (
     BroadcastCb,
     ChannelCb,
     CreateCb,
+    GotCb,
     JoinCb,
     ManageCb,
     MenuCb,
+    ReviewCb,
 )
 
 QUICK_END_HOURS: tuple[tuple[str, int], ...] = (("kb.plus_1h", 1), ("kb.plus_24h", 24), ("kb.plus_3d", 72))
 
 STATUS_ICONS = {
+    GiveawayStatus.SCHEDULED: "🕒",
     GiveawayStatus.ACTIVE: "🟢",
     GiveawayStatus.FINISHED: "🏁",
     GiveawayStatus.CANCELLED: "❌",
@@ -53,6 +56,8 @@ def main_menu_kb(lang: str, is_admin: bool) -> InlineKeyboardMarkup:
     kb.button(text=t(lang, "kb.my_giveaways"), callback_data=MenuCb(action="my"))
     kb.button(text=t(lang, "kb.my_channels"), callback_data=MenuCb(action="channels"))
     if is_admin:
+        if url := app_url("?p=admin"):
+            kb.button(text=t(lang, "kb.panel"), web_app=WebAppInfo(url=url))
         kb.button(text=t(lang, "kb.broadcast"), callback_data=MenuCb(action="broadcast"))
     kb.adjust(1)
     return kb.as_markup()
@@ -179,6 +184,10 @@ def join_app_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
+def afisha_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "kb.afisha"), web_app=WebAppInfo(url=url))]])
+
+
 def open_app_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.open_builder"), web_app=WebAppInfo(url=url))
@@ -233,10 +242,10 @@ def end_time_kb(lang: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def preview_post_kb(lang: str) -> InlineKeyboardMarkup:
-    kb = InlineKeyboardBuilder()
-    kb.button(text=t(lang, "kb.participate", count=0), callback_data=CreateCb(action="noop"))
-    return kb.as_markup()
+def preview_post_kb(lang: str, text: str | None = None, style: str | None = None) -> InlineKeyboardMarkup:
+    caption = f"{text} (0)" if text else t(lang, "kb.participate", count=0)
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=caption, style=style, callback_data=CreateCb(action="noop").pack())]])
 
 
 def confirm_publish_kb(lang: str) -> InlineKeyboardMarkup:
@@ -259,12 +268,24 @@ def participate_kb(
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=caption, style=style, **action)]])
 
 
-def insight_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup | None:
+def insight_kb(lang: str, giveaway_id: int, key: str = "kb.insight") -> InlineKeyboardMarkup | None:
+    """Открыть страницу розыгрыша в приложении."""
     url = app_url(f"?p=g{giveaway_id}")
     if not url:
         return None
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-        text=t(lang, "kb.insight"), web_app=WebAppInfo(url=url))]])
+        text=t(lang, key), web_app=WebAppInfo(url=url))]])
+
+
+def review_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup:
+    """Решение администратора об афише."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.review_yes"), callback_data=ReviewCb(giveaway_id=giveaway_id, ok=True))
+    kb.button(text=t(lang, "kb.review_no"), callback_data=ReviewCb(giveaway_id=giveaway_id, ok=False))
+    if url := app_url("?p=admin"):
+        kb.button(text=t(lang, "kb.panel"), web_app=WebAppInfo(url=url))
+    kb.adjust(2, 1)
+    return kb.as_markup()
 
 
 def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:
@@ -280,12 +301,34 @@ def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def results_kb(lang: str, url: str, verify_url: str | None) -> InlineKeyboardMarkup:
+def results_kb(lang: str, url: str, verify_url: str | None, *, claim: bool = False) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    kb.button(text=t(lang, "kb.results"), url=url)
+    kb.button(text=t(lang, "kb.claim" if claim else "kb.results"), url=url)
     if verify_url:
         kb.button(text=t(lang, "kb.verify"), url=verify_url)
     kb.adjust(1)
+    return kb.as_markup()
+
+
+def claim_kb(lang: str, url: str) -> InlineKeyboardMarkup:
+    """Кнопка под сообщением в канале: победитель открывает приложение и забирает приз."""
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "kb.claim"), url=url)]])
+
+
+def winner_kb(lang: str, code: str, *, claim: bool) -> InlineKeyboardMarkup | None:
+    """То же в личном сообщении."""
+    url = app_url(f"?p=j_{code}")
+    if not url:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "kb.claim" if claim else "kb.join_page"), web_app=WebAppInfo(url=url))]])
+
+
+def delivery_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.got_yes"), callback_data=GotCb(giveaway_id=giveaway_id, ok=True))
+    kb.button(text=t(lang, "kb.got_no"), callback_data=GotCb(giveaway_id=giveaway_id, ok=False))
+    kb.adjust(2)
     return kb.as_markup()
 
 
@@ -308,7 +351,10 @@ def giveaways_list_kb(lang: str, giveaways: Sequence[Giveaway]) -> InlineKeyboar
 
 def giveaway_manage_kb(lang: str, giveaway: Giveaway, has_winners: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    if giveaway.status == GiveawayStatus.ACTIVE:
+    if giveaway.status == GiveawayStatus.SCHEDULED:
+        kb.button(text=t(lang, "kb.publish_now"), callback_data=ManageCb(action="publish_ask", giveaway_id=giveaway.id))
+        kb.button(text=t(lang, "kb.unschedule"), callback_data=ManageCb(action="cancel_ask", giveaway_id=giveaway.id))
+    elif giveaway.status == GiveawayStatus.ACTIVE:
         kb.button(text=t(lang, "kb.finish_now"), callback_data=ManageCb(action="finish_ask", giveaway_id=giveaway.id))
         kb.button(text=t(lang, "kb.cancel_giveaway"), callback_data=ManageCb(action="cancel_ask", giveaway_id=giveaway.id))
     elif giveaway.status == GiveawayStatus.FINISHED and has_winners:

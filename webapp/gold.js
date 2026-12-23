@@ -5,19 +5,18 @@ window.KlyaksaGold = (x) => {
   const { $, esc, ICON, decor, LANG } = x;
   const RU = LANG === "ru", loc = RU ? "ru-RU" : "en-GB";
   const G = RU ? {
-    name: "Золотые чернила", lead: "Тот же розыгрыш, только он сам зовёт людей и показывает, кто остался с тобой.",
+    name: "Золотые чернила", lead: "Тот же розыгрыш, только он сам выходит вовремя, зовёт людей, раздаёт промокоды и показывает, кто остался с тобой.",
     side: ["Обычный", "Золотой"], d_channel: "Котики и Ко", d_text: "Разыгрываем худи с Кляксой!", d_cond: ["Подписка на 2 канала", "Подписка на 6 каналов"], d_friends: "Позови друга и получи ещё один билет", d_sign: "Розыгрыш создан через @klyaksaa_app", d_btn: ["Участвовать (128)", "Хочу худи! (128)"], d_remind: "Скоро итоги! Осталось 1 ч",
-    choose: "Выбери, сколько залить", post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Каждый розыгрыш золотой, плюс общая статистика", best: (n) => `по цене ${n} постов`,
+    choose: "Выбери, сколько залить", post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Все розыгрыши золотые, повторы и общая статистика", best: (n) => `по цене ${n} постов`,
     buy_post: (n) => `Золотой пост · ${n} ⭐`, buy_sub: (n) => `Золотой месяц · ${n} ⭐`,
     perks: "Что превращается в золото",
-    p: { friends: ["Билеты за друзей", "Участник зовёт друзей по своей ссылке и получает до пяти лишних билетов. Розыгрыш растёт сам."], button: ["Своя кнопка", "Любая надпись и цвет вместо «Участвовать»"], remind: ["Напоминание", "За час или за сутки, ответом на твой пост"], channels: ["Каналы без лимита", "Собирай общий розыгрыш с партнёрами"], sign: ["Без моей подписи", "В посте только ты"], insight: ["Глубокий анализ", "Не просто цифры, а выводы: что сработало и что исправить."], table: ["Таблица участников", "Файлом в чат, откроется в Excel"], stats: ["Общая статистика", "Все розыгрыши вместе и самые верные участники"] },
-    in_sub: "в подписке", chips: ["кто остался через день, неделю и месяц", "сколько стоил подписчик", "лучший день и час", "откуда аудитория", "кто привёл больше друзей", "сравнение с прошлыми"], sample: "пример",
-    faq: [["Когда спишутся звёзды?", "Сразу при покупке, один раз. Месяц продлевается сам каждые 30 дней, отключить продление можно здесь же."], ["А если пост не выйдет?", "Золотой пост останется у тебя. Его можно использовать снова или вернуть звёзды одной кнопкой."], ["Можно позолотить уже вышедший розыгрыш?", "Да. Открой его вкладку «Анализ»: появится статистика и исчезнет моя подпись. Кнопку, напоминание и билеты за друзей настраивают при создании."], ["Билеты за друзей — это честно?", "Да. Каждый билет участвует в розыгрыше на равных, их видно на странице проверки, а приз один человек получит только один."]],
-    free: "Защита от твинков и проверка честности остаются бесплатными для всех.",
+    p: { friends: ["Билеты за друзей", "Участник зовёт друзей по своей ссылке и получает до пяти лишних билетов. Розыгрыш растёт сам."], word: ["Кодовое слово", "Вступит тот, кто досмотрел видео или дочитал пост"], codes: ["Промокоды сами", "Победитель нажал «Забираю!» и сразу получил код"], plan: ["Выход по расписанию", "Подготовь розыгрыш днём, а выйдет он в лучший час. Можно на месяц вперёд."], again: ["Повторы", "Розыгрыш каждую пятницу, без твоего участия"], button: ["Своя кнопка", "Любая надпись и цвет вместо «Участвовать»"], remind: ["Напоминание", "За час или за сутки, ответом на твой пост"], channels: ["Каналы без лимита", "Собирай общий розыгрыш с партнёрами"], sign: ["Без моей подписи", "Ни в посте, ни на золотой картинке с итогами"], top: ["Первым в афише", "Золотые розыгрыши стоят выше остальных"], insight: ["Глубокий анализ", "Не просто цифры, а выводы: что сработало и что исправить."], table: ["Таблица участников", "Файлом в чат, откроется в Excel"], stats: ["Общая статистика", "Все розыгрыши вместе и самые верные участники"] },
+    in_sub: "в подписке", chips: ["кто остался через день, неделю и месяц", "сколько стоил подписчик", "лучший день и час", "откуда аудитория", "кто привёл больше друзей", "сравнение с прошлыми"], sample: "пример", a_days: ["пт", "18:00"],
+    faq: [["Когда спишутся звёзды?", "Сразу при покупке, один раз. Месяц продлевается сам каждые 30 дней, отключить продление можно здесь же."], ["А если пост не выйдет?", "Золотой пост останется у тебя. Его можно использовать снова или вернуть звёзды одной кнопкой."], ["Можно позолотить уже вышедший розыгрыш?", "Да. Открой его вкладку «Анализ»: появится статистика и исчезнет моя подпись. Кнопку, расписание, кодовое слово, напоминание и билеты за друзей настраивают при создании."], ["А если передумаю после того, как запланирую?", "Убери розыгрыш из расписания, и золотой пост вернётся к тебе. Звёзды за него можно вернуть."], ["Билеты за друзей — это честно?", "Да. Каждый билет участвует в розыгрыше на равных, их видно на странице проверки, а приз один человек получит только один."]],
+    free: "Защита от твинков, проверка честности, призы по местам и «Забираю!» остаются бесплатными для всех.",
     on: "Чернила льются", until: (d) => `до ${d}`, renews: "Продлятся сами", norenew: "Продление отключено", off: "Отключить продление", back_on: "Включить продление", off_ask: "Отключить продление? Оплаченные дни останутся.",
     have: (n) => n > 1 ? `Золотых постов: ${n}` : "Золотой пост готов", have_t: "Он сработает, когда опубликуешь розыгрыш", make: "Создать золотой розыгрыш", stats_open: "Общая статистика", stats_t: "Все твои розыгрыши вместе",
     history: "Покупки", kind: { post: "Золотой пост", sub: "Золотой месяц" }, status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, refund: "Вернуть", refund_ask: "Вернуть звёзды за неиспользованный золотой пост?", refunded: "Звёзды возвращены", terms: "Условия и возврат", yours: "Золото твоё!",
-    o_title: "Настройки золотого поста", o_btn: "Надпись на кнопке", o_btn_ph: "Участвовать", o_color: "Цвет кнопки", colors: { "": "Обычный", primary: "Синий", success: "Зелёный", danger: "Красный" }, o_remind: "Напомнить в канале", reminds: { 0: "Не надо", 60: "За час", 1440: "За сутки" }, o_friends: "Билеты за друзей", o_friends_t: "До пяти лишних билетов каждому, кто приведёт друзей",
     t_locked: "Открой золотой анализ", t_locked_t: "Кто пришёл, кто остался и что сделать лучше в следующий раз.", open: (n) => `Открыть за ${n} ⭐`, open_have: "Открыть золотым постом", open_sub: "Открыть анализ",
     sum: "Главное", few: "Пока мало данных для выводов. Загляни, когда наберётся хотя бы десяток участников.",
     s_stay_hi: (p) => `${p}% новых подписчиков остались. Приз привёл твоих людей.`, s_stay_lo: (p) => `Осталось ${p}% новых подписчиков. Попробуй приз, который интересен только твоей аудитории.`, s_time: (d, h) => `Больше всего вступлений: ${d}, ${h}. Публикуй следующий розыгрыш незадолго до этого времени.`, s_drop: (p) => `${p}% открыли розыгрыш, но не выполнили условия. Возможно, каналов многовато.`, s_first: (p) => `${p}% участников пришли в первые сутки. Срок можно смело делать короче.`, s_friends: (p) => `${p}% участников привели друзья.`, s_more: (p) => `Участников на ${p}% больше, чем обычно. Запомни, что сработало.`, s_less: (p) => `Участников на ${p}% меньше, чем обычно.`,
@@ -29,19 +28,18 @@ window.KlyaksaGold = (x) => {
     st_people: "разных людей", st_joins: "участий", st_gained: "новых подписок", st_stay: "остались через неделю", st_each: "По розыгрышам", st_loyal: "Самые верные", st_loyal_n: (n) => `${n} ${x.plural(n, "розыгрыш", "розыгрыша", "розыгрышей")}`, st_empty: "Проведи пару розыгрышей, и здесь появится общая картина.", st_running: "идёт", st_locked: "Общая статистика входит в золотой месяц",
     fr_title: (n, m) => `Билетов: ${n} из ${m}`, fr_text: "Друг вступит по твоей ссылке, и у тебя станет на билет больше.", fr_full: "Максимум билетов! Держу лапки изо всех сил.", fr_share: "Позвать друга", golden: "золотой", sec: ["с", "мин", "ч"],
   } : {
-    name: "Golden Ink", lead: "The same giveaway, only it brings people in by itself and shows who stayed with you.",
+    name: "Golden Ink", lead: "The same giveaway, only it goes out on time, brings people in, hands out promo codes and shows who stayed with you.",
     side: ["Regular", "Golden"], d_channel: "Cats & Co", d_text: "Win a Klyaksa hoodie!", d_cond: ["Subscribe to 2 channels", "Subscribe to 6 channels"], d_friends: "Invite a friend and get one more ticket", d_sign: "Giveaway made with @klyaksaa_app", d_btn: ["Join (128)", "I want it! (128)"], d_remind: "Results are coming! 1 h left",
-    choose: "How much to pour", post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden, plus overall statistics", best: (n) => `price of ${n} posts`,
+    choose: "How much to pour", post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden, repeats and overall statistics", best: (n) => `price of ${n} posts`,
     buy_post: (n) => `Golden post · ${n} ⭐`, buy_sub: (n) => `Golden month · ${n} ⭐`,
     perks: "What turns to gold",
-    p: { friends: ["Tickets for friends", "Participants invite friends with their own link and get up to five extra tickets. The giveaway grows by itself."], button: ["Your own button", "Any text and colour instead of “Join”"], remind: ["A reminder", "An hour or a day before, as a reply to your post"], channels: ["Unlimited channels", "Run a joint giveaway with partners"], sign: ["No signature of mine", "Only you in the post"], insight: ["Deep analysis", "Not just numbers but conclusions: what worked and what to fix."], table: ["Participant table", "A file in the chat, opens in Excel"], stats: ["Overall statistics", "All giveaways together and your most loyal people"] },
+    p: { friends: ["Tickets for friends", "Participants invite friends with their own link and get up to five extra tickets. The giveaway grows by itself."], word: ["Code word", "Only those who watched the video or read the post can join"], codes: ["Promo codes by themselves", "The winner taps “It's mine!” and gets the code at once"], plan: ["Goes out on schedule", "Prepare it during the day, and it comes out at the best hour. Up to a month ahead."], again: ["Repeats", "A giveaway every Friday, without you"], button: ["Your own button", "Any text and colour instead of “Join”"], remind: ["A reminder", "An hour or a day before, as a reply to your post"], channels: ["Unlimited channels", "Run a joint giveaway with partners"], sign: ["No signature of mine", "Neither in the post nor on the golden results picture"], top: ["First in the directory", "Golden giveaways stand above the rest"], insight: ["Deep analysis", "Not just numbers but conclusions: what worked and what to fix."], table: ["Participant table", "A file in the chat, opens in Excel"], stats: ["Overall statistics", "All giveaways together and your most loyal people"] },
     in_sub: "with the month", chips: ["who stayed after a day, a week and a month", "the price of a subscriber", "the best day and hour", "where the audience is from", "who invited the most friends", "comparison with the past"], sample: "sample",
-    faq: [["When are the stars charged?", "Right at purchase, once. The month renews itself every 30 days; you can turn renewal off right here."], ["What if the post doesn't go out?", "The golden post stays yours. Use it again or get the stars back with one button."], ["Can I gild a giveaway that's already out?", "Yes. Open its “Analysis” tab: the statistics appear and my signature goes away. The button, the reminder and friend tickets are set when you create it."], ["Are friend tickets fair?", "Yes. Every ticket takes part equally, they are visible on the check page, and one person can win only one prize."]],
-    free: "Alt protection and the fairness check stay free for everyone.",
+    faq: [["When are the stars charged?", "Right at purchase, once. The month renews itself every 30 days; you can turn renewal off right here."], ["What if the post doesn't go out?", "The golden post stays yours. Use it again or get the stars back with one button."], ["Can I gild a giveaway that's already out?", "Yes. Open its “Analysis” tab: the statistics appear and my signature goes away. The button, the schedule, the code word, the reminder and friend tickets are set when you create it."], ["What if I change my mind after scheduling?", "Remove the giveaway from the schedule and the golden post comes back to you. You can get its stars refunded."], ["Are friend tickets fair?", "Yes. Every ticket takes part equally, they are visible on the check page, and one person can win only one prize."]],
+    free: "Alt protection, the fairness check, prizes by place and “It's mine!” stay free for everyone.", a_days: ["Fri", "18:00"],
     on: "The ink is flowing", until: (d) => `until ${d}`, renews: "Renews by itself", norenew: "Renewal is off", off: "Turn renewal off", back_on: "Turn renewal on", off_ask: "Turn renewal off? You keep the days you paid for.",
     have: (n) => n > 1 ? `Golden posts: ${n}` : "Your golden post is ready", have_t: "It applies when you publish a giveaway", make: "Create a golden giveaway", stats_open: "Overall statistics", stats_t: "All your giveaways together",
     history: "Purchases", kind: { post: "Golden post", sub: "Golden month" }, status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, refund: "Refund", refund_ask: "Get the stars back for the unused golden post?", refunded: "Stars refunded", terms: "Terms and refunds", yours: "The gold is yours!",
-    o_title: "Golden post settings", o_btn: "Button text", o_btn_ph: "Join", o_color: "Button colour", colors: { "": "Default", primary: "Blue", success: "Green", danger: "Red" }, o_remind: "Remind the channel", reminds: { 0: "Don't", 60: "1 hour before", 1440: "1 day before" }, o_friends: "Tickets for friends", o_friends_t: "Up to five extra tickets for those who bring friends",
     t_locked: "Unlock the golden analysis", t_locked_t: "Who came, who stayed and what to do better next time.", open: (n) => `Unlock for ${n} ⭐`, open_have: "Unlock with my golden post", open_sub: "Open the analysis",
     sum: "In short", few: "Not enough data for conclusions yet. Come back when there are at least ten participants.",
     s_stay_hi: (p) => `${p}% of new subscribers stayed. The prize brought your kind of people.`, s_stay_lo: (p) => `${p}% of new subscribers stayed. Try a prize that only your audience wants.`, s_time: (d, h) => `Most people joined on ${d}, ${h}. Post the next giveaway shortly before that.`, s_drop: (p) => `${p}% opened the giveaway but didn't meet the conditions. Maybe there are too many channels.`, s_first: (p) => `${p}% of participants came on the first day. You can safely make it shorter.`, s_friends: (p) => `${p}% of participants were brought by friends.`, s_more: (p) => `${p}% more participants than usual. Remember what worked.`, s_less: (p) => `${p}% fewer participants than usual.`,
@@ -104,11 +102,14 @@ window.KlyaksaGold = (x) => {
     const perk = (key, art, cls = "", tag = "") => `<div class="perk ${cls}">${art}<b>${esc(G.p[key][0])}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b><span>${esc(G.p[key][1])}</span></div>`;
     const perks = () => `${x.heading(G.perks)}<div class="perks-grid">
         ${perk("friends", `<div class="art-tickets" aria-hidden="true">${["", "+1", "+1", "+1"].map((t) => `<i>${t || decor("paw")}</i>`).join("")}</div>`, "wide")}
+        ${perk("word", ICON.key)}${perk("codes", ICON.gift)}
+        ${perk("plan", `<div class="art-days" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i><b>${esc(G.a_days[0])}</b><span>${i ? decor("paw") : esc(G.a_days[1])}</span></i>`).join("")}</div>`, "wide")}
         ${perk("button", `<div class="art-pills" aria-hidden="true"><i></i><i></i><i></i></div>`)}${perk("remind", ICON.bell)}
         ${perk("insight", `<div class="art-stats" aria-hidden="true"><div class="art-bars">${[26, 38, 31, 55, 49, 72, 94].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><div><b>82%</b><small>${esc(G.st_stay)}</small><em>${esc(G.sample)}</em></div></div>`, "wide")}
         <div class="chips-list">${G.chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
-        ${perk("channels", `<div class="art-inf" aria-hidden="true">∞</div>`)}${perk("sign", ICON.edit)}
-        ${perk("table", ICON.doc)}${perk("stats", ICON.star, "", G.in_sub)}</div>
+        ${perk("sign", ICON.edit)}${perk("top", ICON.poster)}
+        ${perk("channels", `<div class="art-inf" aria-hidden="true">∞</div>`)}${perk("table", ICON.doc)}
+        ${perk("again", ICON.repeat, "", G.in_sub)}${perk("stats", ICON.star, "", G.in_sub)}</div>
         <p class="gold-free">${ICON.shield}<span>${esc(G.free)}</span></p>`;
     const act = async (work) => {
       if (busy) return;
@@ -153,29 +154,6 @@ window.KlyaksaGold = (x) => {
       });
     }
     await load().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
-  }
-
-  // ================================================================ настройки золотого поста (последний шаг создания)
-  const defaults = () => ({ bt: "", bs: "", rm: 60, fr: true });
-  function drawOptions(box, go, hoursLeft, changed) {
-    const fits = (rm) => !rm || hoursLeft * 60 > rm * 1.2;
-    if (!fits(go.rm)) go.rm = 0;
-    if (!box.dataset.ready) {
-      box.dataset.ready = 1;
-      box.innerHTML = `<div class="gold-opts">${decor("drips")}<h2>${esc(G.o_title)}</h2>
-        <label class="opt"><span>${esc(G.o_btn)}</span><input class="field" id="goText" maxlength="24" placeholder="${esc(G.o_btn_ph)}" autocomplete="off"></label>
-        <div class="opt"><span>${esc(G.o_color)}</span><div class="dots" role="radiogroup">${Object.entries(G.colors).map(([k, n]) => `<button type="button" role="radio" class="dot-${k || "none"}" data-bs="${k}" aria-label="${esc(n)}"></button>`).join("")}</div></div>
-        <div class="opt"><span>${esc(G.o_remind)}</span><div class="chips" role="radiogroup">${Object.entries(G.reminds).map(([k, n]) => `<button type="button" role="radio" class="chip" data-rm="${k}">${esc(n)}</button>`).join("")}</div></div>
-        <button type="button" class="switch" role="switch" id="goFriends">${ICON.ticket}<span>${esc(G.o_friends)}<small>${esc(G.o_friends_t)}</small></span><i></i></button></div>`;
-      const input = $("#goText", box); input.value = go.bt;
-      input.addEventListener("input", () => { go.bt = input.value; changed(); });
-      box.querySelectorAll("[data-bs]").forEach((b) => b.addEventListener("click", () => { go.bs = b.dataset.bs; x.haptic("select"); changed(); }));
-      box.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { go.rm = Number(b.dataset.rm); x.haptic("select"); changed(); }));
-      $("#goFriends", box).addEventListener("click", () => { go.fr = !go.fr; x.haptic("select"); changed(); });
-    }
-    box.querySelectorAll("[data-bs]").forEach((b) => b.setAttribute("aria-checked", b.dataset.bs === go.bs));
-    box.querySelectorAll("[data-rm]").forEach((b) => { const on = Number(b.dataset.rm) === go.rm; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); b.disabled = !fits(Number(b.dataset.rm)); });
-    $("#goFriends", box).setAttribute("aria-checked", go.fr);
   }
 
   // ================================================================ анализ
@@ -286,5 +264,5 @@ window.KlyaksaGold = (x) => {
       <b>${esc(G.fr_title(have, max))}</b><p>${esc(have >= max ? G.fr_full : G.fr_text)}</p><button type="button" class="btn block gilt" id="invite">${esc(G.fr_share)}</button></div>`;
   }
 
-  return { G, pageGold, pageStats, insight, lockedInsight, drawOptions, defaults, friendsHtml };
+  return { G, pageGold, pageStats, insight, lockedInsight, friendsHtml };
 };

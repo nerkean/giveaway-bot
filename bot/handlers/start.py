@@ -11,7 +11,7 @@ from bot.database import crud
 from bot.handlers.channels import start_adding
 from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
-from bot.keyboards.inline import app_url, join_app_kb, main_menu_kb
+from bot.keyboards.inline import afisha_kb, app_url, join_app_kb, main_menu_kb
 from bot.services.antifraud import parse_giveaway_code, split_ref
 from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
@@ -42,6 +42,11 @@ async def cmd_start(
             await mascot.send(bot, user.id, "wave", t(lang, "join.open_app"), join_app_kb(lang, url))
         else:
             await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
+        return
+
+    # t.me/бот?start=afisha — ссылка на афишу, которой можно делиться
+    if command.args == "afisha" and (url := app_url("?p=afisha")):
+        await mascot.send(bot, user.id, "wave", t(lang, "afisha.open"), afisha_kb(lang, url))
         return
 
     # Из Mini App: t.me/бот?start=connect — подключить канал через чат

@@ -9,6 +9,7 @@ from aiogram.types import BotSubscriptionUpdated, Message, PreCheckoutQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
+from bot.database import crud
 from bot.i18n import detect_lang, t
 from bot.keyboards.inline import premium_kb
 from bot.services import billing
@@ -49,7 +50,8 @@ async def on_paid(message: Message, session: AsyncSession, bot: Bot, lang: str) 
         charge_id=payment.telegram_payment_charge_id, paid_at=paid_at, until=until,
     )
     if recorded and not (payment.is_recurring and not payment.is_first_recurring):  # о продлениях молчим
-        text = t(lang, f"pay.thanks_{kind}", until=fmt_dt(until) if until else "")
+        tz = await crud.user_tz(session, message.chat.id)
+        text = t(lang, f"pay.thanks_{kind}", until=fmt_dt(until, tz, lang) if until else "")
         await mascot.send(bot, message.chat.id, "win", text, premium_kb(lang))
 
 
@@ -87,9 +89,10 @@ async def cmd_paysupport(message: Message, session: AsyncSession, lang: str) -> 
     if settings.support_contact:
         text += t(lang, "pay.support_contact", contact=html.escape(settings.support_contact))
     payments = await billing.list_payments(session, message.chat.id, limit=5)
+    tz = await crud.user_tz(session, message.chat.id)
     if payments:
         text += t(lang, "pay.support_list", list="\n".join(
-            f"{fmt_dt(p.created_at)} · {p.stars} ⭐\n<code>{html.escape(p.charge_id)}</code>" for p in payments))
+            f"{fmt_dt(p.created_at, tz, lang)} · {p.stars} ⭐\n<code>{html.escape(p.charge_id)}</code>" for p in payments))
     await message.answer(text, reply_markup=premium_kb(lang))
 
 

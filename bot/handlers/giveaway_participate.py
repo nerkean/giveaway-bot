@@ -31,9 +31,9 @@ async def on_join(callback: CallbackQuery, callback_data: JoinCb, session: Async
         await callback.answer(t(lang, "join.closing"), show_alert=True)
         return
 
-    # Защищённый розыгрыш проверяет участников в Mini App. Сюда попадают со старой кнопки
-    # или в обход неё, поэтому без проверки не пускаем, а отправляем в приложение.
-    if giveaway.protection != Protection.OFF:
+    # Защищённый розыгрыш проверяет участников в Mini App, кодовое слово спрашивает там же. Сюда попадают
+    # со старой кнопки или в обход неё, поэтому без проверки не пускаем, а отправляем в приложение.
+    if giveaway.protection != Protection.OFF or giveaway.secret_word:
         if settings.public_url:
             me = await bot.me()
             await callback.answer(url=f"https://t.me/{me.username}?start=j_{giveaway_code(giveaway.id)}")

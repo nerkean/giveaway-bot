@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus
+from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
-from bot.services import fairness
+from bot.services import afisha, fairness, prizes
 from bot.services.antifraud import (
     Protection,
     Reason,
@@ -31,14 +31,17 @@ from bot.services.antifraud import (
 from bot.services.giveaway_post import (
     counter_updater,
     join_link,
+    prize_for,
     resolve_channel_refs,
     verify_link,
 )
-from bot.services.golden import MAX_BONUS
+from bot.services.golden import MAX_BONUS, plain_word
+from bot.services.notify import prize_code
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
 from bot.utils.telegram import visible_text
 from bot.utils.time import ensure_utc, utcnow
+from bot.web.afisha_api import NEWCOMER, card_link, claimable
 from bot.web.auth import json_error
 from bot.web.limits import LIMITER
 
@@ -107,6 +110,7 @@ async def join_view(request: web.Request) -> web.Response:
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         verified = await _verify_url(session, giveaway)
         bonus = await crud.bonus_tickets(session, giveaway.id, user.id) if giveaway.friends else []
+        trust = (await crud.trust(session, [giveaway.owner_tg_id])).get(giveaway.owner_tg_id, NEWCOMER)
 
     conditions: list[dict[str, Any]] = [{"title": r.title, "url": r.url, "ok": None} for r in refs]
     if _is_open(giveaway) and participant is None:
@@ -138,8 +142,19 @@ async def join_view(request: web.Request) -> web.Response:
         "friends": {"tickets": bonus, "max": MAX_BONUS} if giveaway.friends else None,
         "won": bool(participant and participant.is_winner),
         "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
-        "winners": [{"username": w.username, "me": w.user_tg_id == user.id} for w in winners],
+        "winners": [{"username": w.username, "me": w.user_tg_id == user.id, "place": w.place or number,
+                     "prize": prize_for(giveaway, w.place or number), "claimed": w.claimed_at is not None}
+                    for number, w in enumerate(winners, start=1)],
         "protected": protected,
+        "tz": giveaway.tz,
+        "prizes": giveaway.prizes,
+        "claim_hours": giveaway.claim_hours,
+        "word": {"hint": giveaway.word_hint} if giveaway.secret_word else None,
+        "prize": _prize_json(giveaway, participant) if participant and participant.is_winner and not giveaway.is_drawing else None,
+        "card": card_link(giveaway.id) if winners and giveaway.status == GiveawayStatus.FINISHED and not giveaway.is_drawing else None,
+        "trust": trust,
+        "own": giveaway.owner_tg_id == user.id,
+        "afisha": bool(settings.admin_ids),
     })
     # Метку ставим только там, где она нужна.
     if protected and _is_open(giveaway):
@@ -149,6 +164,18 @@ async def join_view(request: web.Request) -> web.Response:
         response.set_cookie(DEVICE_COOKIE, token, max_age=180 * 86400, path="/api/join",
                             httponly=True, secure=True, samesite="None")
     return response
+
+
+def _prize_json(giveaway: Giveaway, winner: Participant) -> dict[str, Any]:
+    """Всё о призе для самого победителя. Промокод показываем только после «Забираю!»."""
+    code = prize_code(giveaway, winner.place)
+    return {
+        "name": prize_for(giveaway, winner.place or 1), "place": winner.place, "claimable": claimable(giveaway, winner),
+        "claimed": winner.claimed_at is not None,
+        "until": ensure_utc(winner.claim_until).isoformat() if winner.claim_until else None,
+        "has_code": code is not None, "code": code if winner.claimed_at else None,
+        "delivery": winner.delivery, "can_complain": prizes.can_complain(giveaway),
+    }
 
 
 @routes.get("/verify/{code}")
@@ -180,6 +207,8 @@ async def verify_data(request: web.Request) -> web.Response:
                    "signature": draw.signature},
         "winners": [{"ticket": ticket, "username": names.get(ticket)} for ticket in draw.winners],
         "passed": draw.passed,
+        "swaps": draw.swaps or [],
+        "prizes": giveaway.prizes,
     }, headers={"Cache-Control": "no-cache"})
     response.enable_compression()
     return response
@@ -207,6 +236,74 @@ async def join_notify(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
+@routes.post("/api/join/{code}/claim")
+async def join_claim(request: web.Request) -> web.Response:
+    """Победитель забирает приз. В ответе — промокод, если организатор его положил."""
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await _load(request)
+    if giveaway is None:
+        return json_error(404, t(lang, "join.not_found"))
+    if giveaway.status != GiveawayStatus.FINISHED or giveaway.is_drawing:
+        return _fail(409, "late", t(lang, "join.claim_late"))
+    done = await prizes.claim(request.app["bot"], giveaway, user.id)
+    async with session_maker() as session:
+        winner = await crud.get_participant(session, giveaway.id, user.id)
+    if winner is None or not winner.is_winner or not (done or winner.claimed_at):
+        return _fail(409, "late", t(lang, "join.claim_late"))
+    return web.json_response({"ok": True, "prize": _prize_json(giveaway, winner)})
+
+
+@routes.post("/api/join/{code}/received")
+async def join_received(request: web.Request) -> web.Response:
+    """Победитель говорит, дошёл ли приз: {ok}. Пожаловаться можно не сразу — приз могут ещё вручать."""
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await _load(request)
+    try:
+        got = (await request.json())["ok"] is True
+    except (ValueError, KeyError, TypeError):
+        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+    if giveaway is None:
+        return json_error(404, t(lang, "join.not_found"))
+    async with session_maker() as session:
+        winner = await crud.get_participant(session, giveaway.id, user.id)
+    if winner is None or not winner.is_winner or (not got and not prizes.can_complain(giveaway)):
+        return _fail(409, "late", t(lang, "join.claim_late"))
+    await prizes.answer_delivery(request.app["bot"], giveaway, user.id, user.username, got=got)
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/join/{code}/report")
+async def join_report(request: web.Request) -> web.Response:
+    """Жалоба на розыгрыш: {reason}. Уходит администраторам бота, организатор о ней не узнаёт."""
+    user: User = request["user"]
+    lang = request["lang"]
+    giveaway = await _load(request)
+    try:
+        reason = (await request.json())["reason"]
+    except (ValueError, KeyError, TypeError):
+        reason = None
+    if reason not in afisha.REASONS:
+        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+    if giveaway is None or giveaway.owner_tg_id == user.id:
+        return json_error(404, t(lang, "join.not_found"))
+    fresh = await afisha.report(request.app["bot"], giveaway, user.id, reason)
+    return web.json_response({"ok": True, "message": t(lang, "report.thanks" if fresh else "report.twice")})
+
+
+def _wrong_word(giveaway: Giveaway, user_id: int, word: object, lang: str) -> web.Response | None:
+    """Отказ, если кодовое слово не то или его слишком долго подбирают."""
+    if not giveaway.secret_word:
+        return None
+    if challenges.locked(user_id, "word"):
+        return _fail(429, "locked", t(lang, "join.too_many"))
+    if plain_word(str(word or "")) != plain_word(giveaway.secret_word):
+        challenges.fail(user_id, "word")
+        return _fail(400, "word", t(lang, "join.wrong_word"))
+    return None
+
+
 @routes.post("/api/join/{code}/challenge")
 async def join_challenge(request: web.Request) -> web.Response:
     user: User = request["user"]
@@ -218,6 +315,13 @@ async def join_challenge(request: web.Request) -> web.Response:
         return _fail(409, "closed", t(lang, "join.finished"))
     if challenges.locked(user.id):
         return _fail(429, "locked", t(lang, "join.too_many"))
+    if giveaway.secret_word:  # слово раньше картинок: незачем искать Кляксу, если слово не то
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if wrong := _wrong_word(giveaway, user.id, body.get("word") if isinstance(body, dict) else None, lang):
+            return wrong
     challenge_id, mood, options = challenges.create(giveaway.id, user.id)
     return web.json_response({"id": challenge_id, "mood": mood, "options": options})
 
@@ -247,6 +351,9 @@ async def join_submit(request: web.Request) -> web.Response:
     check = await check_subscriptions(bot, user.id, giveaway.required_channels)
     if not check.ok:
         return _fail(409, "conditions", t(lang, "join.need_subs" if check.missing else "join.unavailable"))
+
+    if wrong := _wrong_word(giveaway, user.id, body.get("word"), lang):
+        return wrong
 
     protected = giveaway.protection != Protection.OFF
     signals = None

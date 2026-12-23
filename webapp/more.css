@@ -1,0 +1,92 @@
+/* Настройки-строки и шторки, афиша, приз победителя, картинка с итогами и панель владельца. */
+
+/* ---------- строка «название — значение» */
+.opts { background: var(--surface); border: 1px solid var(--line); border-radius: 20px 18px 21px 19px; overflow: hidden; }
+.dial + .opts, .hint + .opts { margin-top: 12px; }
+.opt-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 14px; border: 0; background: none; text-align: left; font-size: 16px; }
+.opt-row + .opt-row, .opt-row + .opt-switch, .opt-switch + .opt-switch, .opt-switch + .opt-row { border-top: 1px solid var(--line); }
+.opt-row:active, .opt-switch:active { background: var(--press); }
+.opt-row > svg { flex: none; width: 22px; height: 22px; } .opt-row > svg:last-child { width: 16px; height: 16px; opacity: .4; }
+/* сначала переносится название и только потом обрезается значение */
+.opt-row > span { flex: 1 1000 auto; min-width: 45%; line-height: 1.25; }
+.opt-row > b { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 15px; font-weight: 500; color: var(--muted); }
+.opt-row em { overflow: hidden; font-style: normal; white-space: nowrap; text-overflow: ellipsis; }
+.opt-row > b svg { flex: none; width: 16px; height: 16px; }
+.opt-switch { min-height: 64px; border: 0; border-radius: 0; } .opt-switch:disabled { opacity: .5; }
+.opt-switch small { line-height: 1.3; }
+.dot-mini { flex: none; width: 13px; height: 13px; border-radius: 53% 47% 46% 54% / 48% 55% 45% 52%; } .dot-mini.dot-primary { background: #3B8BE0; } .dot-mini.dot-success { background: #2FA84F; } .dot-mini.dot-danger { background: #D8473D; }
+.gold-opts { padding: 26px 0 0; } .gold-opts h2 { margin: 12px 16px 8px; } .gold-opts .opt-row { padding-left: 16px; padding-right: 14px; } .gold-opts .opt-switch { padding: 10px 16px; border-top: 1px solid var(--line); }
+
+/* ---------- шторки настроек */
+.sheet h2 { padding-right: 8px; } .sheet h2 + .opt-field, .sheet h2 + .card.section { margin-top: 16px; }
+.sheet .hint + .opt-field { margin-top: 18px; }
+.sheet-hint { margin: 8px 0 18px; font-size: 15px; line-height: 1.42; color: var(--muted); text-wrap: pretty; }
+.sheet-done { margin-top: 20px; }
+.opt-field { display: block; margin: 0 0 16px; } .opt-field > span { display: block; margin-bottom: 7px; font-size: 14px; color: var(--muted); }
+.hint.gap, .hint.bad, .word-bad { color: var(--danger); }
+.sheet .hint { font-size: 14px; }
+.plan-more { margin-top: 20px; } .plan-more .hint { margin: -6px 0 18px; } .plan-more .hint:last-child { margin-bottom: 0; }
+.sheet .post-btn { margin-top: 4px; }
+.sheet .codes { min-height: 120px; padding: 12px; border: 1px solid var(--line-strong); font: 500 14.5px/1.55 var(--mono); }
+.prize-rows { display: grid; gap: 9px; } .prize-rows label { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 10px; } .prize-rows span { font: 400 17px/1 var(--display); text-align: center; }
+.zones { margin: 0 -16px; } .zones button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 18px; border: 0; background: none; text-align: left; font-size: 16px; } .zones button + button { border-top: 1px solid var(--line); }
+.zones span { flex: 1; } .zones small { display: block; font-size: 13px; color: var(--muted); } .zones b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.zones [aria-checked="true"] .mark { background: var(--ink); border-color: var(--ink); } .zones [aria-checked="true"] .mark::after { content: ""; position: absolute; left: 6px; top: 6px; width: 8px; height: 4.5px; border: 2px solid var(--bg); border-top: 0; border-right: 0; transform: rotate(-45deg); }
+.menu-value { font-size: 15px; font-weight: 500; color: var(--muted); }
+
+/* ---------- страница розыгрыша: победители, расписание, картинка */
+.winner-note { display: block; white-space: normal; font: 500 13.5px/1.35 "Golos Text", sans-serif; opacity: .8; } .winners > div + div { margin-top: 5px; }
+.again { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .hero-foot .again svg { width: 17px; height: 17px; } .hero-kick svg { width: 18px; height: 18px; }
+.recap.still { margin-bottom: 26px; } .recap.still > div { min-width: 0; padding: 12px 14px; background: var(--surface); } .recap.still > div:last-child:nth-child(odd) { grid-column: 1 / -1; } .recap.still b { white-space: normal; overflow-wrap: anywhere; }
+.plan-text { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; } .plan-text a { text-decoration: underline; text-underline-offset: 3px; }
+#gwRows { margin-top: 14px; }
+.picture img { display: block; width: 100%; aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: 20px 18px 21px 19px; background: var(--press); } .picture .pair { margin: 0; } .picture .pair button { min-height: 50px; }
+
+/* ---------- афиша */
+.posters { display: grid; gap: 12px; }
+.sorts { position: relative; z-index: 3; margin: 12px 0 16px; }
+.posters + .hint { margin: 18px 6px; }
+.poster { position: relative; display: flex; flex-direction: column; padding: 16px 18px 15px; overflow: hidden; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 26px 22px 28px 24px / 24px 28px 22px 26px; transition: transform .2s var(--spring); }
+.poster:active { transform: scale(.985); }
+.poster > .splat2 { position: absolute; right: -34px; bottom: -44px; width: 190px; height: 190px; opacity: .06; transform: rotate(20deg); } .poster:nth-child(even) > .splat2 { right: auto; left: -50px; transform: rotate(-50deg); }
+.poster > span:not(.decor) { position: relative; }
+.poster-chan { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 14px; } .poster-chan .avatar { width: 27px; height: 27px; font-size: 13px; font-style: normal; } .poster-chan b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.poster-title { display: -webkit-box; margin: 13px 0 12px; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font: 400 21px/1.24 var(--display); overflow-wrap: anywhere; }
+.poster-trust { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.35; opacity: .74; } .poster-trust svg, .trust svg { flex: none; width: 18px; height: 18px; }
+.poster-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1.5px dashed var(--line-strong); font-size: 14.5px; } .poster-foot > span { display: flex; align-items: center; gap: 6px; } .poster-foot svg { width: 17px; height: 17px; }
+.poster.dark { background: var(--ink); color: var(--bg); border-color: var(--ink); --line-strong: color-mix(in srgb, var(--bg) 34%, transparent); } .poster.dark .avatar.fill { background: var(--bg); color: var(--ink); } .poster.dark > .splat2 { opacity: .1; }
+.poster.golden { --line-strong: rgba(33, 22, 3, .34); background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); border-color: transparent; animation: sheen 9s ease-in-out infinite; } .poster.golden .avatar.fill { background: #211603; color: #FFE9A8; border-color: #211603; } .poster.golden > .splat2 { opacity: .12; } .poster.golden .tag { background: #211603; color: #FFE9A8; }
+
+/* ---------- участие: призы, слово, репутация, свой приз */
+.ticket-prizes { display: grid; gap: 5px; padding: 0 18px 16px; font-weight: 600; }
+.word-row { padding: 13px 14px 14px; border-top: 1px solid var(--line); } .word-row label { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; font-weight: 500; } .word-row label svg { flex: none; width: 22px; height: 22px; margin: 1px 5px 0 6px; } .word-row small { display: block; font-size: 13.5px; font-weight: 400; color: var(--muted); } .word-bad { margin: 8px 2px 0; font-size: 14px; }
+.trust { display: flex; align-items: flex-start; gap: 9px; margin: 0 4px 14px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.quiet { display: block; margin: 20px auto 0; padding: 12px; border: 0; background: none; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.meta.claimed svg { display: block; width: 20px; height: 20px; }
+.proof.brag { margin: -12px 0 26px; }
+.prize { position: relative; padding: 18px 18px 17px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 26px 22px 28px 24px / 24px 28px 22px 26px; }
+.prize > .crown { position: absolute; right: 18px; top: 17px; width: 40px; height: 30px; }
+.prize-kick { display: block; font-size: 14px; color: var(--muted); } .prize-name { display: block; margin: 5px 50px 4px 0; font: 400 24px/1.22 var(--display); overflow-wrap: anywhere; } .prize p { margin: 7px 0 0; font-size: 15px; line-height: 1.42; text-wrap: pretty; }
+.prize-left { display: flex; align-items: center; gap: 9px; margin-top: 13px; font: 400 25px/1.1 var(--display); font-variant-numeric: tabular-nums; } .prize-left svg { width: 23px; height: 23px; }
+.prize-code { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 14px 15px; border: 1.5px dashed currentColor; border-radius: 15px; background: none; text-align: left; font-size: 16.5px; } .prize-code span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; } .prize-code svg { flex: none; width: 21px; height: 21px; }
+.prize-note { display: flex; gap: 8px; } .prize-note svg { flex: none; width: 20px; height: 20px; }
+.prize-ask { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); } .prize-ask b, .prize-ask small { display: block; } .prize-ask small { margin-top: 2px; font-size: 13.5px; color: var(--muted); } .prize-ask div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .prize-ask .btn { padding: 11px 16px; font-size: 15px; }
+.prize.golden { border-color: var(--gold-solid); } .prize.golden > .crown, .prize.golden .prize-name { color: var(--gold-word); }
+.prize.waiting { background: var(--ink); color: var(--bg); } .prize.waiting .prize-kick { color: inherit; opacity: .75; }
+.prize.waiting.golden { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); border-color: transparent; animation: sheen 9s ease-in-out infinite; } .prize.waiting.golden > .crown, .prize.waiting.golden .prize-name { color: inherit; }
+
+/* ---------- панель владельца */
+.panel-hero { margin-bottom: 50px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stat { min-width: 0; padding: 14px 15px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px 18px 21px 19px; } .stat span { display: block; font-size: 14px; color: var(--muted); } .stat b { display: block; margin: 4px 0 3px; font: 400 25px/1.15 var(--display); } .stat small { display: block; font-size: 13.5px; line-height: 1.3; color: var(--muted); }
+.days-say { margin: 14px 0 10px; font-size: 15px; font-weight: 600; }
+.days { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); border-bottom: 1px solid var(--line-strong); } .days button { display: flex; align-items: flex-end; height: 112px; padding: 0 1px; border: 0; background: none; } .days i { flex: 1; background: var(--ink); opacity: .4; border-radius: 3px 3px 0 0; transition: opacity .15s; } .days button:last-child i, .days .on i { opacity: 1; }
+.days-axis { display: flex; justify-content: space-between; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+.review { padding: 15px 16px 16px; } .review-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .review-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .review .pill { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.review-text { max-height: 190px; margin: 11px 0; overflow: auto; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; } .review-text a { text-decoration: underline; }
+.review-bad { display: flex; gap: 8px; margin: 0 0 8px; font-size: 14.5px; font-weight: 600; color: var(--danger); } .review-bad svg { flex: none; width: 19px; height: 19px; }
+.review .hint { margin: 0; } .review-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .review-acts .btn { flex: 1 1 auto; padding: 11px 14px; font-size: 14.5px; }
+.pay b { white-space: nowrap; } .pay .title small { white-space: normal; } .pay .btn { padding: 9px 12px; }
+.card + .btn.block, .oops + .btn.block { margin-top: 12px; }
+.oops { margin-bottom: 10px; } .oops summary { display: flex; align-items: center; gap: 12px; padding: 13px 14px; cursor: pointer; list-style: none; } .oops summary::-webkit-details-marker { display: none; } .oops summary span { flex: 1; min-width: 0; } .oops b { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .oops small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); } .oops summary svg { flex: none; width: 19px; height: 19px; color: var(--muted); transition: transform .3s var(--spring); } .oops[open] summary svg { transform: rotate(45deg); }
+.oops pre { margin: 0; padding: 0 14px 12px; font: 500 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .oops .btn { margin: 0 14px 14px; }

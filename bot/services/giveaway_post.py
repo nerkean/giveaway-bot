@@ -2,8 +2,10 @@
 import asyncio
 import html
 import logging
-from collections.abc import Sequence
+import re
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from aiogram import Bot
 from aiogram.exceptions import (
@@ -13,15 +15,23 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramServerError,
 )
-from aiogram.types import InlineKeyboardMarkup, InputFile, Message, ReplyParameters
+from aiogram.types import (
+    BufferedInputFile,
+    InlineKeyboardMarkup,
+    InputFile,
+    InputMediaPhoto,
+    Message,
+    ReplyParameters,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.inline import participate_kb, results_kb
+from bot.services import card
 from bot.services.antifraud import giveaway_code
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
@@ -31,7 +41,7 @@ from bot.utils.telegram import (
     user_mention,
     visible_len,
 )
-from bot.utils.time import fmt_dt
+from bot.utils.time import tg_time
 
 logger = logging.getLogger(__name__)
 
@@ -83,14 +93,58 @@ def post_limit(giveaway: Giveaway) -> int:
     return CAPTION_MAX_LEN if giveaway.photo_file_id else TEXT_MAX_LEN
 
 
-def results_text(lang: str, winners: Sequence[Participant], participants: int) -> str:
+# ---------------------------------------------------------------- призы
+
+MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
+
+
+def prize_for(giveaway: Giveaway, place: int) -> str | None:
+    """Приз за место. Если мест больше, чем призов, всем остальным достаётся последний."""
+    prizes = giveaway.prizes
+    return prizes[min(place, len(prizes)) - 1] if prizes else None
+
+
+def prizes_text(giveaway: Giveaway) -> str:
+    """«🥇 Худи», «🥈 Стикеры», «3–10. Открытка»."""
+    prizes, count = giveaway.prizes or [], giveaway.winners_count
+    lines = []
+    for place, prize in enumerate(prizes, start=1):
+        rest = place == len(prizes) < count
+        mark = f"{place}–{count}." if rest else MEDALS.get(place, f"{place}.")
+        lines.append(f"{mark} {html.escape(prize)}")
+    return "\n".join(lines)
+
+
+def results_text(giveaway: Giveaway, winners: Sequence[Participant], participants: int) -> str:
     """Сообщение с итогами — ответ на пост розыгрыша."""
+    lang = giveaway.lang or "ru"
     if not winners:
         return t(lang, "results.nobody")
-    names = [user_mention(w.user_tg_id, w.username, lang) for w in winners]
-    key = "results.one" if len(names) == 1 else "results.many"
-    lines = names if len(names) == 1 else [f"{i}. {name}" for i, name in enumerate(names, start=1)]
-    return t(lang, key, winners="\n".join(lines), participants=participants)
+    lines = []
+    for number, winner in enumerate(winners, start=1):
+        place = winner.place or number
+        line = user_mention(winner.user_tg_id, winner.username, lang)
+        if giveaway.prizes and giveaway.winners_count > 1:
+            line = f"{MEDALS.get(place, f'{place}.')} {line}"
+        elif len(winners) > 1:
+            line = f"{number}. {line}"
+        if prize := prize_for(giveaway, place):
+            line += f" — {html.escape(prize)}"
+        lines.append(line + (" ✅" if winner.claimed_at else ""))
+    text = t(lang, "results.one" if len(winners) == 1 else "results.many", winners="\n".join(lines), participants=participants)
+    if giveaway.claim_hours:
+        waiting = [w for w in winners if not w.claimed_at]
+        until = {w.claim_until for w in waiting}
+        if not waiting:
+            text += "\n\n" + t(lang, "results.all_claimed")
+        elif len(until) == 1 and (moment := until.pop()):
+            text += "\n\n" + t(lang, "results.claim", until=tg_time(moment, giveaway.tz, lang))
+        else:
+            text += "\n\n" + t(lang, "results.claim_some")
+    return text
+
+
+# ---------------------------------------------------------------- пост
 
 
 def render_post(
@@ -102,14 +156,23 @@ def render_post(
 ) -> str:
     """Собирает HTML поста. Блок итогов зависит от статуса розыгрыша."""
     lang = giveaway.lang or "ru"
-    conditions = "\n".join(f"• {ref.html}" for ref in refs)
     parts = [
         giveaway.text,
-        t(lang, "post.conditions", channels=conditions),
-        t(lang, "post.summary", winners=giveaway.winners_count, end=fmt_dt(giveaway.end_at)),
+        t(lang, "post.conditions", channels="\n".join(f"• {ref.html}" for ref in refs)),
     ]
-    if giveaway.friends and giveaway.status == GiveawayStatus.ACTIVE:
-        parts.insert(2, t(lang, "post.friends"))
+    going = giveaway.status in (GiveawayStatus.ACTIVE, GiveawayStatus.SCHEDULED)
+    if going and giveaway.secret_word:
+        parts.append(t(lang, "post.word", hint=html.escape(giveaway.word_hint or t(lang, "post.word_hint"))))
+    if going and giveaway.friends:
+        parts.append(t(lang, "post.friends"))
+    summary = [
+        t(lang, "post.prizes", prizes=prizes_text(giveaway)) if giveaway.prizes
+        else t(lang, "post.winners", winners=giveaway.winners_count),
+        t(lang, "post.end", end=tg_time(giveaway.end_at, giveaway.tz, lang)),
+    ]
+    if going and giveaway.claim_hours:
+        summary.append(t(lang, "post.claim", time=t(lang, f"claim.{giveaway.claim_hours}")))
+    parts.append("\n".join(summary))
     if giveaway.status == GiveawayStatus.FINISHED:
         parts.append(results or t(lang, "post.finished"))
     elif giveaway.status == GiveawayStatus.CANCELLED:
@@ -146,12 +209,44 @@ async def join_markup(bot: Bot, giveaway: Giveaway, count: int) -> InlineKeyboar
         giveaway.lang or "ru", giveaway.id, count, url, text=giveaway.button_text, style=giveaway.button_style)
 
 
+# ---------------------------------------------------------------- отправка и правка
+
+
+def plain_time(text: str) -> str:
+    """Убирает разметку времени, оставляя само время."""
+    return re.sub(r"</?tg-time[^>]*>", "", text)
+
+
+async def _safely[T](text: str, send: Callable[[str], Awaitable[T]]) -> T:
+    """Отправляет текст, а если Telegram не понял разметку времени — ещё раз, уже без неё."""
+    try:
+        return await send(text)
+    except TelegramBadRequest as error:
+        if "<tg-time" not in text or "parse" not in error.message.lower():
+            raise
+        logger.warning("Telegram did not accept tg-time: %s", error.message)
+        return await send(plain_time(text))
+
+
+async def send_rich(
+    bot: Bot, chat_id: int, text: str, *, photo: str | InputFile | None = None,
+    markup: InlineKeyboardMarkup | None = None, reply_to: int | None = None,
+) -> Message:
+    """Пост или итоги: текст либо фото с подписью, если нужно — ответом на сообщение reply_to."""
+    # Пост могли удалить — итоги всё равно публикуем, просто без ответа.
+    reply = ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None
+
+    async def send(body: str) -> Message:
+        if photo:
+            return await bot.send_photo(chat_id, photo, caption=body, reply_markup=markup, reply_parameters=reply)
+        return await bot.send_message(chat_id, body, reply_markup=markup, reply_parameters=reply)
+
+    return await _safely(text, send)
+
+
 async def publish_post(bot: Bot, giveaway: Giveaway, text: str, photo: str | InputFile | None = None) -> Message:
-    markup = await join_markup(bot, giveaway, 0)
-    photo = photo or giveaway.photo_file_id
-    if photo:
-        return await bot.send_photo(chat_id=giveaway.channel_id, photo=photo, caption=text, reply_markup=markup)
-    return await bot.send_message(chat_id=giveaway.channel_id, text=text, reply_markup=markup)
+    return await send_rich(
+        bot, giveaway.channel_id, text, photo=photo or giveaway.photo_file_id, markup=await join_markup(bot, giveaway, 0))
 
 
 async def edit_post(
@@ -160,22 +255,17 @@ async def edit_post(
     """Редактирует пост розыгрыша. False — если пост удалён или у бота нет прав."""
     if giveaway.message_id is None:
         return False
+    target: dict[str, Any] = {
+        "chat_id": giveaway.channel_id, "message_id": giveaway.message_id, "reply_markup": reply_markup}
+
+    async def edit(body: str) -> object:
+        if giveaway.photo_file_id:
+            return await bot.edit_message_caption(caption=body, **target)
+        return await bot.edit_message_text(text=body, **target)
+
     for _ in range(3):
         try:
-            if giveaway.photo_file_id:
-                await bot.edit_message_caption(
-                    chat_id=giveaway.channel_id,
-                    message_id=giveaway.message_id,
-                    caption=text,
-                    reply_markup=reply_markup,
-                )
-            else:
-                await bot.edit_message_text(
-                    text=text,
-                    chat_id=giveaway.channel_id,
-                    message_id=giveaway.message_id,
-                    reply_markup=reply_markup,
-                )
+            await _safely(text, edit)
             return True
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
@@ -191,17 +281,15 @@ async def edit_post(
 
 
 async def reply_in_channel(
-    bot: Bot, giveaway: Giveaway, text: str, markup: InlineKeyboardMarkup | None = None
+    bot: Bot, giveaway: Giveaway, text: str, markup: InlineKeyboardMarkup | None = None,
+    photo: InputFile | None = None,
 ) -> int | None:
     """Новое сообщение ответом на пост розыгрыша. None — если Telegram не дал отправить."""
     assert giveaway.message_id is not None
     for _ in range(3):
         try:
-            message = await bot.send_message(
-                chat_id=giveaway.channel_id, text=text, reply_markup=markup,
-                # Пост могли удалить — итоги всё равно публикуем, просто без ответа.
-                reply_parameters=ReplyParameters(message_id=giveaway.message_id, allow_sending_without_reply=True),
-            )
+            message = await send_rich(
+                bot, giveaway.channel_id, text, photo=photo, markup=markup, reply_to=giveaway.message_id)
             return message.message_id
         except TelegramRetryAfter as error:
             await asyncio.sleep(error.retry_after)
@@ -213,79 +301,120 @@ async def reply_in_channel(
     return None
 
 
+# ---------------------------------------------------------------- итоги
+
+
+@dataclass(slots=True, frozen=True)
+class Results:
+    """Что вышло с итогами: обновлён ли пост, id сообщения с итогами и картинкой ли оно."""
+
+    post_updated: bool
+    message_id: int | None
+    photo: bool = False
+
+
 async def _results_markup(bot: Bot, giveaway: Giveaway) -> InlineKeyboardMarkup | None:
     if not settings.public_url:
         return None
-    return results_kb(giveaway.lang or "ru", await join_link(bot, giveaway.id), verify_link(giveaway.id))
+    return results_kb(giveaway.lang or "ru", await join_link(bot, giveaway.id), verify_link(giveaway.id),
+                      claim=bool(giveaway.claim_hours or giveaway.codes))
+
+
+async def _picture(
+    bot: Bot, giveaway: Giveaway, channel_title: str, winners: Sequence[Participant], participants: int, text: str
+) -> InputFile | None:
+    """Картинка к итогам, если она нужна и подпись под ней поместится (с запасом на отметки «забрал»)."""
+    if not giveaway.card or not winners or visible_len(text) > CAPTION_MAX_LEN - 80 - 2 * len(winners):
+        return None
+    data = await card.results_card(giveaway, channel_title, winners, participants, (await bot.me()).username or "")
+    return BufferedInputFile(data, "results.jpg") if data else None
 
 
 async def publish_results(
-    bot: Bot, giveaway: Giveaway, refs: Sequence[ChannelRef], channel_username: str | None,
+    bot: Bot, giveaway: Giveaway, refs: Sequence[ChannelRef], channel: Channel | None,
     winners: Sequence[Participant], participants: int,
-) -> tuple[bool, int | None]:
+) -> Results:
     """Итоги новым сообщением в ответ на пост, а сам пост помечается завершённым со ссылкой на них.
 
-    Возвращает (обновлён ли пост, id сообщения с итогами). Если отправить сообщение не вышло,
-    победители вписываются прямо в пост, чтобы итоги не пропали.
+    Если отправить сообщение не вышло, победители вписываются прямо в пост, чтобы итоги не пропали.
     """
     lang = giveaway.lang or "ru"
     bot_username = (await bot.me()).username or ""
-    text = results_text(lang, winners, participants)
-    results_id = await reply_in_channel(bot, giveaway, text, await _results_markup(bot, giveaway))
+    text = results_text(giveaway, winners, participants)
+    markup = await _results_markup(bot, giveaway)
+    photo = await _picture(bot, giveaway, channel.title if channel else "", winners, participants, text)
+    results_id = await reply_in_channel(bot, giveaway, text, markup, photo) if photo else None
+    with_photo = results_id is not None
+    if results_id is None:  # без картинки или с ней не вышло: в некоторых группах фото запрещены
+        results_id = await reply_in_channel(bot, giveaway, text, markup)
     if results_id:
-        link = post_link(giveaway.channel_id, results_id, channel_username)
+        link = post_link(giveaway.channel_id, results_id, channel.username if channel else None)
         status = t(lang, "post.finished_link", link=link)
     else:
         status = text
     post = render_post(giveaway, refs, bot_username, results=status)
     if visible_len(post) > post_limit(giveaway):  # не помещается — оставляем короткую пометку
         post = render_post(giveaway, refs, bot_username)
-    return await edit_post(bot, giveaway, post), results_id
+    return Results(await edit_post(bot, giveaway, post), results_id, with_photo)
 
 
-async def publish_reroll(
-    bot: Bot, giveaway: Giveaway, old: Participant, new: Participant,
-    winners: Sequence[Participant], participants: int,
-) -> bool:
-    """Замена победителя: правим сообщение с итогами и пишем о замене новым ответом на пост."""
+async def edit_results(
+    bot: Bot, giveaway: Giveaway, channel_title: str, winners: Sequence[Participant], participants: int, *, redraw: bool
+) -> None:
+    """Правит сообщение с итогами: приз забрали или победитель сменился (redraw — тогда нужна и новая картинка)."""
+    text = results_text(giveaway, winners, participants)
+    target: dict[str, Any] = {"chat_id": giveaway.channel_id, "message_id": giveaway.results_message_id,
+                              "reply_markup": await _results_markup(bot, giveaway)}
+    photo = await _picture(bot, giveaway, channel_title, winners, participants, text) if giveaway.results_photo and redraw else None
+
+    async def edit(body: str) -> object:
+        if photo:
+            return await bot.edit_message_media(InputMediaPhoto(media=photo, caption=body), **target)
+        if giveaway.results_photo:
+            return await bot.edit_message_caption(caption=body, **target)
+        return await bot.edit_message_text(body, **target)
+
+    await _safely(text, edit)
+
+
+def reroll_text(giveaway: Giveaway, pairs: Sequence[tuple[Participant, Participant]], *, silent: bool) -> str:
+    """Сообщение о замене: одной или нескольких сразу. silent — приз не забрали вовремя."""
     lang = giveaway.lang or "ru"
-    try:
-        await bot.edit_message_text(
-            results_text(lang, winners, participants), chat_id=giveaway.channel_id,
-            message_id=giveaway.results_message_id, reply_markup=await _results_markup(bot, giveaway),
-        )
-    except TelegramAPIError as error:
-        logger.warning("Cannot edit results of giveaway #%s: %s", giveaway.id, error)
-    text = t(
-        lang, "results.reroll",
-        old=user_mention(old.user_tg_id, old.username, lang), new=user_mention(new.user_tg_id, new.username, lang),
-    )
-    try:
-        return await reply_in_channel(bot, giveaway, text) is not None
-    except TelegramAPIError as error:
-        logger.warning("Cannot announce the new winner of giveaway #%s: %s", giveaway.id, error)
-        return False
+    names = [(user_mention(old.user_tg_id, old.username, lang), user_mention(new.user_tg_id, new.username, lang)) for old, new in pairs]
+    if len(names) == 1:
+        text = t(lang, "results.silent" if silent else "results.reroll", old=names[0][0], new=names[0][1])
+    else:
+        text = t(lang, "results.silent_many" if silent else "results.reroll_many",
+                 list="\n".join(f"{old} → {new}" for old, new in names))
+    until = next((new.claim_until for _, new in pairs if new.claim_until), None)
+    return text + ("\n\n" + t(lang, "results.claim_new", until=tg_time(until, giveaway.tz, lang)) if until else "")
 
 
-class CounterUpdater:
-    """Троттлинг обновления кнопки «Участвовать (N)».
+# ---------------------------------------------------------------- частые правки
 
-    Telegram ограничивает частоту редактирования сообщений, поэтому клики
-    «склеиваются»: на каждый розыгрыш живёт не больше одной отложенной задачи,
-    которая выжидает `min_interval` с прошлого обновления и подставляет
-    актуальное число участников из БД. Все клики за это окно дают одно edit.
-    При TelegramRetryAfter задача ждёт указанное время и повторяет попытку.
+
+class Throttled:
+    """Троттлинг правок одного сообщения: кнопки «Участвовать (N)» или отметок «забрал» в итогах.
+
+    Telegram ограничивает частоту редактирования, поэтому события «склеиваются»: на каждый розыгрыш живёт
+    не больше одной отложенной задачи, которая выжидает `min_interval` с прошлого обновления и берёт
+    актуальные данные из БД. Все события за это окно дают одно edit. При TelegramRetryAfter задача
+    ждёт указанное время и повторяет попытку.
     """
 
-    def __init__(self, min_interval: float) -> None:
+    def __init__(self, min_interval: float, work: Callable[[Bot, int], Awaitable[None]]) -> None:
         self.min_interval = min_interval
+        self._work = work
         self._last_update: dict[int, float] = {}
-        self._pending: dict[int, asyncio.Task[None]] = {}
+        self._pending: dict[int, asyncio.Task[None]] = {}  # ещё не прочитали базу
+        self.tasks: set[asyncio.Task[None]] = set()  # все, включая те, что уже правят сообщение
 
     def request(self, bot: Bot, giveaway_id: int) -> None:
         if giveaway_id in self._pending:
-            return  # уже запланировано — задача прочитает свежий счётчик
-        self._pending[giveaway_id] = asyncio.create_task(self._run(bot, giveaway_id))
+            return  # уже запланировано — задача прочитает свежие данные
+        task = self._pending[giveaway_id] = asyncio.create_task(self._run(bot, giveaway_id))
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
 
     async def _run(self, bot: Bot, giveaway_id: int) -> None:
         loop = asyncio.get_running_loop()
@@ -293,48 +422,60 @@ class CounterUpdater:
             delay = self._last_update.get(giveaway_id, 0.0) + self.min_interval - loop.time()
             if delay > 0:
                 await asyncio.sleep(delay)
-            # Снимаем отметку ДО чтения счётчика: клики после этой точки запланируют новое обновление.
+            # Снимаем отметку ДО чтения базы: события после этой точки запланируют новое обновление.
             self._pending.pop(giveaway_id, None)
 
             for _ in range(3):
                 self._last_update[giveaway_id] = loop.time()
-                async with session_maker() as session:
-                    giveaway = await crud.get_giveaway(session, giveaway_id)
-                    if giveaway is None or giveaway.status != GiveawayStatus.ACTIVE or giveaway.message_id is None:
-                        return
-                    count = await crud.count_participants(session, giveaway_id)
                 try:
-                    await bot.edit_message_reply_markup(
-                        chat_id=giveaway.channel_id,
-                        message_id=giveaway.message_id,
-                        reply_markup=await join_markup(bot, giveaway, count),
-                    )
+                    await self._work(bot, giveaway_id)
                     return
                 except TelegramRetryAfter as error:
-                    logger.info("Counter update for #%s throttled for %ss", giveaway_id, error.retry_after)
+                    logger.info("Update of #%s throttled for %ss", giveaway_id, error.retry_after)
                     await asyncio.sleep(error.retry_after)
                 except TelegramBadRequest as error:
                     if not is_not_modified(error):
-                        logger.warning("Cannot update counter of #%s: %s", giveaway_id, error.message)
+                        logger.warning("Cannot update a message of #%s: %s", giveaway_id, error.message)
                     return
                 except TelegramAPIError as error:
-                    logger.warning("Cannot update counter of #%s: %s", giveaway_id, error)
+                    logger.warning("Cannot update a message of #%s: %s", giveaway_id, error)
                     return
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("Unexpected error while updating counter of #%s", giveaway_id)
+            logger.exception("Unexpected error while updating a message of #%s", giveaway_id)
         finally:
             task = self._pending.get(giveaway_id)
             if task is asyncio.current_task():
                 self._pending.pop(giveaway_id, None)
 
     async def close(self) -> None:
-        tasks = list(self._pending.values())
+        tasks = list(self.tasks)
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._pending.clear()
 
 
-counter_updater = CounterUpdater(settings.counter_update_interval)
+async def _update_counter(bot: Bot, giveaway_id: int) -> None:
+    async with session_maker() as session:
+        giveaway = await crud.get_giveaway(session, giveaway_id)
+        if giveaway is None or giveaway.status != GiveawayStatus.ACTIVE or giveaway.message_id is None:
+            return
+        count = await crud.count_participants(session, giveaway_id)
+    await bot.edit_message_reply_markup(
+        chat_id=giveaway.channel_id, message_id=giveaway.message_id, reply_markup=await join_markup(bot, giveaway, count))
+
+
+async def _update_results(bot: Bot, giveaway_id: int) -> None:
+    async with session_maker() as session:
+        giveaway = await crud.get_giveaway(session, giveaway_id)
+        if giveaway is None or giveaway.results_message_id is None:
+            return
+        winners = await crud.list_winners(session, giveaway_id)
+        count = await crud.count_participants(session, giveaway_id)
+    await edit_results(bot, giveaway, "", winners, count, redraw=False)
+
+
+counter_updater = Throttled(settings.counter_update_interval, _update_counter)
+results_updater = Throttled(settings.counter_update_interval, _update_results)

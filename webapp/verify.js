@@ -14,13 +14,13 @@
     checks: "Что я проверила", round: "Номер раунда следует из времени окончания", round_d: (n, t) => `Приём закрылся ${t}. Первый раунд маяка после этого: ${n}.`,
     beacon: "Случайное число совпадает с маяком drand", beacon_d: "Взяла число прямо у drand, без бота.", beacon_off: "Маяк сейчас не ответил этой странице. Открой число сама по ссылке ниже и сравни.",
     beacon_bot: "Маяк не работал, число придумал бот", beacon_bot_d: "Такое бывает редко. Итоги посчитаны по правилам, но случайность проверить нельзя.",
-    order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной.`,
+    order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной, а места идут по порядку.`,
     winners: "Победители", place: "место", find: "Найди свой билет", find_ph: "Например, 7f3a91c2…", find_hint: "Номер билета виден в приложении на странице розыгрыша.",
     found: (p, n) => `Билет участвовал: ${p}-е место в очереди из ${n}.`, best: "Лучший из твоих билетов.", missing: "Такого билета в списке нет. Проверь номер.",
-    queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", again: "ещё один билет того же человека", noname: "без @username",
+    queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", silent: "не забрал приз вовремя", again: "ещё один билет того же человека", noname: "без @username",
     how: "Как это устроено", how_t: ["Каждый участник получает случайный анонимный билет. В золотых розыгрышах за приглашённых друзей дают ещё, до пяти, но приз один человек получает только один.", "Когда приём закрыт, список билетов замораживается.",
       "Дальше берётся число публичного маяка drand, которое появилось уже после закрытия. Предсказать или выбрать его не может ни бот, ни организатор.",
-      "Для каждого билета считается SHA-256 от строки «число:билет». По этим значениям билеты выстраиваются в очередь, и побеждают первые, кто выполнил условия."],
+      "Для каждого билета считается SHA-256 от строки «число:билет». По этим значениям билеты выстраиваются в очередь, и побеждают первые, кто выполнил условия: первый в очереди получает первое место.", "Если победителя заменили или он не забрал приз вовремя, его место занимает следующий по той же очереди."],
     limits: "Чего эта проверка не доказывает: что все участники — разные люди и что отметка «нет подписки» верна. Если ты был подписан, а тебя так отметили, напиши организатору.",
     raw: "Данные для своей проверки", drand: "Число на сайте drand", print: "Отпечаток списка", num: "Случайное число", rnd: "Раунд",
   } : {
@@ -29,13 +29,13 @@
     checks: "What I checked", round: "The round follows from the closing time", round_d: (n, t) => `Entries closed ${t}. The first beacon round after that: ${n}.`,
     beacon: "The random number matches the drand beacon", beacon_d: "I took the number straight from drand, not from the bot.", beacon_off: "The beacon didn't answer this page. Open the number with the link below and compare.",
     beacon_bot: "The beacon was down, so the bot made up the number", beacon_bot_d: "This is rare. The results follow the rules, but the randomness can't be verified.",
-    order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them.`,
+    order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them, and the places follow the queue.`,
     winners: "Winners", place: "place", find: "Find your ticket", find_ph: "For example, 7f3a91c2…", find_hint: "Your ticket number is on the giveaway page in the app.",
     found: (p, n) => `The ticket took part: place ${p} of ${n} in the queue.`, best: "The best of your tickets.", missing: "This ticket isn't on the list. Check the number.",
-    queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", again: "another ticket of the same person", noname: "no @username",
+    queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", silent: "didn't claim the prize in time", again: "another ticket of the same person", noname: "no @username",
     how: "How it works", how_t: ["Every participant gets a random anonymous ticket. Golden giveaways give up to five more for invited friends, but one person wins only one prize.", "When entries close, the list of tickets is frozen.",
       "Then a number from the public drand beacon is used, one that appeared after closing. Neither the bot nor the organizer can predict or choose it.",
-      "For each ticket, SHA-256 of “number:ticket” is calculated. The tickets line up by these values, and the first ones who met the conditions win."],
+      "For each ticket, SHA-256 of “number:ticket” is calculated. The tickets line up by these values, and the first ones who met the conditions win: the first in the queue takes first place.", "If a winner is replaced or doesn't claim the prize in time, the next one in the same queue takes their place."],
     limits: "What this check doesn't prove: that all participants are different people, or that a “not subscribed” mark is right. If you were subscribed but got that mark, contact the organizer.",
     raw: "Data for your own check", drand: "The number on drand", print: "List fingerprint", num: "Random number", rnd: "Round",
   };
@@ -78,6 +78,12 @@
       if (winners.has(t)) left--;
       else if (!Object.hasOwn(d.passed, t)) { orderOk = false; break; }
     }
+    // Места: разматываем замены назад — сначала призы достались первым по порядку, а каждая замена брала следующего.
+    const swaps = d.swaps || [], origin = d.winners.map((w) => w.ticket);
+    [...swaps].reverse().forEach(([before, after]) => { const at = origin.indexOf(after); if (at >= 0) origin[at] = before; });
+    const line = [...origin, ...swaps.map((x) => x[1])].map((t) => queue.indexOf(t));
+    const old = !swaps.length && Object.values(d.passed).includes("replaced"); // раньше порядок замен не записывался
+    if (!old && line.some((at, i) => at < 0 || (i && at <= line[i - 1]))) orderOk = false;
     return { queue, winners, round, print: await sha([...d.tickets].sort().join("\n")),
       roundOk: d.beacon.chain === CHAIN && d.beacon.round === round && closed <= Date.parse(d.end_at) / 1000,
       beacon: !d.beacon.signature ? "bot" : real === null ? "off" : real === d.beacon.randomness ? "ok" : "bad",
@@ -92,7 +98,7 @@
     const title = (t) => `<div class="section-title">${esc(t)}<span class="rule"></span></div>`;
     const place = (t) => r.queue.indexOf(t) + 1;
     const names = Object.fromEntries(d.winners.map((w) => [w.ticket, w.username ? "@" + w.username : T.noname]));
-    const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced, again: T.again }[d.passed[t]] || "");
+    const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced, silent: T.silent, again: T.again }[d.passed[t]] || "");
     const row = (t) => `<div class="row ${r.winners.has(t) ? "on" : ""}"><div class="avatar">${place(t)}</div><div class="title mono ticket-no">${esc(t)}</div><span class="${r.winners.has(t) ? "winner-tag" : "meta"}">${esc(reason(t))}</span></div>`;
     const last = Math.max(0, ...d.winners.map((w) => place(w.ticket)));
     const drandUrl = `${HOSTS[0]}/${CHAIN}/public/${r.round}`;
@@ -101,7 +107,7 @@
         ${item(r.roundOk ? "ok" : "bad", T.round, T.round_d(r.round, when))}
         ${r.beacon === "bot" ? item("unknown", T.beacon_bot, T.beacon_bot_d) : item(r.beacon === "off" ? "unknown" : r.beacon, T.beacon, r.beacon === "off" ? T.beacon_off : T.beacon_d)}
         ${item(r.orderOk ? "ok" : "bad", T.order, T.order_d(d.tickets.length))}</div></div>
-      <div class="section">${title(T.winners)}<div class="card">${d.winners.map((w) => `<div class="row on"><div class="avatar">${place(w.ticket)}</div><div class="title">${esc(names[w.ticket])}<small class="mono">${esc(w.ticket)}</small></div></div>`).join("") || `<div class="empty">—</div>`}</div></div>
+      <div class="section">${title(T.winners)}<div class="card">${d.winners.map((w, i) => `<div class="row on"><div class="avatar">${i + 1}</div><div class="title">${esc(names[w.ticket])}${d.prizes ? `<small>${esc(d.prizes[Math.min(i, d.prizes.length - 1)])}</small>` : ""}<small class="mono">${esc(w.ticket)}</small></div></div>`).join("") || `<div class="empty">—</div>`}</div></div>
       <div class="section">${title(T.find)}<input class="field mono" id="mine" placeholder="${esc(T.find_ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="answer" aria-live="polite">${esc(T.find_hint)}</p></div>
       <div class="section">${title(T.queue)}<div class="card">${r.queue.slice(0, Math.min(Math.max(last + 3, 10), 100)).map(row).join("")}</div></div>
       <div class="section">${title(T.how)}<ol class="how">${T.how_t.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="hint">${esc(T.limits)}</p></div>

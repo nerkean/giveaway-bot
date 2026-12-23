@@ -1,6 +1,6 @@
-"""Оплата звёздами Telegram (XTR): премиум-пост за один розыгрыш и подписка на месяц.
+"""Оплата звёздами Telegram (XTR): золотой пост за один розыгрыш и подписка на месяц.
 
-Премиум-пост — это оплаченный Payment, который ещё не потрачен. При публикации он сначала
+Золотой пост — это оплаченный Payment, который ещё не потрачен. При публикации он сначала
 придерживается (held), а после выхода поста помечается потраченным; если пост не вышел, возвращается
 владельцу и его можно использовать снова или вернуть звёзды.
 
@@ -16,14 +16,14 @@ from datetime import datetime, timedelta
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import LabeledPrice, TransactionPartnerUser
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, Payment, PayStatus, User
+from bot.database.models import Giveaway, GiveawayStatus, Payment, PayStatus, User
 from bot.i18n import t
 from bot.utils.time import ensure_utc, utcnow
 
@@ -98,7 +98,7 @@ async def _extend(session: AsyncSession, user_id: int, until: datetime) -> None:
     user = await crud.get_user(session, user_id)
     assert user is not None
     if user.is_premium and user.premium_until is None:
-        return  # бессрочный Premium, выданный вручную
+        return  # бессрочная подписка, выданный вручную
     if user.premium_until is None or user.premium_until < until:
         user.is_premium, user.premium_until, user.renewal_off = True, until, False
 
@@ -140,7 +140,7 @@ async def _refund(bot: Bot, session: AsyncSession, payment: Payment) -> None:
 
 
 async def refund_credit(bot: Bot, session: AsyncSession, user_id: int, payment_id: int) -> None:
-    """Возврат за неиспользованный премиум-пост по просьбе покупателя."""
+    """Возврат за неиспользованный золотой пост по просьбе покупателя."""
     payment = await session.scalar(select(Payment).where(Payment.id == payment_id, Payment.user_tg_id == user_id))
     if payment is None or payment.kind != POST or not await _change(
         session, payment_id, PayStatus.PAID, status=PayStatus.HELD, held_at=utcnow()
@@ -148,7 +148,7 @@ async def refund_credit(bot: Bot, session: AsyncSession, user_id: int, payment_i
         raise BillingError("pay.refund_no")
     try:
         await _refund(bot, session, payment)
-    except TelegramBadRequest as error:  # Telegram точно отказал: премиум-пост остаётся у человека
+    except TelegramBadRequest as error:  # Telegram точно отказал: золотой пост остаётся у человека
         logger.error("Cannot refund stars: %s", error.message)
         await _change(session, payment_id, PayStatus.HELD, status=PayStatus.PAID, held_at=None)
         raise BillingError("pay.refund_failed") from error
@@ -207,7 +207,7 @@ async def remember_renewal(session: AsyncSession, user_id: int, *, on: bool) -> 
     await session.commit()
 
 
-# ---------------------------------------------------------------- премиум-пост
+# ---------------------------------------------------------------- золотой пост
 
 
 async def list_credits(session: AsyncSession, user_id: int) -> list[Payment]:
@@ -221,7 +221,7 @@ async def list_payments(session: AsyncSession, user_id: int, limit: int = 20) ->
 
 
 class CreditHold:
-    """Придержанный премиум-пост. Не подтвердили — вернётся владельцу."""
+    """Придержанный золотой пост. Не подтвердили — вернётся владельцу."""
 
     def __init__(self, payment_id: int | None) -> None:
         self.payment_id = payment_id  # None — платить не нужно: действует подписка
@@ -233,7 +233,7 @@ class CreditHold:
 
 @asynccontextmanager
 async def premium_for_one(session: AsyncSession, user_id: int) -> AsyncIterator[CreditHold]:
-    """Даёт право на один премиум-розыгрыш: по подписке или за оплаченный пост. BillingError — нечем платить."""
+    """Даёт право на один золотой розыгрыш: по подписке или за оплаченный пост. BillingError — нечем платить."""
     user = await crud.get_user(session, user_id)
     hold = CreditHold(None)
     if not (user and user.has_active_premium):
@@ -255,13 +255,20 @@ async def premium_for_one(session: AsyncSession, user_id: int) -> AsyncIterator[
                 await _change(fresh, hold.payment_id, PayStatus.HELD, held_at=None, **values)
 
 
+async def release_credit(session: AsyncSession, giveaway: Giveaway) -> bool:
+    """Запланированный розыгрыш так и не вышел: золотой пост снова можно потратить или вернуть."""
+    if giveaway.payment_id is None or giveaway.message_id is not None:
+        return False
+    return await _change(session, giveaway.payment_id, PayStatus.USED, status=PayStatus.PAID, giveaway_id=None)
+
+
 # ---------------------------------------------------------------- сверка
 
 _offset = 0
 
 
 async def sync_transactions(bot: Bot) -> None:
-    """Дописывает оплаты и возвраты, о которых бот не узнал сразу, и отпускает зависшие премиум-посты."""
+    """Дописывает оплаты и возвраты, о которых бот не узнал сразу, и отпускает зависшие золотые посты."""
     global _offset
     while True:
         page = (await bot.get_star_transactions(offset=_offset, limit=100)).transactions
@@ -287,8 +294,9 @@ async def sync_transactions(bot: Bot) -> None:
         stale = await session.scalars(select(Payment).where(
             Payment.status == PayStatus.HELD, Payment.held_at < utcnow() - HOLD_FOR))
         for payment in list(stale):
-            # Пост мог успеть выйти до перезапуска — тогда премиум-пост потрачен.
+            # Пост мог успеть выйти (или встать в расписание) до перезапуска — тогда золотой пост потрачен.
             used = await session.scalar(select(Giveaway.id).where(
-                Giveaway.payment_id == payment.id, Giveaway.message_id.is_not(None)))
+                Giveaway.payment_id == payment.id,
+                or_(Giveaway.message_id.is_not(None), Giveaway.status == GiveawayStatus.SCHEDULED)))
             await _change(session, payment.id, PayStatus.HELD, held_at=None, giveaway_id=used,
                           status=PayStatus.USED if used else PayStatus.PAID)

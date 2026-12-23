@@ -43,21 +43,26 @@
       hm_own: "Проведи свой розыгрыш", hm_own_t: "Подключи канал, и я помогу", hm_week: (n) => `${plural(n, "новый участник", "новых участника", "новых участников")} за неделю`, cat_tap: "Клякса. Нажми, чтобы получить совет",
       ls_run: "Идут", ls_done: "Завершены", ls_mine: "Участвую", ls_empty_run: "Сейчас ничего не идёт", ls_empty_run_t: "Нажми «Создать» внизу, и я прослежу за всем.", ls_empty_done: "Итогов пока не было", ls_empty_done_t: "Здесь останутся все завершённые розыгрыши и победители.",
       ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
-      me_free: "Бесплатный тариф", me_pm_t: "Билеты за друзей, своя кнопка и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_total: "Розыгрышей",
+      me_free: "Бесплатный тариф", me_pm_t: "Расписание, промокоды, билеты за друзей и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_total: "Розыгрышей",
       ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
       me_tour: "Как всё устроено", sounds: "Звуки", sounds_t: "Барабан, печать и мяу",
       more: "Ещё", gw_until: "До итогов", gw_at: (d) => `Итоги ${d}`, gw_was: (d) => `Итоги подведены ${d}`, gw_more_w: (n) => `Ещё ${n}`, gw_nobody: "Пока никого", gw_nobody_t: "Перешли пост друзьям или в другие чаты: первые участники приходят оттуда.", gw_fair_t: "Любой может пересчитать итоги", gw_guard: (x) => `Защита от твинков: ${x}`,
       tpl_title: "Заполнить по шаблону", cr_nochan: "Сначала подключи канал", 
       pm_paid: "Оплачено. Мур!", pm_wait: "Telegram ещё подтверждает оплату. Загляни сюда через минуту, звёзды не пропадут.",
       pm_failed: "Оплата не прошла. Звёзды не списаны.", pm_old: "Обнови Telegram: эта версия не умеет платить звёздами.", pm_terms: "Условия и возврат",
-      plan: "Какими чернилами писать", plan_free: "Чёрные", plan_free_t: (n) => `до ${n} каналов, с моей подписью`, plan_free_p: "бесплатно", plan_pm: "Золотые", plan_pm_t: "билеты за друзей, своя кнопка, напоминание, анализ", plan_have: "оплачено",
+      plan: "Какими чернилами писать", plan_free: "Чёрные", plan_free_t: (n) => `до ${n} каналов, с моей подписью`, plan_free_p: "бесплатно", plan_pm: "Золотые", plan_pm_t: "расписание, промокоды, билеты за друзей, анализ", plan_have: "оплачено",
       plan_pay: (n) => `Оплатить ${n} ⭐ и опубликовать`, plan_ask: (l, p) => `Обычный пост: до ${l} каналов. Сделать золотой пост за ${p} ⭐? Платить нужно только при публикации.`, plan_ask_have: (l) => `Обычный пост: до ${l} каналов. Использовать твой золотой пост?`, plan_toomany: (l) => `Для обычного поста оставь не больше ${l} каналов`,
       t_insight: "Анализ", friends_line: "🎟 <b>Больше шансов:</b> позови друга по своей ссылке и получи ещё один билет, до пяти.",
+      go_plan: "Запланировать", go_plan_pay: (n) => `Оплатить ${n} ⭐ и запланировать`, planned: "Поставила в расписание!", plan_ask_time: (p) => `Выход по расписанию входит в золотой пост. Сделать его золотым за ${p} ⭐? Платить нужно только в конце.`, plan_ask_time_have: "Выход по расписанию входит в золотой пост. Использовать твой?", plan_now_again: "Выйдет сразу: расписание есть только у золотого поста",
+      word_line: (h) => `🔑 <b>Кодовое слово:</b> ${h || "ищи его в публикациях канала"}`, claim_line: (x) => `🎁 Забрать приз нужно за ${x}, иначе он перейдёт следующему`, prizes_line: "🏆 <b>Призы</b>",
+      err_plan: "Время публикации уже прошло.", err_end_first: "Итоги получаются раньше публикации.", err_overlap: "Розыгрыш длиннее, чем пауза между повторами.", err_prizes: "Впиши приз для каждого места или убери лишнее.",
       week_title: "Участники за неделю", week_total: "за 7 дней", week_empty: "За эту неделю новых участников нет", today: "сегодня",
       ideas_title: "Быстрый старт", my_title: "Ты участвуешь", my_won: "победа", my_lost: "не в этот раз",
       tip_title: "Совет Кляксы", tip_next: "Ещё совет",
       tips: ["Перед выбором победителя я ещё раз проверяю подписки. Кто отписался, приз не получит.",
-        "Победитель молчит? Открой завершённый розыгрыш и нажми «Переиграть»: выберу другого.",
+        "Победитель молчит? Открой завершённый розыгрыш и нажми «Переиграть»: выберу другого. А с «Подтверждением приза» это случится само.",
+        "Время в постах идёт по твоему часовому поясу. Поменять его можно в профиле.",
+        "Впиши призы по местам: они попадут в пост, в итоги и на картинку.",
         "Понравился прошлый розыгрыш? Открой его и нажми «Повторить»: всё заполню за тебя.",
         "Напиши в посте, как победитель получит приз. Меньше вопросов в личке.",
         "Участник может попросить меня написать ему об итогах, и он точно их не пропустит.",
@@ -105,7 +110,7 @@
       err_far: "Розыгрыш не может длиться больше года.", err_bytes: "Текст слишком длинный — сократи его.",
       err_photo_type: "Не смогла открыть этот файл. Попробуй JPG или PNG.", err_photo_size: "Картинка больше 10 МБ.",
       ph_text: "Текст поста…", conditions: "📢 <b>Условие участия</b> — подписка на:",
-      winners: "🏆 Победителей:", ends: "⏰ Итоги:", ends_short: "Итоги:",
+      winners: "🏆 Победителей:", ends: "⏰ Итоги:",
       signature: (b) => `Розыгрыш создан через @${b}`,
       demo: "Демо-режим: страница открыта не из Telegram, данные никуда не отправятся.",
       demo_sent: "Демо-режим: данные сформированы, но не отправлены.\n",
@@ -120,9 +125,14 @@
       reroll: "Переиграть", sec_dynamics: "Динамика участников", sec_winners_list: "Победители", sec_people: "Участники",
       sec_post: "Текст поста", search_ph: "Поиск по @username или ID", load_more: "Показать ещё", nobody: "Пока никого нет.",
       nobody_found: "Никого не нашлось.", winner: "победитель",
-      edit_title: "Изменить розыгрыш", save: "Сохранить", saved: "Сохранено, пост обновлён",
+      edit_title: "Изменить розыгрыш", save: "Сохранить", saved: "Сохранено, пост обновлён", saved_short: "Сохранено",
       finished_toast: "Итоги подведены!", cancelled_toast: "Розыгрыш отменён", rerolled_toast: "Победитель переигран",
-      say_gw: { active: "Слежу за участниками", win: "Тянула честно, лапой клянусь!", sad: "Этот розыгрыш не состоялся." },
+      say_gw: { active: "Слежу за участниками", win: "Тянула честно, лапой клянусь!", sad: "Этот розыгрыш не состоялся.", plan: "Сижу, жду своего часа" },
+      gw_out: "Выйдет через", gw_ends_at: "Итоги", pl_publish: "Выпустить", ask_publish: "Опубликовать прямо сейчас, не дожидаясь срока?", pl_skip: "Пропустить один раз", pl_skipped: (d) => `Теперь выйдет ${d}`, pl_remove: "Убрать из расписания", ask_remove: "Убрать розыгрыш из расписания? В канале он не появится.", pl_removed: "Убрала из расписания", pl_text: "Что выйдет",
+      w_claimed: "забирает приз", w_wait: (d) => `ждём ответа до ${d}`, w_got: "приз вручён", w_lost: "пишет, что приз не дошёл", reroll_claimed: (n) => `${n} уже забирает приз. Всё равно заменить?`,
+      pic_story: "В сторис", pic_chat: "Прислать в чат", pic_sent: "Картинки ждут в чате", pic_old: "Обнови Telegram: эта версия не умеет делиться в сторис.", pic_text: (c) => `Итоги розыгрыша${c ? ` в канале «${c}»` : ""}`,
+      af_row: "Афиша", af_state: { none: "не показываем", pending: "на проверке", approved: "показываем", rejected: "не прошёл проверку", closed: "закрытый канал" }, af_ask: "Попросить место в афише? Её видят все, кто пользуется Кляксой. Сначала розыгрыш посмотрит модератор.", af_off: "Убрать розыгрыш из афиши?", af_sent: "Отправила модератору", af_gone: "Убрала из афиши",
+      ls_plan: "Ждут", ls_out: "до выхода", hm_plan: "В расписании", hm_afisha: "Афиша", hm_afisha_all: "Вся афиша", hm_prize: "Твой приз ждёт!", hm_prize_t: (d) => d ? `Забери до ${d}` : "Открой и забери", hm_claim: "Забрать", me_zone: "Часовой пояс", me_admin: "Панель владельца",
       // каналы
       ch_sub: "Каналы, где можно проводить розыгрыши и требовать подписку.",
       connect: "⚡ Подключить канал в одно касание",
@@ -132,7 +142,8 @@
       no_channels: "Подключённых каналов пока нет.",
       // участие
       j_loading: "Смотрю, что за розыгрыш…", j_need: "Подпишись на каналы, и я тебя запишу.", j_ready: "Всё выполнено! Жми «Участвовать».",
-      j_joined: "Ты в игре! Держу лапки.", j_won: "Ты победил! Организатор скоро напишет.", j_lost: "В этот раз не повезло. Лапу на удачу!",
+      j_joined: "Ты в игре! Держу лапки.", j_won: "Ты победил! Организатор скоро напишет.", j_won_short: "Ты победил! Мур-р!", j_lost: "В этот раз не повезло. Лапу на удачу!",
+      j_won_claim: "Ты победил! Забирай скорее.", j_won_mine: "Приз твой. Мур-р!", j_word: "Осталось кодовое слово. Знаешь его?", j_word_go: "Проверим слово? Жми «Участвовать».", j_word_bad: "Хм, не то слово…",
       j_closed: "Приём участников закрыт.", j_cancelled: "Организатор отменил розыгрыш.", j_removed: "Организатор исключил тебя из розыгрыша.",
       j_conditions: "Условия", j_subscribe: "Подписаться", j_unknown: "не проверить", j_btn: "Участвовать", j_check: "Проверить подписку", j_close: "Закрыть",
       j_still: "Подписки пока не вижу", j_nowinners: "Победителей нет.", j_you: "это ты",
@@ -162,21 +173,26 @@
       hm_own: "Run your own giveaway", hm_own_t: "Connect a channel and I'll help", hm_week: (n) => `new participant${n === 1 ? "" : "s"} this week`, cat_tap: "Klyaksa. Tap for a tip",
       ls_run: "Running", ls_done: "Finished", ls_mine: "Joined", ls_empty_run: "Nothing is running", ls_empty_run_t: "Tap “Create” below and I'll look after everything.", ls_empty_done: "No results yet", ls_empty_done_t: "Finished giveaways and their winners will stay here.",
       ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
-      me_free: "Free plan", me_pm_t: "Friend tickets, your own button and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_support: "Contact support", me_total: "Giveaways",
+      me_free: "Free plan", me_pm_t: "Schedule, promo codes, friend tickets and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_support: "Contact support", me_total: "Giveaways",
       ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
       me_tour: "How it works", sounds: "Sounds", sounds_t: "The drum, the stamp and a meow",
       more: "More", gw_until: "Ends in", gw_at: (d) => `Results ${d}`, gw_was: (d) => `Finished ${d}`, gw_more_w: (n) => `${n} more`, gw_nobody: "Nobody yet", gw_nobody_t: "Forward the post to friends or other chats: that's where the first participants come from.", gw_fair_t: "Anyone can recalculate the results", gw_guard: (x) => `Alt protection: ${x}`,
       tpl_title: "Fill from a template", cr_nochan: "Connect a channel first", 
       pm_paid: "Paid. Purr!", pm_wait: "Telegram is still confirming the payment. Check back in a minute, your stars are safe.",
       pm_failed: "The payment didn't go through. No stars were charged.", pm_old: "Update Telegram: this version can't pay with stars.", pm_terms: "Terms and refunds",
-      plan: "Which ink to use", plan_free: "Black", plan_free_t: (n) => `up to ${n} channels, with my signature`, plan_free_p: "free", plan_pm: "Golden", plan_pm_t: "friend tickets, own button, reminder, analysis", plan_have: "paid",
+      plan: "Which ink to use", plan_free: "Black", plan_free_t: (n) => `up to ${n} channels, with my signature`, plan_free_p: "free", plan_pm: "Golden", plan_pm_t: "schedule, promo codes, friend tickets, analysis", plan_have: "paid",
       plan_pay: (n) => `Pay ${n} ⭐ and publish`, plan_ask: (l, p) => `A regular post allows up to ${l} channels. Make it a golden post for ${p} ⭐? You only pay when publishing.`, plan_ask_have: (l) => `A regular post allows up to ${l} channels. Use your golden post?`, plan_toomany: (l) => `Keep up to ${l} channels for a regular post`,
       t_insight: "Analysis", friends_line: "🎟 <b>More chances:</b> invite a friend with your link and get one more ticket, up to five.",
+      go_plan: "Schedule", go_plan_pay: (n) => `Pay ${n} ⭐ and schedule`, planned: "It's on the schedule!", plan_ask_time: (p) => `Scheduling comes with a golden post. Make it golden for ${p} ⭐? You only pay at the end.`, plan_ask_time_have: "Scheduling comes with a golden post. Use yours?", plan_now_again: "It will go out right away: only golden posts can be scheduled",
+      word_line: (h) => `🔑 <b>Code word:</b> ${h || "look for it in the channel's posts"}`, claim_line: (x) => `🎁 The prize must be claimed within ${x}, or it goes to the next one`, prizes_line: "🏆 <b>Prizes</b>",
+      err_plan: "The publishing time has already passed.", err_end_first: "The results would come before the post.", err_overlap: "The giveaway is longer than the pause between repeats.", err_prizes: "Fill in a prize for every place or remove the extra ones.",
       week_title: "Participants this week", week_total: "in 7 days", week_empty: "No new participants this week", today: "today",
       ideas_title: "Quick start", my_title: "You're taking part", my_won: "won", my_lost: "not this time",
       tip_title: "Klyaksa's tip", tip_next: "Another tip",
       tips: ["I check subscriptions again before picking a winner. Anyone who unsubscribed gets no prize.",
-        "Winner gone silent? Open the finished giveaway and tap “Reroll”: I'll pick someone else.",
+        "Winner gone silent? Open the finished giveaway and tap “Reroll”: I'll pick someone else. With “Prize confirmation” on, it happens by itself.",
+        "Times in posts follow your time zone. You can change it in your profile.",
+        "Fill in prizes by place: they go into the post, the results and the picture.",
         "Liked a past giveaway? Open it and tap “Repeat”: I'll fill everything in for you.",
         "Say in the post how the winner gets the prize. Fewer questions in your inbox.",
         "Participants can ask me to message them the results, so they never miss them.",
@@ -223,7 +239,7 @@
       err_far: "A giveaway can't last longer than a year.", err_bytes: "The text is too long — please shorten it.",
       err_photo_type: "I couldn't open this file. Try a JPG or PNG.", err_photo_size: "The image is larger than 10 MB.",
       ph_text: "Post text…", conditions: "📢 <b>To join</b>, subscribe to:",
-      winners: "🏆 Winners:", ends: "⏰ Ends:", ends_short: "Ends:",
+      winners: "🏆 Winners:", ends: "⏰ Ends:",
       signature: (b) => `Giveaway made with @${b}`,
       demo: "Demo mode: this page wasn't opened from Telegram, nothing will be sent.",
       demo_sent: "Demo mode: the data is ready but wasn't sent.\n",
@@ -237,9 +253,14 @@
       reroll: "Reroll", sec_dynamics: "Participants over time", sec_winners_list: "Winners", sec_people: "Participants",
       sec_post: "Post text", search_ph: "Search by @username or ID", load_more: "Show more", nobody: "Nobody yet.",
       nobody_found: "No one found.", winner: "winner",
-      edit_title: "Edit giveaway", save: "Save", saved: "Saved, the post is updated",
+      edit_title: "Edit giveaway", save: "Save", saved: "Saved, the post is updated", saved_short: "Saved",
       finished_toast: "Winners picked!", cancelled_toast: "Giveaway cancelled", rerolled_toast: "Winner rerolled",
-      say_gw: { active: "Watching the participants", win: "Drawn fairly, paw on heart!", sad: "This giveaway didn't happen." },
+      say_gw: { active: "Watching the participants", win: "Drawn fairly, paw on heart!", sad: "This giveaway didn't happen.", plan: "Waiting for its moment" },
+      gw_out: "Comes out in", gw_ends_at: "Results", pl_publish: "Publish", ask_publish: "Publish it right now, without waiting?", pl_skip: "Skip once", pl_skipped: (d) => `Now comes out ${d}`, pl_remove: "Remove from the schedule", ask_remove: "Remove the giveaway from the schedule? It won't appear in the channel.", pl_removed: "Removed from the schedule", pl_text: "What goes out",
+      w_claimed: "claims the prize", w_wait: (d) => `waiting until ${d}`, w_got: "prize delivered", w_lost: "says the prize hasn't arrived", reroll_claimed: (n) => `${n} is already claiming the prize. Replace anyway?`,
+      pic_story: "To stories", pic_chat: "Send to chat", pic_sent: "The pictures are in the chat", pic_old: "Update Telegram: this version can't share to stories.", pic_text: (c) => `Giveaway results${c ? ` in “${c}”` : ""}`,
+      af_row: "Directory", af_state: { none: "not listed", pending: "in review", approved: "listed", rejected: "didn't pass review", closed: "private channel" }, af_ask: "Ask for a place in the directory? Everyone who uses Klyaksa sees it. A moderator checks the giveaway first.", af_off: "Take the giveaway off the directory?", af_sent: "Sent to the moderator", af_gone: "Taken off the directory",
+      ls_plan: "Scheduled", ls_out: "to go out", hm_plan: "On the schedule", hm_afisha: "Directory", hm_afisha_all: "See all", hm_prize: "Your prize is waiting!", hm_prize_t: (d) => d ? `Claim it by ${d}` : "Open and claim it", hm_claim: "Claim", me_zone: "Time zone", me_admin: "Owner panel",
       ch_sub: "Channels where you can run giveaways and require subscriptions.",
       connect: "⚡ Connect a channel in one tap",
       connect_hint: "Telegram will list your channels and grant me the rights. The channel appears here once I connect it.",
@@ -247,7 +268,8 @@
       remove: "Disconnect", confirm_remove: (t) => `Disconnect “${t}”?`, removed: "Channel disconnected",
       no_channels: "No connected channels yet.",
       j_loading: "Checking out this giveaway…", j_need: "Subscribe to the channels and I'll sign you up.", j_ready: "All done! Tap “Join”.",
-      j_joined: "You're in! Paws crossed.", j_won: "You won! The organizer will contact you soon.", j_lost: "Not this time. High paw for luck!",
+      j_joined: "You're in! Paws crossed.", j_won: "You won! The organizer will contact you soon.", j_won_short: "You won! Purr!", j_lost: "Not this time. High paw for luck!",
+      j_won_claim: "You won! Quick, claim it.", j_won_mine: "The prize is yours. Purr!", j_word: "Just the code word left. Do you know it?", j_word_go: "Shall we check the word? Tap “Join”.", j_word_bad: "Hmm, that's not it…",
       j_closed: "Entries are closed.", j_cancelled: "The organizer cancelled this giveaway.", j_removed: "The organizer removed you from this giveaway.",
       j_conditions: "Conditions", j_subscribe: "Subscribe", j_unknown: "can't check", j_btn: "Join", j_check: "Check subscription", j_close: "Close",
       j_still: "I don't see the subscription yet", j_nowinners: "No winners.", j_you: "that's you",
@@ -343,7 +365,6 @@
   }
   const initial = (s) => esc((s || "?").trim().replace(/^@/, "").charAt(0).toUpperCase());
   const roundMin = (d) => { const x = new Date(d); x.setSeconds(0, 0); return x; };
-  const fmtUtc = (d) => `${pad(d.getUTCDate())}.${pad(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} (UTC)`;
   const toLocalInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtShort = (d) => d.toLocaleString(LANG === "ru" ? "ru-RU" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   function fmtLeft(ms) {
@@ -422,6 +443,19 @@
     close: svgIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
     plus: svgIcon('<path d="M12 5v14M5 12h14"/>'),
     arrow: svgIcon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    key: svgIcon('<circle cx="8" cy="15.5" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l2.500 2.500M13.200 10.300l1.800 1.800"/>'),
+    gift: svgIcon('<path d="M4.500 11h15v9h-15v-9ZM3.500 7.500h17V11h-17V7.500ZM12 7.500V20M12 7.500C10.500 3.500 6.500 3 6.500 5.500c0 1.500 2 2 5.500 2ZM12 7.500c1.500-4 5.500-4.500 5.500-2 0 1.500-2 2-5.500 2Z"/>'),
+    clock: svgIcon('<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.500 2"/>'),
+    globe: svgIcon('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c3.200 3 3.200 14 0 17M12 3.500c-3.200 3-3.200 14 0 17"/>'),
+    medal: svgIcon('<circle cx="12" cy="15.500" r="5"/><path d="M8.700 11.500 5.500 3.500h4l2.500 6 2.500-6h4l-3.200 8"/>'),
+    poster: svgIcon('<path d="M5.500 3.500h13v17h-13v-17ZM8.500 8h7M8.500 11.500h7M8.500 15H12"/>'),
+    image: svgIcon('<path d="M4 5h16v14H4V5ZM4.500 16l4.500-4.500 4 4 2.500-2.500 4 4"/><circle cx="15.500" cy="9" r="1.300"/>'),
+    bars: svgIcon('<path d="M5.500 20v-8M12 20V5M18.500 20v-5"/>'),
+    send: svgIcon('<path d="M20.500 4 3.500 11l6 2.500L12 20l3-5.500M20.500 4l-11 9.500"/>'),
+    skip: svgIcon('<path d="m6.500 6 7.500 6-7.500 6V6ZM17.500 6v12"/>'),
+    copy: svgIcon('<path d="M9 9h10.500v11H9V9ZM6 15H4.500V4H15v2"/>'),
+    story: svgIcon('<circle cx="12" cy="12" r="8.500" stroke-dasharray="6.500 2.500"/><path d="M12 8.700v6.600M8.700 12h6.600"/>'),
+    warn: svgIcon('<path d="M12 4 3.500 19.500h17L12 4ZM12 10v4.500M12 17.200v.1"/>'),
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     chan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   };
@@ -587,6 +621,12 @@
     box.prepend(el); setTimeout(() => box.classList.add("flooded"), 420);
   }
 
+  function party(text, gold) { // праздник на весь экран: победа или забранный приз
+    if (calm) return;
+    const el = document.createElement("div"); el.className = `party ${gold ? "golden" : ""}`; el.innerHTML = `${decor("splat")}<b>${esc(text)}</b>`;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 2300);
+  }
+
   // ---------------------------------------------------------------- роутер
   const TABS = [["home", "", ICON.home], ["list", "list", ICON.ticket], ["add", "new", ICON.plus], ["channels", "channels", ICON.chan], ["me", "me", ICON.cat]];
   const nav = document.createElement("nav");
@@ -626,6 +666,8 @@
     if (path === "me") return pageProfile();
     if (path === "gold" || path === "premium") return GOLD.pageGold();
     if (path === "stats") return GOLD.pageStats();
+    if (path === "afisha") return AFISHA.page();
+    if (path === "admin" && API.me.admin) return ADMIN.page(params.get("tab"));
     const j = path.match(/^j\/([\w-]+)$/);
     if (j) { if (tg && tg.BackButton && trail.length < 2) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
@@ -651,8 +693,8 @@
 
   // Билет в списке: слева что разыгрываем, справа на корешке — главное число.
   function ticket(g, kind) {
-    const mine = kind === "mine", live = g.status === "active";
-    const stub = live ? `${timer(g.end_at)}<small>${esc(L.left)}</small>`
+    const mine = kind === "mine", live = g.status === "active", planned = g.status === "scheduled";
+    const stub = planned ? `${timer(g.publish_at)}<small>${esc(L.ls_out)}</small>` : mine && g.claim ? `${ICON.gift}<small>${esc(L.hm_claim)}</small>` : live ? `${timer(g.end_at)}<small>${esc(L.left)}</small>`
       : mine ? (g.won ? `${decor("crown")}<small>${esc(L.ls_won)}</small>` : `<small>${esc(L.ls_lost)}</small>`)
         : g.status === "cancelled" ? `<small>${esc(L.st_cancelled)}</small>` : `<b>${g.participants}</b><small>${esc(L.people(g.participants))}</small>`;
     const sub = mine ? `<span>${esc(g.channel)}</span>` : g.status === "finished" && g.winners.length ? `${ICON.star}<span>${esc(winnersLine(g))}</span>`
@@ -672,6 +714,10 @@
         <span class="hero-name">${esc(g.preview) || "—"}</span>
         <span class="hero-foot"><span>${mine ? esc(g.channel) : `<b>${g.participants}</b> ${esc(L.people(g.participants))}`}</span>${ICON.arrow}</span>
         ${mine ? "" : `<i class="hero-bar"><i style="width:${progress(g)}%"></i></i>`}${decor("drips")}</a>`;
+    const inkPlanned = (g) => `<a class="ink hero golden" href="#/g/${g.id}">${decor("splat2")}<span class="hero-kick">${esc(L.gw_out)}</span><span class="hero-time">${timer(g.publish_at, true)}</span>
+        <span class="hero-name">${esc(g.preview) || "—"}</span><span class="hero-foot"><span>${esc(g.channel.title)}</span>${ICON.arrow}</span>${decor("drips")}</a>`;
+    const inkPrize = (g) => `<a class="ink hero ${g.premium ? "golden" : ""}" href="#/j/${esc(g.code)}">${decor("splat2")}<span class="hero-kick">${decor("crown")}${esc(L.ls_won)}</span><span class="hero-title">${esc(L.hm_prize)}</span>
+        <span class="hero-name plain">${esc(g.prize || g.preview)}</span><span class="hero-foot"><span>${esc(L.hm_prize_t(g.claim_until ? fmtShort(new Date(g.claim_until)) : ""))}</span><span class="btn paper sm">${ICON.gift}${esc(L.hm_claim)}</span></span>${decor("drips")}</a>`;
     const inkCreate = () => `<a class="ink hero" href="#/new">${decor("splat2")}<span class="hero-title">${esc(L.hm_new)}</span><span class="hero-name plain">${esc(L.hm_new_t)}</span>
         <span class="hero-foot"><span class="btn paper">${ICON.plus}${esc(L.nav.add)}</span></span>${decor("drips")}</a>`;
     const inkSteps = () => `<div class="ink hero">${decor("splat2")}<span class="hero-title">${esc(L.hm_steps_title)}</span>
@@ -688,15 +734,25 @@
 
     async function load() {
       const [items, chans, extra] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels"),
-        api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}`)]);
+        api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}${API.me.afisha ? "&afisha=1" : ""}`)]);
       const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
-      const joined = extra.joined.filter((g) => g.status === "active" || g.won);
+      const planned = items.filter((g) => g.status === "scheduled").sort((a, b) => new Date(a.publish_at) - new Date(b.publish_at));
+      const joined = extra.joined.filter((g) => g.status === "active" || g.won), prize = joined.find((g) => g.claim);
       let hero, rest = "", mood = "hero", text;
-      if (act.length) {
+      if (prize) { // приз ждать не будет — это важнее всего
+        hero = inkPrize(prize); text = L.j_won_short; mood = "win";
+        if (act.length || planned.length) rest += `${heading(L.nav.list, allLink)}<div class="tks">${[...act, ...planned].slice(0, 3).map((g) => ticket(g)).join("")}</div>`;
+        else rest += `<a class="invite" href="#/channels">${decor("paw")}<span><b>${esc(L.hm_own)}</b><small>${esc(L.hm_own_t)}</small></span>${ICON.next}</a>`;
+      } else if (act.length) {
         hero = inkGiveaway(act[0]); text = L.hello_active(act.length);
         if (act.length > 1) rest += `${heading(L.hm_also, allLink)}<div class="tks">${act.slice(1, 3).map((g) => ticket(g)).join("")}</div>`;
+        if (planned.length) rest += `${heading(L.hm_plan, allLink)}<div class="tks">${planned.slice(0, 2).map((g) => ticket(g)).join("")}</div>`;
         rest += week(extra.week);
         if (joined.length) rest += `${heading(L.hm_mine)}<div class="tks">${joined.slice(0, 2).map((g) => ticket(g, "mine")).join("")}</div>`;
+      } else if (planned.length) {
+        hero = inkPlanned(planned[0]); text = L.say_gw.plan;
+        if (planned.length > 1) rest += `${heading(L.hm_plan, allLink)}<div class="tks">${planned.slice(1, 3).map((g) => ticket(g)).join("")}</div>`;
+        rest += week(extra.week);
       } else if (joined.length && !items.length) { // пришёл как участник
         const first = joined.find((g) => g.status === "active");
         hero = first ? inkGiveaway(first, true) : inkCreate(); text = first ? L.j_joined : L.j_won; mood = "win";
@@ -709,6 +765,7 @@
         rest += `${heading(L.hm_ideas)}${templates()}`;
         if (items.length) rest += `${heading(L.done_title, allLink)}<div class="tks">${items.slice(0, 2).map((g) => ticket(g)).join("")}</div>`;
       }
+      if ((extra.afisha || []).length) rest += `${heading(L.hm_afisha, `<a href="#/afisha">${esc(L.hm_afisha_all)}</a>`)}<div class="posters">${extra.afisha.map((g) => AFISHA.poster(g)).join("")}</div>`;
       const html = hero + "|" + rest;
       if (page.dataset.html !== html) { page.dataset.html = html; $("#hero", page).innerHTML = hero; $("#rest", page).innerHTML = rest + paws; }
       cat.setMood(mood, say, text);
@@ -723,9 +780,13 @@
     const page = mount(`<h1 class="pagetitle">${esc(L.nav.list)}${decor("stroke")}</h1><div class="tabs" role="tablist" id="seg"></div><div id="list"><div class="skel"></div><div class="skel"></div></div>`);
     let items = [], joined = [];
     const lists = () => [["run", L.ls_run, items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at))],
-      ["done", L.ls_done, items.filter((g) => g.status !== "active")], ["mine", L.ls_mine, joined]];
+      ["done", L.ls_done, items.filter((g) => g.status !== "active" && g.status !== "scheduled")], ["mine", L.ls_mine, joined],
+      ["plan", L.ls_plan, items.filter((g) => g.status === "scheduled").sort((a, b) => new Date(a.publish_at) - new Date(b.publish_at))]];
     function draw() {
-      const all = lists(), now = API.listTab || (all[0][2].length || !all[1][2].length && !all[2][2].length ? "run" : all[1][2].length ? "done" : "mine");
+      const all = lists().filter((x) => x[0] !== "plan" || x[2].length); // вкладка «Ждут» появляется вместе с первым запланированным
+      const auto = all[0][2].length ? "run" : all[3] ? "plan" : all[1][2].length ? "done" : all[2][2].length ? "mine" : "run";
+      const now = all.some((x) => x[0] === API.listTab) ? API.listTab : auto;
+      if (all[3]) all.splice(1, 0, all.pop());
       $("#seg", page).innerHTML = all.map(([k, n, l]) => `<button type="button" class="tab ${k === now ? "on" : ""}" role="tab" aria-selected="${k === now}" data-seg="${k}">${esc(n)}<span class="n">${l.length || ""}</span></button>`).join("");
       $("#seg", page).querySelectorAll("[data-seg]").forEach((b) => b.addEventListener("click", () => { API.listTab = b.dataset.seg; haptic("select"); draw(); }));
       const list = all.find((x) => x[0] === now)[2];
@@ -753,11 +814,14 @@
       <div class="menu card" id="menu"></div>
       <button type="button" class="card switch" id="sound" role="switch" aria-checked="${sound.on}">${ICON.sound}<span>${esc(L.sounds)}<small>${esc(L.sounds_t)}</small></span><i></i></button>${paws}`);
     $("#sound", page).addEventListener("click", (e) => { sound.set(!sound.on); haptic("select"); e.currentTarget.setAttribute("aria-checked", sound.on); if (sound.on) setTimeout(() => sound.play("meow", 0.5), 250); });
-    const menu = [[ICON.star, GOLD.G.stats_open, () => navigate("#/stats")], [ICON.cat, L.me_tour, () => startTour()], [ICON.bulb, L.me_tips, showTips],
+    const menu = [...(API.me.admin ? [[ICON.bars, L.me_admin, () => navigate("#/admin"), false, API.me.to_review || ""]] : []),
+      [ICON.globe, L.me_zone, () => SETUP.zoneSheet(API.me.tz, (tz) => { $("#menu .zone-now", page).textContent = SETUP.cityOf(tz); }), false, `<span class="zone-now">${esc(SETUP.cityOf(API.me.tz))}</span>`],
+      ...(API.me.afisha ? [[ICON.poster, L.hm_afisha, () => navigate("#/afisha")]] : []),
+      [ICON.star, GOLD.G.stats_open, () => navigate("#/stats")], [ICON.cat, L.me_tour, () => startTour()], [ICON.bulb, L.me_tips, showTips],
       ...(API.me.support ? [[ICON.chat, L.me_support, contact]] : []),
       [ICON.lock, L.data_link, () => openPage(new URL("privacy.html", location.href).href)], [ICON.doc, L.pm_terms, () => openPage(new URL("terms.html", location.href).href)],
       [ICON.trash, L.data_del, wipe, true]];
-    $("#menu", page).innerHTML = menu.map(([icon, text, , danger], i) => `<button type="button" class="${danger ? "danger" : ""}" data-i="${i}">${icon}<span>${esc(text)}</span>${ICON.next}</button>`).join("");
+    $("#menu", page).innerHTML = menu.map(([icon, text, , danger, value], i) => `<button type="button" class="${danger ? "danger" : ""}" data-i="${i}">${icon}<span>${esc(text)}</span>${value ? `<b class="menu-value">${value}</b>` : ""}${ICON.next}</button>`).join("");
     page.querySelectorAll("#menu [data-i]").forEach((b) => b.addEventListener("click", () => { haptic(); menu[Number(b.dataset.i)][2](); }));
     function contact() {
       const c = API.me.support;
@@ -865,14 +929,16 @@
           <p class="hint" id="guardHint"></p></div>` : ""}</div>
       <div class="step" data-panel="2" hidden>
         <div class="section">${label(L.sec_winners)}<div class="dial">
-          <button type="button" id="minus" aria-label="−">−</button><span class="value" id="winners">1</span><button type="button" id="plus" aria-label="+">+</button></div></div>
+          <button type="button" id="minus" aria-label="−">−</button><span class="value" id="winners">1</span><button type="button" id="plus" aria-label="+">+</button></div>
+          ${online ? `<div class="opts" id="prizeRow"></div>` : ""}</div>
         <div class="section">${label(L.sec_end)}<div class="quick" id="quick"></div>
-          <input class="field" type="datetime-local" id="endAt"><p class="hint" id="utc"></p></div></div>
+          <input class="field" type="datetime-local" id="endAt"><p class="hint" id="utc"></p>${online ? `<div class="opts" id="timeRows"></div>` : ""}</div></div>
       <div class="step" data-panel="3" hidden>
         <div class="card preview-wrap section"><div class="post"><div class="post-head" id="previewHead"></div>
           <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn" id="postBtn"></div></div></div>
         ${plans ? `<div class="section">${label(L.plan)}<div class="plans" id="plans" role="radiogroup"></div></div>` : ""}
         <div id="golden" hidden></div>
+        ${online ? `<div class="opts section" id="moreRows"></div>` : ""}
         <div class="recap" id="recap"></div></div>
       <div class="errors" id="errors" hidden></div>
       <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>`);
@@ -881,12 +947,14 @@
     const state = {
       channel: channels.length ? channels[0].id : null,
       required: new Set(channels.length ? [channels[0].id] : []),
-      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, photoFrom: null, guard: "standard", premium: false, go: GOLD ? GOLD.defaults() : null,
+      winners: 1, endAt: roundMin(new Date(Date.now() + 24 * 3600e3)), quick: 24, photo: null, photoUrl: null, photoFrom: null, guard: "standard", premium: false,
+      go: SETUP.defaults(), tz: me.tz, prizes: [], claim: 0, publishAt: null, repeat: "", afisha: false, card: true,
     };
     const golden = () => online && (state.premium || me.premium); // золотой пост: куплен или по подписке
     const setPlan = (premium) => { state.premium = premium; limit = premium ? 0 : freeLimit; };
     if (plans && me.credits) setPlan(true); // уже оплачен — используем его
-    const setHours = (h) => { state.endAt = roundMin(new Date(Date.now() + h * 3600e3)); state.quick = [1, 24, 72, 168].includes(h) ? h : null; };
+    const startAt = () => (state.publishAt || new Date()).getTime(); // срок считаем от выхода поста
+    const setHours = (h) => { state.endAt = roundMin(new Date(startAt() + h * 3600e3)); state.quick = [1, 24, 72, 168].includes(h) ? h : null; };
     const useTemplate = (key) => {
       const x = L.tpl.find((one) => one.k === key);
       if (x) { ta.value = x.t; state.winners = x.w; setHours(x.h); }
@@ -903,7 +971,8 @@
       const req = old.required_ids.slice(0, limit || undefined);
       if (req.length) state.required = new Set(req);
       if (guardOn) state.guard = old.protection;
-      if (old.premium && old.options) state.go = { ...old.options };
+      if (old.premium && old.options) state.go = { ...old.options, cs: [] }; // промокоды одноразовые
+      state.prizes = old.prizes || []; state.claim = old.claim_hours || 0; state.tz = old.tz || state.tz; state.card = old.picture !== false;
       setHours(Math.max(1, Math.round((new Date(old.end_at) - new Date(old.created_at)) / 3600e3)));
       if (old.has_photo) {
         state.photoFrom = id;
@@ -915,7 +984,10 @@
     let step = 0;
     const triedStep = [false, false, false, false];
     let lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
-    const textLimit = () => (state.photo || state.photoFrom ? me.caption_limit : me.text_limit) || 3796;
+    // Призы, подсказка и другие строки бота занимают место в посте — столько же остаётся меньше для текста.
+    const botLines = () => [prizeText(), golden() && state.go.kw.trim() ? L.word_line(state.go.kh.trim()) : "", golden() && state.go.fr ? L.friends_line : "", state.claim ? L.claim_line(SETUP.S.claims[state.claim]) : ""];
+    const textLimit = () => ((state.photo || state.photoFrom ? me.caption_limit : me.text_limit) || 3796) - (online ? Math.max(0, visibleLength(botLines().join("\n\n")) - 60) : 0);
+    const prizes = () => SETUP.tidy(state.prizes, state.winners), prizeText = () => (prizes().length ? `${L.prizes_line}\n${SETUP.prizeLines(prizes(), state.winners)}` : "");
 
     const avatar = (c, fill) => `<div class="avatar${fill ? " fill" : ""}">${initial(c.title)}</div>`;
     function rowsHtml(isReq) {
@@ -997,7 +1069,7 @@
     $("#plus", page).addEventListener("click", () => setW(state.winners + 1));
     $("#quick", page).innerHTML = [1, 24, 72, 168].map((h, i) => `<button type="button" class="chip" data-h="${h}">${esc(L.quick[i])}</button>`).join("");
     $("#quick", page).querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
-      state.quick = Number(c.dataset.h); state.endAt = roundMin(new Date(Date.now() + state.quick * 3600e3)); haptic("select"); render();
+      setHours(Number(c.dataset.h)); haptic("select"); render();
     }));
     $("#endAt", page).addEventListener("change", (e) => { const d = new Date(e.target.value); if (!isNaN(d)) { state.endAt = roundMin(d); state.quick = null; render(); } });
 
@@ -1009,6 +1081,13 @@
       if (state.photoFrom) data.pf = Number(state.photoFrom);
       if (state.premium) data.pm = true;
       if (golden()) data.go = state.go;
+      if (!online) return data;
+      data.tz = state.tz;
+      if (prizes().length) data.pz = prizes();
+      if (state.claim) data.cl = state.claim;
+      if (state.publishAt) { data.pa = state.publishAt.toISOString(); if (state.repeat) data.rp = state.repeat; }
+      if (state.afisha && canList()) data.af = true;
+      if (!state.card) data.cd = false;
       return data;
     }
     // Ошибки по шагам: каждый шаг проверяется, когда с него уходят.
@@ -1022,8 +1101,11 @@
         if (!channels.length) errs.push(L.err_channel);
         else if (!state.required.size) errs.push(L.err_required);
       } else if (i === 2) {
-        if (state.endAt.getTime() < Date.now() + 60e3) errs.push(L.err_past);
-        if (state.endAt.getTime() > Date.now() + 365 * 864e5) errs.push(L.err_far);
+        if (state.publishAt && state.publishAt < Date.now() + 60e3) errs.push(L.err_plan);
+        if (state.endAt.getTime() < startAt() + 60e3) errs.push(state.publishAt ? L.err_end_first : L.err_past);
+        if (state.endAt.getTime() > startAt() + 365 * 864e5) errs.push(L.err_far);
+        if (state.repeat && state.endAt - startAt() > { day: 1, week: 7, weeks2: 14, month: 28 }[state.repeat] * 864e5) errs.push(L.err_overlap);
+        if (prizes().some((v) => !v)) errs.push(L.err_prizes);
       }
       return errs;
     }
@@ -1039,7 +1121,7 @@
     const mustPay = () => state.premium && !me.credits;
     function setStepButton() {
       if (step !== LAST) setMain(L.next, () => goTo(step + 1));
-      else setMain(!online ? L.continue : mustPay() ? L.plan_pay(me.prices.post) : L.publish, submit, golden());
+      else setMain(!online ? L.continue : state.publishAt ? (mustPay() ? L.go_plan_pay(me.prices.post) : L.go_plan) : mustPay() ? L.plan_pay(me.prices.post) : L.publish, submit, golden());
     }
     function drawPlans() {
       const box = $("#plans", page);
@@ -1049,8 +1131,33 @@
       box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
         const premium = b.dataset.plan === "1";
         if (!premium && state.required.size > freeLimit) { haptic("warning"); toast(L.plan_toomany(freeLimit)); return; }
-        setPlan(premium); haptic("select"); setStepButton(); render();
+        setPlan(premium); haptic("select");
+        if (!premium && state.publishAt) { const length = state.endAt - state.publishAt; state.publishAt = null; state.repeat = ""; state.endAt = roundMin(new Date(Date.now() + length)); toast(L.plan_now_again); }
+        setStepButton(); render();
       }));
+    }
+    // Строки «название — значение»: призы, время, афиша. Подробности — в шторках (setup.js).
+    const canList = () => { const c = channels.find((one) => one.id === state.channel); return !!(me.afisha && c && c.username); };
+    function drawRows() {
+      const { S, row, value, toggle } = SETUP, on = (box, id, fn) => { const el = $(`[data-opt="${id}"]`, box); if (el) el.addEventListener("click", () => { haptic(); fn(); }); };
+      const list = prizes(), prizeBox = $("#prizeRow", page), timeBox = $("#timeRows", page), moreBox = $("#moreRows", page), redraw = () => { setStepButton(); render(); };
+      prizeBox.innerHTML = row("prizes", ICON.medal, S.prizes, value(list.length ? list.filter(Boolean).join(", ") : S.p_none));
+      on(prizeBox, "prizes", () => SETUP.prizesSheet(state, redraw));
+      const when = state.publishAt ? fmtShort(state.publishAt) : S.pl_now;
+      timeBox.innerHTML = row("plan", ICON.clock, S.plan, value(when, golden() ? (state.repeat ? ICON.repeat : "") : `<i class="tag gilt">${esc(GOLD.G.golden)}</i>`))
+        + row("zone", ICON.globe, S.zone, value(SETUP.cityOf(state.tz))) + (guardOn ? row("claim", ICON.gift, S.claim, value(S.claims[state.claim])) : "");
+      on(timeBox, "plan", async () => {
+        if (!golden()) {
+          if (!plans || !(await confirmBox(me.credits ? L.plan_ask_time_have : L.plan_ask_time(me.prices.post)))) return;
+          setPlan(true); redraw();
+        }
+        SETUP.planSheet(state, me.premium, () => { state.quick = [1, 24, 72, 168].find((h) => Math.abs(state.endAt - startAt() - h * 36e5) < 6e4) || null; redraw(); });
+      });
+      on(timeBox, "zone", () => SETUP.zoneSheet(state.tz, (tz) => { state.tz = tz; redraw(); }));
+      on(timeBox, "claim", () => SETUP.claimSheet(state, redraw));
+      moreBox.innerHTML = (me.afisha ? toggle("afisha", ICON.poster, S.afisha, canList() ? S.af_t : S.af_closed, state.afisha && canList(), !canList()) : "")
+        + toggle("card", ICON.image, S.card, S.card_t, state.card);
+      on(moreBox, "afisha", () => { state.afisha = !state.afisha; redraw(); }); on(moreBox, "card", () => { state.card = !state.card; redraw(); });
     }
     function showStep(i) {
       step = i; lastAct = 0; clearTimeout(moodTimer);
@@ -1085,7 +1192,7 @@
       $("#minus", page).disabled = state.winners <= 1; $("#plus", page).disabled = state.winners >= maxWinners;
       $("#quick", page).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", Number(c.dataset.h) === state.quick));
       const endInput = $("#endAt", page); endInput.value = toLocalInput(state.endAt); endInput.min = toLocalInput(new Date(Date.now() + 60e3));
-      $("#utc", page).innerHTML = `${esc(L.tz_hint)} ${esc(L.tz_post)}: ${fmtUtc(state.endAt)}`;
+      $("#utc", page).textContent = `${L.tz_hint} ${L.tz_post}: ${SETUP.fmtPost(state.endAt, state.tz)}`;
       if (guardOn) {
         page.querySelectorAll("[data-guard]").forEach((b) => { const on = b.dataset.guard === state.guard; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
         $("#guardHint", page).textContent = L.guard_hint[state.guard];
@@ -1112,17 +1219,22 @@
       const req = channels.filter((c) => state.required.has(c.id));
       const cond = req.length ? req.map((c) => "• " + (c.username ? `<a href="https://t.me/${esc(c.username)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title))).join("\n") : "• —";
       let html = (ta.value.trim() ? renderUserHtml(ta.value.trim()) : `<span class="sig">${esc(L.ph_text)}</span>`) +
-        `\n\n${L.conditions}\n${cond}${golden() && state.go.fr ? `\n\n${L.friends_line}` : ""}\n\n${L.winners} <b>${state.winners}</b>\n${L.ends} <b>${fmtUtc(state.endAt)}</b>`;
+        `\n\n${L.conditions}\n${cond}`;
+      if (golden() && state.go.kw.trim()) html += `\n\n${L.word_line(esc(state.go.kh.trim()))}`;
+      if (golden() && state.go.fr) html += `\n\n${L.friends_line}`;
+      html += `\n\n${prizeText() || `${L.winners} <b>${state.winners}</b>`}\n${L.ends} <b>${esc(SETUP.fmtPost(state.endAt, state.tz))}</b>${state.claim ? `\n${L.claim_line(SETUP.S.claims[state.claim])}` : ""}`;
       if (me.signature && !golden()) html += `\n\n<i class="sig">${esc(L.signature(me.bot || "bot"))}</i>`;
       $("#preview", page).innerHTML = html;
       const recap = [[1, L.sec_channel, ch ? ch.title : "—"], [1, L.sec_required, String(req.length)], [2, L.sec_winners, String(state.winners)], [2, L.sec_end, fmtShort(state.endAt)]];
       if (guardOn) recap.push([1, L.sec_guard, L.guard[state.guard]]);
+      if (state.publishAt) recap.splice(3, 0, [2, SETUP.S.plan, fmtShort(state.publishAt)]);
       const rc = $("#recap", page);
       rc.innerHTML = recap.map(([n, k, v]) => `<button type="button" data-go="${n}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join("");
       rc.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.go))));
       drawPlans();
       const gold = $("#golden", page); gold.hidden = !golden();
-      if (golden()) GOLD.drawOptions(gold, state.go, (state.endAt - Date.now()) / 36e5, () => render());
+      if (golden()) SETUP.drawGolden(gold, state, () => render());
+      if (online) drawRows();
       const postBtn = $("#postBtn", page), caption = golden() && state.go.bt.trim();
       postBtn.textContent = caption ? `${caption} (0)` : L.join_btn; postBtn.dataset.style = golden() ? state.go.bs : "";
       const errs = stepErrors(step), box = $("#errors", page);
@@ -1151,7 +1263,7 @@
         if (state.photo) { body = new FormData(); body.append("form", JSON.stringify(payload())); body.append("photo", state.photo, state.photo.name); }
         else body = payload();
         const g = await api("POST", "/api/giveaways", body);
-        haptic("success"); toast(L.published);
+        haptic("success"); // что получилось, скажет Клякса на странице розыгрыша
         navigate(`#/g/${g.id}?new=1`, true);
       } catch (e) {
         sending = false; mainProgress(false); haptic("error");
@@ -1204,7 +1316,8 @@
     const chartBox = () => g.participants ? `<div class="card chart">${chart(g.timeline, g.participants)}</div>`
       : `<div class="nothing small">${decor("paw")}<b>${esc(L.gw_nobody)}</b>${g.status === "active" ? `<p>${esc(L.gw_nobody_t)}</p>` : ""}</div>`;
     function draw() {
-      const active = g.status === "active", end = new Date(g.end_at);
+      const active = g.status === "active", planned = g.status === "scheduled", end = new Date(g.end_at);
+      if (planned) return drawPlanned();
       const mood = g.drawing ? "check" : active ? (isNew ? "win" : "hero") : g.status === "cancelled" || !g.winners.length ? "sad" : "win";
       const sayText = g.drawing ? L.drawing : active ? (isNew ? L.published : L.say_gw.active) : mood === "win" ? L.say_gw.win : L.say_gw.sad;
       const action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
@@ -1213,7 +1326,7 @@
       if (!tabs.some((x) => x[0] === tab)) tab = "overview";
       const kick = g.drawing ? L.drawing : active ? L.gw_until : g.status === "cancelled" ? L.cancelled_title : g.winners.length ? (g.winners.length > 1 ? L.drum_many : L.drum_one) : L.finished_title;
       const inside = active ? `<span class="hero-time">${timer(g.end_at, true)}</span><span class="hero-foot"><span>${esc(L.gw_at(fmtShort(end)))}</span></span><i class="hero-bar"><i style="width:${progress(g)}%"></i></i>`
-        : finished && g.winners.length ? `<div class="winners">${g.winners.slice(0, 3).map((w) => `<div><span>${esc(personName(w))}</span><button type="button" data-reroll="${w.user_id}" data-name="${esc(personName(w))}" aria-label="${esc(L.reroll)}">${ICON.repeat}<small>${esc(L.reroll)}</small></button></div>`).join("")}
+        : finished && g.winners.length ? `<div class="winners">${g.winners.slice(0, 3).map((w) => `<div><span>${esc(personName(w))}${winnerNote(w)}</span><button type="button" data-reroll="${w.user_id}" data-name="${esc(personName(w))}" data-claimed="${w.claimed ? 1 : ""}" aria-label="${esc(L.reroll)}">${ICON.repeat}<small>${esc(L.reroll)}</small></button></div>`).join("")}
             ${g.winners.length > 3 ? `<button type="button" class="more-w" id="allWinners">${esc(L.gw_more_w(g.winners.length - 3))}${ICON.next}</button>` : ""}</div>`
           : `<span class="hero-name plain">${esc(g.drawing ? "" : g.status === "cancelled" ? L.say_gw.sad : L.drum_none)}</span>`;
       const acts = (g.post_url ? action("openPost", ICON.open, L.a_post) : "")
@@ -1225,7 +1338,8 @@
         <div class="tabs" role="tablist">${tabs.map(([k, n, c]) => `<button type="button" class="tab" role="tab" data-tab="${k}">${esc(n)}<span class="n" data-n="${k}">${c}</span>${k === "people" ? `<i class="alarm" id="alarm" ${alarms ? "" : "hidden"}></i>` : ""}</button>`).join("")}</div>
         <div data-pane="overview">
           <div class="facts"><div><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div><div><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
-          <div id="chartBox">${chartBox()}</div>
+          ${finished && g.card ? AFISHA.pictureHtml(g.card) : ""}
+          <div id="chartBox">${chartBox()}</div>${active ? `<div class="opts" id="gwRows"></div>` : ""}
           <p class="hint center">${esc(active ? L.gw_at(fmtShort(end)) : L.gw_was(fmtShort(end)))} · ${esc(L.gw_guard(L.guard[g.protection]))}</p></div>
         <div data-pane="people">${guard ? `<div id="guardBox"></div>` : ""}<div class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
             <div id="people"><div class="empty">…</div></div><button class="more" id="morePeople" hidden>${esc(L.load_more)}</button></div>
@@ -1245,6 +1359,8 @@
       on("#repeat", () => navigate(`#/new?from=${id}`));
       on("#more", () => openMenu(g.preview, [[ICON.flag, L.finish_now, finishNow], [ICON.close, L.cancel_gw, cancelNow, true]]));
       on("#allWinners", () => { tab = "people"; showTab(); });
+      if (finished && g.card) AFISHA.bindPicture(page, g.card, g.channel.title, () => api("POST", `/api/giveaways/${id}/card`));
+      if (active) drawRows();
       const finishNow = async () => {
         if (!(await confirmBox(L.confirm_finish))) return;
         cat.setMood("check", $("#say", page), L.say.check);
@@ -1266,9 +1382,54 @@
       loadPeople(true); loadGuard();
       if (tab === "insight") loadInsight();
     }
+    // Под именем победителя: место, приз и что с ним сейчас.
+    function winnerNote(w) {
+      const medal = g.prizes && g.winners_count > 1 ? (SETUP.MEDALS[w.place - 1] || `${w.place}.`) + " " : "";
+      const state = w.delivery === "yes" ? L.w_got : w.delivery === "no" ? L.w_lost : w.claimed ? L.w_claimed : w.claim_until ? L.w_wait(fmtShort(new Date(w.claim_until))) : "";
+      return [medal + (w.prize || ""), state].filter((v) => v.trim()).map((v) => `<small class="winner-note">${esc(v.trim())}</small>`).join("");
+    }
+    // Промокоды и афиша у идущего и запланированного розыгрыша.
+    function drawRows() {
+      const box = $("#gwRows", page), { S, row, value } = SETUP;
+      const listed = !g.can_list ? "closed" : g.listed || "none", codes = g.options.cs.filter(Boolean);
+      box.innerHTML = (API.me.afisha && g.status === "active" ? row("afisha", ICON.poster, L.af_row, value(L.af_state[listed])) : "")
+        + (g.premium ? row("codes", ICON.gift, S.codes, value(codes.length ? S.cs_n(codes.length, g.winners_count) : S.none)) : "");
+      box.hidden = !box.innerHTML;
+      const on = (key, fn) => { const el = $(`[data-opt="${key}"]`, box); if (el) el.addEventListener("click", () => { haptic(); fn(); }); };
+      on("codes", () => SETUP.codesSheet(codes, g.winners_count, null, async (list) => { g = await api("PATCH", `/api/giveaways/${id}`, { cs: list }); haptic("success"); toast(L.saved_short); drawRows(); }));
+      on("afisha", async () => {
+        if (listed === "closed" || listed === "rejected") { alertBox(listed === "closed" ? S.af_closed : L.af_state.rejected); return; }
+        const add = listed === "none";
+        if (!(await confirmBox(add ? L.af_ask : L.af_off))) return;
+        try { await api("POST", `/api/giveaways/${id}/afisha`, { on: add }); g.listed = add ? "pending" : null; haptic("success"); toast(add ? L.af_sent : L.af_gone); drawRows(); } catch (e) { alertBox(e.message); }
+      });
+    }
+    // Ещё не вышел: сколько ждать, что внутри и что с этим можно сделать.
+    function drawPlanned() {
+      const at = new Date(g.publish_at), { S } = SETUP, action = (idName, icon, text) => `<button type="button" id="${idName}">${icon}<span>${esc(text)}</span></button>`;
+      const facts = [[L.gw_ends_at, fmtShort(new Date(g.end_at))], [L.sec_winners, String(g.winners_count)], [L.sec_required, g.required.map((c) => c.title).join(", ")],
+        ...(g.prizes ? [[S.prizes, g.prizes.join(", ")]] : []), ...(g.claim_hours ? [[S.claim, S.claims[g.claim_hours]]] : []), ...(g.options.kw ? [[S.word, g.options.kw]] : [])];
+      page.innerHTML = `${sceneHtml(`<span class="dot"></span><span>${esc(g.channel.title)}</span>`)}
+        <div class="ink hero golden">${decor("splat2")}<span class="hero-kick">${ICON.clock}${esc(L.gw_out)}</span><span class="hero-time">${timer(g.publish_at, true)}</span>
+          <span class="hero-foot"><span>${esc(fmtShort(at))}</span>${g.repeat ? `<span class="again">${ICON.repeat}${esc(S.reps[g.repeat])}</span>` : ""}</span>${decor("drips")}</div>
+        <h1 class="gtitle">${esc(g.preview) || "—"}</h1>
+        <div class="dock section">${action("publishNow", ICON.send, L.pl_publish)}${action("edit", ICON.edit, L.edit)}${action("more", ICON.dots, L.more)}</div>
+        <div class="opts section" id="gwRows"></div>
+        <div class="recap still">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+        <div class="section">${heading(L.pl_text)}<div class="card pad plan-text">${renderUserHtml(g.text)}</div></div>`;
+      const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood(isNew ? "win" : "hero", say, isNew ? L.planned : L.say_gw.plan); cat.tips(say);
+      const act = async (question, work) => { if (question && !(await confirmBox(question))) return; try { await work(); } catch (e) { haptic("error"); alertBox(e.message); await load(); } };
+      $("#publishNow", page).addEventListener("click", () => act(L.ask_publish, async () => { cat.setMood("check", say, L.say.sending); await api("POST", `/api/giveaways/${id}/publish`); haptic("success"); isNew = true; await load(); }));
+      $("#edit", page).addEventListener("click", openEditor);
+      $("#more", page).addEventListener("click", () => openMenu(g.preview, [
+        ...(g.repeat ? [[ICON.skip, L.pl_skip, () => act("", async () => { await api("POST", `/api/giveaways/${id}/skip`); isNew = false; await load(); haptic("success"); toast(L.pl_skipped(fmtShort(new Date(g.publish_at)))); })]] : []),
+        [ICON.trash, L.pl_remove, () => act(L.ask_remove, async () => { await api("POST", `/api/giveaways/${id}/cancel`); haptic("warning"); toast(L.pl_removed); API.me = await api("GET", "/api/me"); navigate("#/list", true); }), true]]));
+      drawRows();
+    }
+
     function bindReroll(root) {
       root.querySelectorAll("[data-reroll]:not([data-bound])").forEach((b) => { b.dataset.bound = 1; b.addEventListener("click", async () => {
-        if (!(await confirmBox(L.confirm_reroll(b.dataset.name)))) return;
+        if (!(await confirmBox((b.dataset.claimed ? L.reroll_claimed : L.confirm_reroll)(b.dataset.name)))) return;
         b.disabled = true;
         try { await api("POST", `/api/giveaways/${id}/reroll`, { user_id: Number(b.dataset.reroll) }); haptic("success"); toast(L.rerolled_toast); await load(); }
         catch (e) { b.disabled = false; alertBox(e.message); }
@@ -1345,33 +1506,42 @@
     }
 
     function openEditor() {
+      const planned = g.status === "scheduled", { S } = SETUP;
       const { el: sh, close } = openSheet(`<h2>${esc(L.edit_title)}</h2>
         <div class="card section"><textarea id="eText">${esc(g.text)}</textarea><div class="meter" id="eMeter"><i></i></div>
           <div class="counter"><span></span><span id="eCount"></span></div></div>
-        <div class="card section"><div class="pad"><input class="field" type="datetime-local" id="eEnd"></div><div class="utc" id="eUtc"></div></div>
+        ${planned ? `<label class="opt-field"><span>${esc(S.pl_at)}</span><input class="field" type="datetime-local" id="ePub"></label>` : ""}
+        <label class="opt-field"><span>${esc(L.sec_end)}</span><input class="field" type="datetime-local" id="eEnd"></label><p class="hint" id="eUtc"></p>
+        ${planned ? `<div class="opt-field"><span>${esc(S.repeat)}</span>${SETUP.chips("repeat", S.reps, g.repeat || "")}</div>${API.me.premium ? "" : `<p class="hint">${esc(S.r_sub)}</p>`}` : ""}
         <div class="errors" id="eErr" hidden></div>
         <button class="btn block" id="eSave">${esc(L.save)}</button>`, L.edit_title);
-      const et = $("#eText", sh), ee = $("#eEnd", sh);
-      let end = new Date(g.end_at);
-      ee.value = toLocalInput(end); ee.min = toLocalInput(new Date(Date.now() + 60e3));
+      const et = $("#eText", sh), ee = $("#eEnd", sh), ep = $("#ePub", sh);
+      let end = new Date(g.end_at), out = planned ? new Date(g.publish_at) : null, repeat = g.repeat || "";
       const upd = () => {
         const len = visibleLength(et.value.trim()), lim = g.text_limit;
+        ee.value = toLocalInput(end); ee.min = toLocalInput(new Date((out || Date.now()) - 0 + 60e3)); if (ep) { ep.value = toLocalInput(out); ep.min = toLocalInput(new Date(Date.now() + 60e3)); }
         $("#eCount", sh).textContent = `${len} / ${lim}`;
         $("#eMeter", sh).classList.toggle("over", len > lim);
         $("#eMeter", sh).firstElementChild.style.width = Math.min(100, len / lim * 100) + "%";
         et.style.height = "auto"; et.style.height = Math.max(136, et.scrollHeight) + "px";
-        $("#eUtc", sh).innerHTML = `${esc(L.ends_short)} <b>${fmtUtc(end)}</b>`;
+        $("#eUtc", sh).textContent = `${L.tz_post}: ${SETUP.fmtPost(end, g.tz)}`;
       };
       et.addEventListener("input", upd);
       ee.addEventListener("change", () => { const d = new Date(ee.value); if (!isNaN(d)) { end = roundMin(d); upd(); } });
+      if (planned) {
+        ep.addEventListener("change", () => { const d = new Date(ep.value); if (!isNaN(d)) { end = roundMin(new Date(end - out + d.getTime())); out = roundMin(d); upd(); } }); // длительность та же
+        SETUP.bindChips(sh, "repeat", (v) => { if (v && !API.me.premium) { haptic("warning"); return false; } repeat = v; });
+      }
       upd();
       $("#eSave", sh).addEventListener("click", async () => {
         const body = {};
         if (et.value.trim() !== g.text) body.t = et.value.trim();
         if (end.getTime() !== new Date(g.end_at).getTime()) body.e = end.toISOString();
+        if (planned && out.getTime() !== new Date(g.publish_at).getTime()) body.pa = out.toISOString();
+        if (planned && repeat !== (g.repeat || "")) body.rp = repeat || null;
         if (!Object.keys(body).length) { close(); return; }
         $("#eSave", sh).disabled = true;
-        try { await api("PATCH", `/api/giveaways/${id}`, body); haptic("success"); toast(L.saved); close(); await load(); }
+        try { await api("PATCH", `/api/giveaways/${id}`, body); haptic("success"); toast(planned ? L.saved_short : L.saved); close(); await load(); }
         catch (e) { $("#eSave", sh).disabled = false; const box = $("#eErr", sh); box.textContent = e.message; box.hidden = false; haptic("error"); }
       });
     }
@@ -1384,10 +1554,11 @@
     tick(page);
     // Живое обновление: счётчик участников и график, пока розыгрыш идёт.
     every(10000, async () => {
-      if (!g || (g.status !== "active" && !g.drawing) || $(".sheet") || $(".drum")) return;
+      if (!g || (!["active", "scheduled"].includes(g.status) && !g.drawing) || $(".sheet") || $(".drum")) return;
       try {
         const fresh = await api("GET", `/api/giveaways/${id}`);
         if (fresh.status !== g.status || fresh.drawing !== g.drawing) { g = fresh; draw(); return; }
+        if (fresh.status === "scheduled") { if (fresh.publish_at !== g.publish_at) { g = fresh; draw(); } return; }
         const guardChanged = fresh.blocked !== g.blocked || fresh.flagged !== g.flagged;
         if (guardChanged) { loadGuard(); const n = $("#alarm", page); if (n) n.hidden = !(fresh.blocked + fresh.flagged); }
         if (fresh.participants === g.participants) g = fresh;
@@ -1482,8 +1653,10 @@
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat);
     cat.setMood("check", say, L.j_loading);
     const url = `/api/join/${code}`;
-    let g = null, busy = false, blocked = null, unfolded = false, fresh = false;
-    const ready = () => g.conditions.every((c) => c.ok);
+    let g = null, busy = false, blocked = null, unfolded = false, fresh = false, word = "", wordError = "";
+    const ready = () => g.conditions.every((c) => c.ok), toClaim = () => g.prize && g.prize.claimable && !g.prize.claimed;
+    const readyText = () => (!g.word ? L.j_ready : word.trim() ? L.j_word_go : L.j_word);
+    const join = () => { if (g.word && !word.trim()) { haptic("warning"); $("#word", page).focus(); $("#word", page).scrollIntoView({ block: "center" }); } else start(); };
 
     function draw() {
       const end = new Date(g.end_at);
@@ -1491,11 +1664,14 @@
       if (blocked) { mood = "sad"; text = blocked; }
       else if (g.status === "cancelled") { mood = "sad"; text = L.j_cancelled; }
       else if (g.drawing) { mood = "check"; text = L.drawing; }
-      else if (g.status === "finished") { mood = g.won ? "win" : g.joined ? "wave" : "hero"; text = g.won ? L.j_won : g.joined ? L.j_lost : L.j_closed; }
+      else if (g.status === "finished") {
+        mood = g.won ? "win" : g.joined ? "wave" : "hero"; text = g.won ? (toClaim() ? L.j_won_claim : g.prize && g.prize.claimed ? L.j_won_mine : L.j_won) : g.joined ? L.j_lost : L.j_closed;
+        if (toClaim()) main = [AFISHA.A.take, takePrize, g.golden];
+      }
       else if (g.removed) { mood = "sad"; text = L.j_removed; }
       else if (g.joined) { mood = "win"; text = L.j_joined; }
       else if (!g.open) { mood = "check"; text = L.j_closed; }
-      else if (ready()) { mood = "wave"; text = L.j_ready; main = [L.j_btn, () => start()]; }
+      else if (ready()) { mood = "wave"; text = readyText(); main = [L.j_btn, join]; }
       else main = [L.j_check, recheck];
       cat.setMood(mood, say, text);
       setMain(...main);
@@ -1505,22 +1681,35 @@
       const tickets = [g.ticket, ...(g.friends ? g.friends.tickets : [])].filter(Boolean);
       $("#kick", page).innerHTML = `${g.golden ? `<i class="tag gilt">${esc(GOLD.G.golden)}</i>` : ""}<span>${esc(g.channel)}</span>`;
       const winners = done ? `<div class="section">${heading(L.sec_winners_list)}<div class="card">${g.winners.length
-        ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
+        ? g.winners.map((w) => `<div class="row"><div class="avatar fill">${w.place}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}${w.prize ? `<small>${esc(w.prize)}</small>` : ""}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : w.claimed ? `<span class="meta claimed">${ICON.check}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
-      $("#body", page).innerHTML = `
-        <div class="ticket section ${g.golden ? "golden" : ""} ${g.joined && g.open ? "in" : ""} ${fresh ? "fresh" : ""} ${g.won ? "won" : ""}">${g.won ? decor("splat2") : ""}<div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
+      const prize = g.prize && !blocked ? AFISHA.prizeHtml(g) : "", left = g.word ? 1 : 0; // приз победителя — первым на экране
+      $("#body", page).innerHTML = `${prize}
+        <div class="ticket section ${g.golden ? "golden" : ""} ${g.joined && g.open ? "in" : ""} ${fresh ? "fresh" : ""}"><div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
           <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
+          ${g.prizes && !done ? `<div class="ticket-prizes">${SETUP.prizeLines(g.prizes, g.winners_count).split("\n").map((v) => `<span>${v}</span>`).join("")}</div>` : ""}
           <div class="ticket-stub"><div class="facts"><div><b>${g.participants}</b><span>${esc(L.people(g.participants))}</span></div><div><b>${g.winners_count}</b><span>${esc(plural(g.winners_count, L.prize_1, L.prize_2, L.prize_5))}</span></div>
             <div><b>${g.open ? timer(g.end_at) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div>
             ${g.ticket ? `<div class="ticket-id"><small>${esc(tickets.length > 1 ? L.j_tickets : L.j_ticket)}</small><b class="mono">${tickets.map(esc).join("<br>")}</b></div>` : ""}</div>
           ${g.joined && g.open ? `<span class="stamp" aria-hidden="true">${DECOR.paw || ""}</span>` : ""}</div>
         ${extras}${winners}
-        ${showConditions ? `<div class="section">${heading(L.j_conditions, `<span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length))}</span>`)}
+        ${showConditions ? `<div class="section">${heading(L.j_conditions, `<span class="aside">${esc(L.limit_of(g.conditions.filter((c) => c.ok).length, g.conditions.length + left))}</span>`)}
           <div class="card">${g.conditions.map((c) => `<div class="row ${c.ok ? "on" : ""}"><div class="avatar">${initial(c.title)}</div><div class="title">${esc(c.title)}</div>
-            ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}</div></div>` : ""}
+            ${c.ok === null ? `<span class="meta">${esc(L.j_unknown)}</span>` : ""}${!c.ok && c.url ? `<button type="button" class="btn sm" data-sub="${esc(c.url)}">${esc(L.j_subscribe)}</button>` : `<div class="mark"></div>`}</div>`).join("")}
+            ${g.word ? `<div class="word-row"><label>${ICON.key}<span>${esc(AFISHA.A.word)}<small>${esc(AFISHA.A.word_hint(g.word.hint))}</small></span></label><input class="field" id="word" maxlength="40" placeholder="${esc(AFISHA.A.word_ph)}" autocomplete="off" autocapitalize="off" enterkeyhint="done" value="${esc(word)}"><p class="word-bad" id="wordBad" ${wordError ? "" : "hidden"}>${esc(wordError)}</p></div>` : ""}</div></div>` : ""}
+        ${g.open && !blocked ? `<p class="trust">${AFISHA.trustMark(g.trust)}<span>${esc(AFISHA.trustText(g.trust))}</span></p>` : ""}
         ${g.verify ? `<button type="button" class="proof" id="verify">${ICON.shield}<span><b>${esc(L.j_verify)}</b><small>${esc(L.gw_fair_t)}</small></span>${ICON.next}</button>` : g.open ? `<p class="hint">${esc(L.j_fair)}</p>` : ""}
-        ${showConditions && g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}`;
+        ${showConditions && g.protected ? `<p class="hint">${esc(L.j_guard)} <a href="privacy.html" target="_blank" rel="noopener">${esc(L.j_privacy)}</a></p>` : ""}
+        ${g.afisha && (g.joined || !g.open) ? `<a class="invite" href="#/afisha">${ICON.poster}<span><b>${esc(AFISHA.A.more)}</b><small>${esc(g.open ? AFISHA.A.more_t : AFISHA.A.more_done)}</small></span>${ICON.next}</a>` : ""}
+        ${g.afisha && !g.own ? `<button type="button" class="quiet" id="report">${esc(AFISHA.A.report)}</button>` : ""}`;
       if (g.verify) $("#verify", page).addEventListener("click", () => openPage(g.verify + (g.ticket ? `&t=${tickets.join(",")}` : "")));
+      if (g.prize && !blocked) AFISHA.bindPrize(page, g, url, load);
+      const wordBox = $("#word", page), report = $("#report", page);
+      if (wordBox) {
+        wordBox.addEventListener("input", () => { const was = !!word.trim(); word = wordBox.value; wordError = ""; $("#wordBad", page).hidden = true; if (ready() && was !== !!word.trim()) cat.setMood("wave", say, readyText()); });
+        wordBox.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); wordBox.blur(); } });
+      }
+      if (report) report.addEventListener("click", () => { haptic(); AFISHA.reportSheet(url); });
       if (extras) {
         $("#notify", page).addEventListener("click", askNotify);
         $("#invite", page).addEventListener("click", () => { haptic(); openTg(`https://t.me/share/url?url=${encodeURIComponent(g.link)}&text=${encodeURIComponent(L.j_invite_text)}`); });
@@ -1532,6 +1721,16 @@
     }
 
     async function load() { g = await api("GET", url); draw(); }
+    // «Забираю!»: приз закреплён, промокод открыт.
+    async function takePrize() {
+      if (busy) return;
+      busy = true; mainProgress(true);
+      try {
+        g.prize = (await api("POST", `${url}/claim`)).prize; g.winners.forEach((w) => { if (w.me) w.claimed = true; });
+        haptic("success"); sound.play("thud", 0.6); setTimeout(() => sound.play("meow", 0.5), 280); party(L.j_won_mine, g.golden);
+      } catch (e) { haptic("error"); alertBox(e.message); await load().catch(() => {}); }
+      busy = false; mainProgress(false); draw();
+    }
     async function askNotify() {
       const btn = $("#notify", page); btn.disabled = true;
       try {
@@ -1551,12 +1750,16 @@
       catch (e) { draw(); alertBox(e.message); }
       finally { busy = false; mainProgress(false); }
     }
+    function badWord(message) {
+      wordError = message; draw(); cat.setMood("sad", say, L.j_word_bad);
+      const box = $("#word", page); if (box) { box.focus(); box.select(); }
+    }
     async function start(note) {
       if (busy) return;
       if (!g.protected) return submit({});
       busy = true; mainProgress(true);
-      try { openChallenge(await api("POST", `${url}/challenge`), note); }
-      catch (e) { haptic("error"); alertBox(e.message); }
+      try { openChallenge(await api("POST", `${url}/challenge`, g.word ? { word } : undefined), note); }
+      catch (e) { haptic("error"); if (e.code === "word") badWord(e.message); else alertBox(e.message); }
       finally { busy = false; mainProgress(false); }
     }
 
@@ -1578,6 +1781,7 @@
       let retry = "";
       try {
         if (g.protected) body.fp = await fingerprint();
+        if (g.word) body.word = word;
         await api("POST", url, body);
         fresh = true; await load(); fresh = false;
         setTimeout(() => { haptic("heavy"); sound.play("thud", 0.7); }, calm ? 0 : 260);
@@ -1585,15 +1789,16 @@
         haptic("error");
         if (e.code === "blocked") { blocked = e.message; draw(); }
         else {
-          if (e.code === "challenge") retry = e.message; else alertBox(e.message);
+          if (e.code === "challenge") retry = e.message; else if (e.code !== "word") alertBox(e.message);
           await load().catch(() => draw());
+          if (e.code === "word") badWord(e.message);
         }
       } finally { busy = false; mainProgress(false); }
       if (retry) start(retry);
     }
 
-    // Вернулись из канала — сразу перепроверяем подписку.
-    const refresh = () => { if (!document.hidden && g && g.open && !g.joined && !busy && !blocked && !$(".sheet")) load().catch(() => {}); };
+    // Вернулись из канала — сразу перепроверяем подписку (но не посреди набора кодового слова).
+    const refresh = () => { if (!document.hidden && g && g.open && !g.joined && !busy && !blocked && !$(".sheet") && document.activeElement !== $("#word", page)) load().catch(() => {}); };
     document.addEventListener("visibilitychange", refresh);
     if (tg && tg.onEvent) tg.onEvent("activated", refresh);
     onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
@@ -1604,7 +1809,7 @@
       try { seen = !!localStorage.getItem(key); localStorage.setItem(key, "1"); } catch (e) {}
       if (!seen) {
         haptic("success"); sound.play("meow", 0.55);
-        if (!calm) { const party = document.createElement("div"); party.className = "party"; party.innerHTML = `${decor("splat")}<b>${esc(L.ls_won)}!</b>`; document.body.appendChild(party); setTimeout(() => party.remove(), 2300); }
+        party(`${L.ls_won}!`, g.golden);
       }
     }
     tick(page);
@@ -1618,11 +1823,23 @@
     $("#retry", page).addEventListener("click", boot);
   }
 
+  // ---------------------------------------------------------------- настройки розыгрыша (setup.js)
+  const SETUP = window.KlyaksaSetup({ LANG, API, api, $, esc, ICON, decor, haptic, toast, alertBox, openSheet, fmtShort, roundMin });
+
   // ---------------------------------------------------------------- «Золотые чернила» (gold.js)
   const GOLD = window.KlyaksaGold ? window.KlyaksaGold({
     LANG, L, API, api, $, esc, ICON, decor, tg, BG, calm, sound, haptic, toast, confirmBox, alertBox, mount, klyaksa, onLeave,
     setMain, mainProgress, navigate, buy, heading, fmtShort, plural, paws,
   }) : null;
+
+  // ---------------------------------------------------------------- афиша, приз победителя (afisha.js) и панель владельца (admin.js)
+  const AFISHA = window.KlyaksaAfisha({
+    LANG, L, API, api, $, esc, ICON, decor, tg, tgUser, inTelegram, haptic, sound, toast, confirmBox, alertBox, openSheet, openTg, mount, klyaksa, onLeave, every,
+    timer, tick, heading, fmtShort, plural, paws, navigate, initial, SETUP, GOLD,
+  });
+  const ADMIN = window.KlyaksaAdmin({
+    LANG, L, API, api, $, esc, ICON, decor, haptic, toast, confirmBox, alertBox, openTg, mount, onLeave, every, heading, fmtShort, plural, initial, renderUserHtml, AFISHA,
+  });
 
   // ---------------------------------------------------------------- туториал (tour.js)
   function startTour() {
@@ -1650,6 +1867,7 @@
     const start = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get("p") || "";
     if (start === "new") return "#/new";
     if (start === "premium" || start === "gold") return "#/gold";
+    if (start === "afisha" || start === "admin") return `#/${start}`;
     if (/^g\d+$/.test(start)) return `#/g/${start.slice(1)}`;
     if (/^j_[\w-]+$/.test(start)) return `#/j/${start.slice(2)}`;
     return "#/";

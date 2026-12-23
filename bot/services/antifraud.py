@@ -157,6 +157,7 @@ _rng = random.SystemRandom()
 CHALLENGE_TTL = 180
 CHALLENGE_SIZE = 6
 MAX_FAILS = 5
+MAX_WORDS = 10  # столько раз можно ошибиться в кодовом слове
 FAIL_WINDOW = 600
 
 
@@ -185,15 +186,19 @@ class ChallengeStore:
 
     def __init__(self) -> None:
         self._items: OrderedDict[tuple[int, int], _Challenge] = OrderedDict()
-        self._fails: dict[int, list[float]] = {}
+        self._fails: dict[tuple[str, int], list[float]] = {}
 
-    def locked(self, user_id: int) -> bool:
-        fresh = [x for x in self._fails.get(user_id, []) if time.monotonic() - x < FAIL_WINDOW]
+    def locked(self, user_id: int, what: str = "cat") -> bool:
+        """Слишком много ошибок за последние минуты. what — где: cat (найди Кляксу) или word (кодовое слово)."""
+        fresh = [x for x in self._fails.get((what, user_id), []) if time.monotonic() - x < FAIL_WINDOW]
         if fresh:
-            self._fails[user_id] = fresh
+            self._fails[(what, user_id)] = fresh
         else:
-            self._fails.pop(user_id, None)
-        return len(fresh) >= MAX_FAILS
+            self._fails.pop((what, user_id), None)
+        return len(fresh) >= (MAX_FAILS if what == "cat" else MAX_WORDS)
+
+    def fail(self, user_id: int, what: str = "cat") -> None:
+        self._fails.setdefault((what, user_id), []).append(time.monotonic())
 
     def create(self, giveaway_id: int, user_id: int) -> tuple[str, str, list[str]]:
         now = time.monotonic()
@@ -216,7 +221,7 @@ class ChallengeStore:
             return False
         if type(answer) is int and answer == item.answer:
             return True
-        self._fails.setdefault(user_id, []).append(time.monotonic())
+        self.fail(user_id)
         return False
 
 

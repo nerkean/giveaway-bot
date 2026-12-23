@@ -18,7 +18,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant, PayStatus
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
-from bot.services import billing, insight
+from bot.services import afisha, billing, insight, planner
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason, giveaway_code
 from bot.services.giveaway_flow import (
@@ -26,7 +26,10 @@ from bot.services.giveaway_flow import (
     MIN_DURATION,
     FormError,
     PublishError,
+    can_list,
+    check_times,
     erase_user,
+    parse_moment,
     publish_giveaway,
     required_chat_ids,
     text_limit,
@@ -35,15 +38,18 @@ from bot.services.giveaway_flow import (
 from bot.services.giveaway_post import (
     counter_updater,
     edit_post,
+    join_link,
     join_markup,
+    prize_for,
     render_post,
     resolve_channel_refs,
     verify_link,
 )
-from bot.services.golden import participants_csv
+from bot.services.golden import REPEATS, parse_codes, participants_csv
 from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import headline, post_link, visible_len, visible_text
-from bot.utils.time import ensure_utc, fmt_dt, utcnow
+from bot.utils.time import DEFAULT_TZ, ZONES, ensure_utc, fmt_dt, utcnow
+from bot.web.afisha_api import card_link, claimable, draw_card, poster_json
 from bot.web.auth import json_error
 
 logger = logging.getLogger(__name__)
@@ -75,14 +81,22 @@ async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway
     except ValueError:
         return None
     giveaway = await crud.get_giveaway(session, giveaway_id)
-    if giveaway is None or giveaway.owner_tg_id != _user(request).id or giveaway.message_id is None:
+    if giveaway is None or giveaway.owner_tg_id != _user(request).id:
         return None
-    return giveaway
+    # Поста ещё нет только у запланированных; остальные без поста — неудачные публикации.
+    return giveaway if giveaway.message_id is not None or giveaway.status == GiveawayStatus.SCHEDULED else None
 
 
 def _participant_json(p: Participant) -> dict[str, Any]:
-    return {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner,
+    data = {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner,
             "flagged": p.similar_to is not None}
+    if p.is_winner:
+        data.update(place=p.place, claimed=p.claimed_at is not None, claim_until=_iso(p.claim_until), delivery=p.delivery)
+    return data
+
+
+def _winner_json(giveaway: Giveaway, winner: Participant, number: int) -> dict[str, Any]:
+    return {**_participant_json(winner), "place": winner.place or number, "prize": prize_for(giveaway, winner.place or number)}
 
 
 async def _timeline(session: AsyncSession, giveaway: Giveaway) -> dict[str, Any]:
@@ -117,6 +131,8 @@ async def _giveaway_json(
         "has_photo": bool(giveaway.photo_file_id),
         "drawing": giveaway.is_drawing,
         "premium": giveaway.is_premium,
+        "publish_at": _iso(giveaway.publish_at) if giveaway.status == GiveawayStatus.SCHEDULED else None,
+        "repeat": giveaway.repeat if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
         if giveaway.message_id else None,
     }
@@ -132,13 +148,22 @@ async def _giveaway_json(
             # для «Повторить»: те же каналы, если они ещё подключены
             "channel_id": channels[giveaway.channel_id].id if giveaway.channel_id in channels else None,
             "required_ids": [channels[c].id for c in giveaway.required_channels if c in channels],
-            "winners": [_participant_json(w) for w in winners],
+            "winners": [_winner_json(giveaway, w, number) for number, w in enumerate(winners, start=1)],
             "verify": verify_link(giveaway.id)
             if not giveaway.is_drawing and await crud.has_draw(session, giveaway.id) else None,
+            "card": card_link(giveaway.id) if winners and not giveaway.is_drawing else None,
+            "tz": giveaway.tz,
+            "prizes": giveaway.prizes,
+            "claim_hours": giveaway.claim_hours,
+            "picture": giveaway.card,
+            "listed": giveaway.listed,
+            "can_list": can_list(channel),
+            "link": await join_link(bot, giveaway.id) if giveaway.status == GiveawayStatus.ACTIVE else None,
             "timeline": await _timeline(session, giveaway),
             "protection": giveaway.protection,
             "options": {"bt": giveaway.button_text or "", "bs": giveaway.button_style or "", "rm": giveaway.remind_before or 0,
-                        "fr": giveaway.friends},
+                        "fr": giveaway.friends, "kw": giveaway.secret_word or "", "kh": giveaway.word_hint or "",
+                        "cs": giveaway.codes or []},
             "blocked": blocked,
             "flagged": flagged,
             "text_limit": text_limit(bool(giveaway.photo_file_id)),
@@ -159,6 +184,7 @@ async def me(request: web.Request) -> web.Response:
         else:
             db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
         credits = len(await billing.list_credits(session, user.id))
+        to_review = len(await crud.list_to_review(session)) if user.id in settings.admin_ids else 0
     bot_username = (await bot.me()).username or ""
     premium = bool(db_user and db_user.has_active_premium)
     return web.json_response({
@@ -176,7 +202,28 @@ async def me(request: web.Request) -> web.Response:
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
+        "tz": (db_user.tz if db_user else None) or DEFAULT_TZ,
+        "zones": [[name, *titles] for name, titles in ZONES.items()],
+        "afisha": bool(settings.public_url and settings.admin_ids),
+        "admin": user.id in settings.admin_ids,
+        "to_review": to_review,
     })
+
+
+@routes.post("/api/me")
+async def update_me(request: web.Request) -> web.Response:
+    """Настройки человека. Пока одна — часовой пояс {tz}."""
+    try:
+        tz = (await request.json())["tz"]
+    except (ValueError, KeyError, TypeError):
+        tz = None
+    if tz not in ZONES:
+        return json_error(400, t(request["lang"], "wa.bad_data"))
+    user = _user(request)
+    async with session_maker() as session:
+        await crud.upsert_user(session, user.id, user.username, user.first_name)
+        await crud.set_tz(session, user.id, tz)
+    return web.json_response({"ok": True})
 
 
 @routes.post("/api/me/tour")
@@ -258,6 +305,7 @@ async def home(request: web.Request) -> web.Response:
     """Главная: участники за неделю по дням и розыгрыши, где участвует сам человек.
 
     tz — смещение часового пояса в минутах (как getTimezoneOffset), чтобы дни совпадали с местными.
+    afisha=1 — ещё и несколько розыгрышей из афиши, куда человек может вступить.
     """
     user = _user(request)
     try:
@@ -269,16 +317,24 @@ async def home(request: web.Request) -> web.Response:
     days = [midnight + timedelta(days=i) for i in range(-6, 2)]
     async with session_maker() as session:
         week = await crud.count_joins(session, days, owner_tg_id=user.id)
-        joined = await crud.list_joined(session, user.id, now - timedelta(days=7))
+        joined = await crud.list_joined(session, user.id, now - timedelta(days=7), now - timedelta(days=30))
         rows = []
-        for giveaway, won in joined:
+        for giveaway, person in joined:
             channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
             channel = channels.get(giveaway.channel_id)
             rows.append({
                 "code": giveaway_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
-                "end_at": _iso(giveaway.end_at), "won": won, "premium": giveaway.is_premium, "channel": channel.title if channel else "",
+                "end_at": _iso(giveaway.end_at), "won": person.is_winner, "premium": giveaway.is_premium,
+                "channel": channel.title if channel else "", "prize": prize_for(giveaway, person.place or 1) if person.is_winner else None,
+                "claim": person.is_winner and person.claimed_at is None and claimable(giveaway, person),
+                "claim_until": _iso(person.claim_until) if person.is_winner and person.claimed_at is None else None,
             })
-    return web.json_response({"week": week, "joined": rows})
+        posters = await crud.list_afisha(session, limit=30) if request.query.get("afisha") else []
+        mine = await crud.joined_among(session, user.id, [g.id for g in posters])
+        posters = [g for g in posters if g.id not in mine and g.owner_tg_id != user.id]
+        sizes = await crud.count_participants_bulk(session, [g.id for g in posters[:3]])
+        shown = [await poster_json(session, g, sizes.get(g.id, 0), None) for g in posters[:3]]
+    return web.json_response({"week": week, "joined": rows, "afisha": shown})
 
 
 @routes.get("/api/giveaways/{gid}")
@@ -360,7 +416,7 @@ async def giveaway_create(request: web.Request) -> web.Response:
             publish_giveaway, bot, session,
             owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
             winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
-            protection=form.protection, options=form.options,
+            protection=form.protection, options=form.options, extra=form.extra, publish_at=form.publish_at, repeat=form.repeat,
         )
         try:
             if premium:
@@ -393,53 +449,160 @@ async def giveaway_photo(request: web.Request) -> web.Response:
 
 @routes.patch("/api/giveaways/{gid}")
 async def giveaway_update(request: web.Request) -> web.Response:
-    """Правка активного розыгрыша: текст (t) и/или время окончания (e). Пост в канале обновляется."""
+    """Правка: текст (t), время итогов (e), промокоды (cs), а у запланированного ещё выход (pa) и повтор (rp).
+
+    У идущего розыгрыша обновляется и пост в канале."""
     lang, bot = request["lang"], _bot(request)
     try:
         body = await request.json()
     except ValueError:
+        body = None
+    if not isinstance(body, dict):
         return json_error(400, t(lang, "wa.bad_data"))
     async with session_maker() as session:
         giveaway = await _own_giveaway(session, request)
         if giveaway is None:
             return json_error(404, t(lang, "manage.not_found"))
-        if giveaway.status != GiveawayStatus.ACTIVE:
+        planned = giveaway.status == GiveawayStatus.SCHEDULED
+        if not planned and giveaway.status != GiveawayStatus.ACTIVE:
             return json_error(409, t(lang, "manage.not_active"))
-        values: dict[str, Any] = {}
-        if "t" in body:
-            text = sanitize_telegram_html(str(body["t"] or ""))
-            if not visible_text(text).strip():
-                return json_error(400, t(lang, "wa.empty_text"))
-            limit = text_limit(bool(giveaway.photo_file_id))
-            if visible_len(text) > limit:
-                return json_error(400, t(lang, "wa.long_text", limit=limit))
-            values["text"] = text
-        if "e" in body:
-            try:
-                end_at = ensure_utc(datetime.fromisoformat(str(body["e"]))).replace(second=0, microsecond=0)
-            except ValueError:
-                return json_error(400, t(lang, "wa.bad_date"))
-            now = utcnow()
-            if end_at < now + MIN_DURATION:
-                return json_error(400, t(lang, "create.date_past", now=fmt_dt(now)))
-            if end_at > ensure_utc(giveaway.created_at) + MAX_DURATION:
-                return json_error(400, t(lang, "create.date_too_far"))
-            values["end_at"] = end_at
+        try:
+            values = await _changes(session, giveaway, body, lang)
+        except FormError as error:
+            return json_error(400, str(error))
         if not values:
             return json_error(400, t(lang, "wa.bad_data"))
 
-        await crud.update_giveaway(session, giveaway.id, **values)
+        if planned:
+            if not await crud.move_scheduled(session, giveaway, **values):
+                return json_error(409, t(lang, "manage.not_active"))
+        else:
+            await crud.update_giveaway(session, giveaway.id, **values)
         giveaway = await crud.get_giveaway(session, giveaway.id)
         assert giveaway is not None
-        refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         count = await crud.count_participants(session, giveaway.id)
-        text = render_post(giveaway, refs, (await bot.me()).username or "")
-        post_ok = await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
-        if "end_at" in values:
+        post_ok = True
+        if planned:
+            gw_scheduler.schedule_publish(bot, giveaway)
+        elif {"text", "end_at"} & set(values):
+            refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
+            text = render_post(giveaway, refs, (await bot.me()).username or "")
+            post_ok = await edit_post(bot, giveaway, text, reply_markup=await join_markup(bot, giveaway, count))
+        if not planned and "end_at" in values:
             gw_scheduler.schedule_finish(bot, giveaway)
+        if not planned and "text" in values:
+            await afisha.after_edit(bot, giveaway)
+            giveaway = await crud.get_giveaway(session, giveaway.id)
+            assert giveaway is not None
         data = await _giveaway_json(session, bot, giveaway, count, full=True)
     data["post_updated"] = post_ok
     return web.json_response(data)
+
+
+async def _changes(session: AsyncSession, giveaway: Giveaway, body: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Проверяет присланные правки и возвращает колонки, которые нужно поменять."""
+    values: dict[str, Any] = {}
+    if "t" in body:
+        text = sanitize_telegram_html(str(body["t"] or ""))
+        if not visible_text(text).strip():
+            raise FormError(t(lang, "wa.empty_text"))
+        limit = text_limit(bool(giveaway.photo_file_id))
+        if visible_len(text) > limit:
+            raise FormError(t(lang, "wa.long_text", limit=limit))
+        values["text"] = text
+    if "cs" in body and giveaway.is_premium:
+        try:
+            values["codes"] = parse_codes(body["cs"], giveaway.winners_count)
+        except ValueError:
+            raise FormError(t(lang, "wa.codes")) from None
+    if giveaway.status == GiveawayStatus.SCHEDULED:
+        publish_at = parse_moment(body["pa"], lang) if "pa" in body else giveaway.publish_at
+        repeat = (body["rp"] or None) if "rp" in body else giveaway.repeat
+        end_at = parse_moment(body["e"], lang) if "e" in body else giveaway.end_at
+        if repeat is not None and repeat not in REPEATS:
+            raise FormError(t(lang, "wa.bad_data"))
+        if repeat and repeat != giveaway.repeat:
+            owner = await crud.get_user(session, giveaway.owner_tg_id)
+            if not (owner and owner.has_active_premium):
+                raise FormError(t(lang, "plan.repeat_sub"))
+        if {"pa", "rp", "e"} & set(body):
+            check_times(end_at, publish_at, repeat, giveaway.tz, lang)
+            values.update(publish_at=publish_at, repeat=repeat, end_at=end_at)
+    elif "e" in body:
+        end_at = parse_moment(body["e"], lang)
+        now = utcnow()
+        if end_at < now + MIN_DURATION:
+            raise FormError(t(lang, "create.date_past", now=fmt_dt(now, giveaway.tz, lang)))
+        if end_at > ensure_utc(giveaway.created_at) + MAX_DURATION:
+            raise FormError(t(lang, "create.date_too_far"))
+        values["end_at"] = end_at
+    return values
+
+
+@routes.post("/api/giveaways/{gid}/publish")
+async def giveaway_publish_now(request: web.Request) -> web.Response:
+    """Запланированный розыгрыш выходит, не дожидаясь срока."""
+    lang = request["lang"]
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None:
+        return json_error(404, t(lang, "manage.not_found"))
+    if await planner.launch(_bot(request), giveaway.id, now=True):
+        return web.json_response({"ok": True})
+    return json_error(409, t(lang, "manage.not_active"))
+
+
+@routes.post("/api/giveaways/{gid}/skip")
+async def giveaway_skip(request: web.Request) -> web.Response:
+    """Пропустить один выход серии."""
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+    if giveaway is None:
+        return json_error(404, t(request["lang"], "manage.not_found"))
+    if giveaway.status != GiveawayStatus.SCHEDULED or not giveaway.repeat or not await planner.skip_once(_bot(request), giveaway):
+        return json_error(409, t(request["lang"], "manage.not_active"))
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/giveaways/{gid}/afisha")
+async def giveaway_listing(request: web.Request) -> web.Response:
+    """{on} — попросить место в афише или убрать розыгрыш оттуда."""
+    lang = request["lang"]
+    try:
+        on = (await request.json())["on"] is True
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, t(lang, "wa.bad_data"))
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+    if giveaway.status != GiveawayStatus.ACTIVE:
+        return json_error(409, t(lang, "manage.not_active"))
+    if on and not can_list(channels.get(giveaway.channel_id)):
+        return json_error(409, t(lang, "afisha.closed"))
+    done = await afisha.submit(_bot(request), giveaway) if on else await afisha.withdraw(giveaway)
+    return web.json_response({"ok": True}) if done else json_error(409, t(lang, "afisha.asked"))
+
+
+@routes.post("/api/giveaways/{gid}/card")
+async def giveaway_card(request: web.Request) -> web.Response:
+    """Присылает организатору в чат обе картинки с итогами — для поста и для сторис."""
+    bot, lang = _bot(request), request["lang"]
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        pictures = [await draw_card(session, bot, giveaway, kind) for kind in ("post", "story")]
+    try:
+        for kind, picture in zip(("post", "story"), pictures, strict=True):
+            if picture is None:
+                return json_error(409, t(lang, "manage.err_not_finished"))
+            await bot.send_document(giveaway.owner_tg_id, BufferedInputFile(picture, f"klyaksa-{giveaway.id}-{kind}.jpg"))
+    except TelegramAPIError as error:
+        logger.info("Cannot send the pictures: %s", error)
+        return json_error(409, t(lang, "api.start_first"))
+    return web.json_response({"ok": True})
 
 
 @routes.get("/api/giveaways/{gid}/protection")
@@ -723,7 +886,7 @@ async def stats(request: web.Request) -> web.Response:
         if not (db_user and db_user.has_active_premium):
             return json_error(402, t(lang, "pay.stats_locked"))
         giveaways = [g for g in await crud.list_owner_giveaways(session, user.id, limit=50)
-                     if g.status != GiveawayStatus.CANCELLED]
+                     if g.status in (GiveawayStatus.ACTIVE, GiveawayStatus.FINISHED)]
         sizes = await crud.count_participants_bulk(session, [g.id for g in giveaways])
         people, loyal = await crud.owner_people(session, user.id)
         times = await crud.owner_join_times(session, user.id)

@@ -20,8 +20,22 @@ class JoinCb(CallbackData, prefix="j"):
     giveaway_id: int
 
 
+class ReviewCb(CallbackData, prefix="rv"):
+    """Решение администратора: пустить ли розыгрыш в афишу."""
+
+    giveaway_id: int
+    ok: bool
+
+
+class GotCb(CallbackData, prefix="got"):
+    """«Приз уже у тебя?»"""
+
+    giveaway_id: int
+    ok: bool
+
+
 class ManageCb(CallbackData, prefix="gm"):
-    action: str  # list | view | finish_ask | finish | cancel_ask | cancel | reroll_menu | reroll
+    action: str  # list | view | finish_ask | finish | cancel_ask | cancel | publish_ask | publish | reroll_menu | reroll
     giveaway_id: int = 0
     user_id: int = 0
 

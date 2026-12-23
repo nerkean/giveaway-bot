@@ -18,6 +18,7 @@ from bot.keyboards.inline import (
     giveaways_list_kb,
     reroll_kb,
 )
+from bot.services import planner
 from bot.services import scheduler as gw_scheduler
 from bot.utils.telegram import edit_or_send, post_link, user_mention
 from bot.utils.time import fmt_dt
@@ -28,11 +29,13 @@ router = Router(name="giveaway_manage")
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 MOODS = {
+    GiveawayStatus.SCHEDULED: "check",
     GiveawayStatus.ACTIVE: "hero",
     GiveawayStatus.FINISHED: "win",
     GiveawayStatus.CANCELLED: "sad",
 }
 STATUS_KEYS = {
+    GiveawayStatus.SCHEDULED: "manage.status_scheduled",
     GiveawayStatus.ACTIVE: "manage.status_active",
     GiveawayStatus.FINISHED: "manage.status_finished",
     GiveawayStatus.CANCELLED: "manage.status_cancelled",
@@ -58,15 +61,15 @@ async def _details_view(session: AsyncSession, giveaway: Giveaway, lang: str) ->
         channel=html.escape(channel.title) if channel else giveaway.channel_id,
         participants=participants,
         winners=giveaway.winners_count,
-        end=fmt_dt(giveaway.end_at),
+        end=fmt_dt(giveaway.end_at, giveaway.tz, lang),
     )
+    if giveaway.status == GiveawayStatus.SCHEDULED and giveaway.publish_at:
+        text += "\n" + t(lang, "manage.publish_at", at=fmt_dt(giveaway.publish_at, giveaway.tz, lang))
     if giveaway.message_id:
         link = post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
         text += "\n" + t(lang, "manage.open_post", link=link)
     if giveaway.status == GiveawayStatus.FINISHED:
-        winners_text = "\n".join(
-            f"{i}. {user_mention(w.user_tg_id, w.username, lang)}" for i, w in enumerate(winners, 1)
-        ) or t(lang, "manage.no_winners")
+        winners_text = gw_scheduler.winners_list(giveaway, winners) or t(lang, "manage.no_winners")
         text += "\n\n" + t(lang, "manage.winners", winners=winners_text)
     return text, giveaway_manage_kb(lang, giveaway, has_winners=bool(winners))
 
@@ -106,13 +109,17 @@ async def cb_view(callback: CallbackQuery, callback_data: ManageCb, session: Asy
     await callback.answer()
 
 
-@router.callback_query(ManageCb.filter(F.action.in_({"finish_ask", "cancel_ask"})))
+@router.callback_query(ManageCb.filter(F.action.in_({"finish_ask", "cancel_ask", "publish_ask"})))
 async def cb_confirm(callback: CallbackQuery, callback_data: ManageCb, session: AsyncSession, lang: str) -> None:
     giveaway = await _own_giveaway(session, callback, callback_data.giveaway_id, lang)
     if giveaway is None:
         return
     if callback_data.action == "finish_ask":
         question, action = t(lang, "manage.ask_finish"), "finish"
+    elif callback_data.action == "publish_ask":
+        question, action = t(lang, "manage.ask_publish"), "publish"
+    elif giveaway.status == GiveawayStatus.SCHEDULED:
+        question, action = t(lang, "manage.ask_unschedule"), "cancel"
     else:
         question, action = t(lang, "manage.ask_cancel"), "cancel"
     await edit_or_send(
@@ -136,6 +143,20 @@ async def cb_finish(callback: CallbackQuery, callback_data: ManageCb, session: A
         note = "manage.finish_later"
     if note and isinstance(callback.message, Message):
         await callback.message.answer(t(lang, note))
+    giveaway = await crud.get_giveaway(session, giveaway.id)
+    if giveaway:
+        text, kb = await _details_view(session, giveaway, lang)
+        await edit_or_send(callback, text, kb, MOODS[GiveawayStatus(giveaway.status)])
+
+
+@router.callback_query(ManageCb.filter(F.action == "publish"))
+async def cb_publish_now(callback: CallbackQuery, callback_data: ManageCb, session: AsyncSession, bot: Bot, lang: str) -> None:
+    """Запланированный розыгрыш выходит прямо сейчас. Ссылку на пост или причину отказа бот пришлёт сообщением."""
+    giveaway = await _own_giveaway(session, callback, callback_data.giveaway_id, lang)
+    if giveaway is None:
+        return
+    launched = await planner.launch(bot, giveaway.id, now=True)
+    await callback.answer(t(lang, "create.published_toast" if launched else "manage.not_active"), show_alert=not launched)
     giveaway = await crud.get_giveaway(session, giveaway.id)
     if giveaway:
         text, kb = await _details_view(session, giveaway, lang)

@@ -47,9 +47,9 @@ async def test_results_reply_to_post(bot, telegram, giveaway):
     await drain()
     item, winners = await load(giveaway)
     assert len(winners) == 1 and [w.user_tg_id for w in result.winners] == winners
-    reply = [c for c in telegram.calls if isinstance(c, methods.SendMessage) and c.chat_id == CHANNEL][-1]
-    assert reply.reply_parameters.message_id == item.message_id
-    assert item.stage is None and item.results_message_id
+    reply = [c for c in telegram.calls if isinstance(c, methods.SendPhoto) and c.chat_id == CHANNEL][-1]
+    assert reply.reply_parameters.message_id == item.message_id and reply.photo.data[:2] == b"\xff\xd8"  # картинка
+    assert item.stage is None and item.results_message_id and item.results_photo
     for user in range(1, 6):
         assert ("Ты победил" in telegram.sent(user)[0]) == (user in winners)
     assert await gw.finish_now(bot, giveaway) is None  # второй раз не подводим

@@ -24,7 +24,7 @@ from bot.handlers import get_routers
 from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
 from bot.services.alerts import setup_alerts
-from bot.services.giveaway_post import counter_updater
+from bot.services.giveaway_post import counter_updater, results_updater
 from bot.services.scheduler import (
     close_background,
     restore_jobs,
@@ -142,6 +142,7 @@ async def main() -> None:
         scheduler.shutdown(wait=False)
         await close_background()
         await counter_updater.close()
+        await results_updater.close()
         if alerts:
             await alerts.aclose()
         await bot.session.close()

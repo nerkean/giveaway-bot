@@ -3,7 +3,9 @@
 По умолчанию база — временный SQLite. Чтобы проверить на PostgreSQL: TEST_DATABASE_URL=postgresql://…
 (тесты полностью очищают эту базу, поэтому рабочую не указывайте).
 """
+import asyncio
 import datetime as dt
+import functools
 import hashlib
 import hmac
 import itertools
@@ -34,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import aiohttp
 import pytest
 import pytest_asyncio
-from aiogram import Bot, methods
+from aiogram import Bot, Dispatcher, methods
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import (
@@ -43,12 +45,14 @@ from aiogram.exceptions import (
     TelegramNetworkError,
 )
 from aiogram.types import (
+    CallbackQuery,
     Chat,
     ChatMemberLeft,
     ChatMemberMember,
     Message,
     PhotoSize,
     StarTransactions,
+    Update,
     User,
 )
 from aiohttp.test_utils import TestClient, TestServer
@@ -56,7 +60,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from bot.database import crud
 from bot.database.engine import engine, init_db, session_maker
 from bot.database.models import Base
-from bot.services import antifraud, fairness
+from bot.main import create_dispatcher
+from bot.services import antifraud, fairness, giveaway_post
 from bot.services import scheduler as gw_scheduler
 from bot.services.giveaway_flow import publish_giveaway
 from bot.web.server import create_app
@@ -170,6 +175,8 @@ def fresh_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fairness, "fetch_beacon", fake_beacon)
     # Таймеры в тестах не нужны: завершение вызываем сами.
     monkeypatch.setattr("bot.services.giveaway_flow.schedule_finish", lambda *a, **k: None)
+    for place in ("giveaway_flow", "planner", "scheduler"):
+        monkeypatch.setattr(f"bot.services.{place}.schedule_publish", lambda *a, **k: None)
 
 
 @pytest.fixture
@@ -195,8 +202,36 @@ async def giveaway(bot: Bot) -> int:
     return await make_giveaway(bot)
 
 
-async def make_giveaway(bot: Bot, *, people: int = 5, winners: int = 1, protection: str = "standard") -> int:
-    """Опубликованный розыгрыш OWNER в канале CHANNEL с участниками 1…people."""
+@functools.lru_cache
+def dispatcher() -> Dispatcher:
+    """Один на все тесты: роутеры aiogram подключаются к диспетчеру один раз за процесс."""
+    return create_dispatcher()
+
+
+async def press(bot: Bot, data: str, user: int, chat: int | None = None) -> None:
+    """Нажатие кнопки под сообщением бота (chat — если оно в канале)."""
+    who = User(id=user, is_bot=False, first_name="u", username=f"u{user}", language_code="ru")
+    place = Chat(id=chat or user, type="channel" if chat else "private")
+    message = Message(message_id=5, date=dt.datetime.now(dt.UTC), chat=place, text="…")
+    query = CallbackQuery(id="1", from_user=who, chat_instance="x", data=data, message=message)
+    await dispatcher().feed_update(bot, Update(update_id=1, callback_query=query))
+
+
+async def drain() -> None:
+    """Дожидается фоновой работы: личных сообщений и правок."""
+    while tasks := [*gw_scheduler._tasks, *giveaway_post.results_updater.tasks, *giveaway_post.counter_updater.tasks]:
+        await asyncio.gather(*tasks)
+
+
+async def edit(giveaway_id: int, **values: Any) -> None:
+    async with session_maker() as session:
+        await crud.update_giveaway(session, giveaway_id, **values)
+
+
+async def make_giveaway(
+    bot: Bot, *, people: int = 5, winners: int = 1, protection: str = "standard", **values: Any
+) -> int:
+    """Опубликованный розыгрыш OWNER в канале CHANNEL с участниками 1…people. values — прямо в запись."""
     async with session_maker() as session:
         await crud.upsert_user(session, OWNER, "owner", "O")
         await crud.upsert_channel(session, OWNER, CHANNEL, "Канал", "testch")
@@ -206,4 +241,6 @@ async def make_giveaway(bot: Bot, *, people: int = 5, winners: int = 1, protecti
         )
         for user_id in range(1, people + 1):
             await crud.add_participant(session, item.id, user_id, f"u{user_id}")
+    if values:
+        await edit(item.id, **values)
     return item.id

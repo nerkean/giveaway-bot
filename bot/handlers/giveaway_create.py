@@ -49,6 +49,7 @@ from bot.services.giveaway_post import (
     post_limit,
     render_post,
     resolve_channel_refs,
+    send_rich,
 )
 from bot.utils import mascot
 from bot.utils.telegram import (
@@ -63,6 +64,7 @@ from bot.utils.time import (
     fmt_dt,
     parse_user_datetime,
     utcnow,
+    zone,
 )
 
 logger = logging.getLogger(__name__)
@@ -273,17 +275,17 @@ async def cb_required_done(callback: CallbackQuery, state: FSMContext, lang: str
 
 
 @router.message(CreateGiveaway.entering_winners)
-async def on_winners_count(message: Message, state: FSMContext, lang: str) -> None:
+async def on_winners_count(message: Message, state: FSMContext, session: AsyncSession, lang: str) -> None:
     raw = (message.text or "").strip()
     if not raw.isdigit() or not 1 <= int(raw) <= settings.max_winners:
         await message.answer(t(lang, "create.winners_invalid", max=settings.max_winners), reply_markup=cancel_create_kb(lang))
         return
     await state.update_data(winners_count=int(raw))
     await state.set_state(CreateGiveaway.entering_end)
+    tz = await crud.user_tz(session, message.chat.id)
+    example = (utcnow() + timedelta(days=1)).astimezone(zone(tz)).strftime(DATETIME_INPUT_FORMAT)
     await message.answer(
-        t(lang, "create.step5", example=(utcnow() + timedelta(days=1)).strftime(DATETIME_INPUT_FORMAT), now=fmt_dt(utcnow())),
-        reply_markup=end_time_kb(lang),
-    )
+        t(lang, "create.step5", example=example, now=fmt_dt(utcnow(), tz, lang)), reply_markup=end_time_kb(lang))
 
 
 # ---------------------------------------------------------------- step 5: end time
@@ -302,13 +304,14 @@ async def cb_end_quick(
 async def on_end_text(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     if message.from_user is None:
         return
-    end_at = parse_user_datetime(message.text or "")
+    tz = await crud.user_tz(session, message.from_user.id)
+    end_at = parse_user_datetime(message.text or "", tz)
     if end_at is None:
         await message.answer(t(lang, "create.date_invalid"), reply_markup=end_time_kb(lang))
         return
     now = utcnow()
     if end_at < now + MIN_DURATION:
-        await message.answer(t(lang, "create.date_past", now=fmt_dt(now)), reply_markup=end_time_kb(lang))
+        await message.answer(t(lang, "create.date_past", now=fmt_dt(now, tz, lang)), reply_markup=end_time_kb(lang))
         return
     if end_at > now + MAX_DURATION:
         await message.answer(t(lang, "create.date_too_far"), reply_markup=end_time_kb(lang))
@@ -386,7 +389,9 @@ async def cb_webapp_no_photo(
 # ---------------------------------------------------------------- step 6: preview & publish
 
 
-def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_signature: bool, lang: str) -> Giveaway:
+def _draft_giveaway(
+    data: dict, owner_tg_id: int, required: list[int], with_signature: bool, lang: str, tz: str
+) -> Giveaway:
     """Временный (не сохранённый) объект — только для рендера предпросмотра."""
     return Giveaway(
         id=0,
@@ -400,6 +405,7 @@ def _draft_giveaway(data: dict, owner_tg_id: int, required: list[int], with_sign
         required_channels=required,
         with_signature=with_signature,
         lang=lang,
+        tz=tz,
     )
 
 
@@ -417,7 +423,8 @@ async def _show_preview(
         await bot.send_message(user.id, t(lang, "create.channels_gone"), reply_markup=back_to_menu_kb(lang))
         return
 
-    draft = _draft_giveaway(data, user.id, required, with_signature, lang)
+    tz = await crud.user_tz(session, user.id)
+    draft = _draft_giveaway(data, user.id, required, with_signature, lang, tz)
     refs = await resolve_channel_refs(bot, session, user.id, required)
     text = render_post(draft, refs, (await bot.me()).username or "")
 
@@ -427,10 +434,7 @@ async def _show_preview(
         return
 
     await state.set_state(CreateGiveaway.confirming)
-    if draft.photo_file_id:
-        await bot.send_photo(user.id, draft.photo_file_id, caption=text, reply_markup=preview_post_kb(lang))
-    else:
-        await bot.send_message(user.id, text, reply_markup=preview_post_kb(lang))
+    await send_rich(bot, user.id, text, photo=draft.photo_file_id, markup=preview_post_kb(lang))
 
     await bot.send_message(
         user.id,
@@ -439,7 +443,7 @@ async def _show_preview(
             channel=html.escape(data["channel_title"]),
             required=", ".join(html.escape(r.title) for r in refs),
             winners=draft.winners_count,
-            end=fmt_dt(draft.end_at),
+            end=fmt_dt(draft.end_at, tz, lang),
         ),
         reply_markup=confirm_publish_kb(lang),
     )
@@ -475,6 +479,6 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
     await callback.answer(t(lang, "create.published_toast"))
     await edit_or_send(
         callback,
-        t(lang, "create.published", id=giveaway.id, link=link, end=fmt_dt(giveaway.end_at)),
+        t(lang, "create.published", id=giveaway.id, link=link, end=fmt_dt(giveaway.end_at, giveaway.tz, lang)),
         manage_link_kb(lang, giveaway.id),
     )

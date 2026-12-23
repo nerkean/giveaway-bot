@@ -16,11 +16,10 @@ from aiogram.types import (
     User,
 )
 from aiohttp.test_utils import TestClient, TestServer
-from conftest import CHANNEL, OWNER, TOKEN
+from conftest import CHANNEL, OWNER, TOKEN, dispatcher
 
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.main import create_dispatcher
 from bot.services import billing
 from bot.services.alerts import MAX_PER_HOUR, setup_alerts
 from bot.services.antifraud import giveaway_code
@@ -42,8 +41,7 @@ def press(user_id, data, chat_id=None):
 
 
 async def test_chat(bot, telegram, giveaway):
-    # Роутеры aiogram подключаются к диспетчеру один раз за процесс, поэтому сценарии чата — в одном тесте.
-    dp = create_dispatcher()
+    dp = dispatcher()
     await dp.feed_update(bot, Update(update_id=1, message=message(30, "/start")))
     assert "Клякса" in telegram.sent(30)[-1]
 

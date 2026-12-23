@@ -70,6 +70,9 @@ html:has(.goldroom) { background: #0D0A05; }
 .art-tickets i { display: grid; place-items: center; width: 74px; height: 46px; margin-right: -12px; background: var(--gold); color: var(--gold-ink); border: 2px solid var(--surface); border-radius: 11px; font: 400 16px/1 var(--display); -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) 0 0/51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 98%, #000) 100% 0/51% 100% no-repeat; mask: radial-gradient(circle 6px at 0 50%, transparent 98%, #000) 0 0/51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 98%, #000) 100% 0/51% 100% no-repeat; }
 .art-tickets i:nth-child(odd) { transform: rotate(-5deg); } .art-tickets i:nth-child(even) { transform: rotate(4deg) translateY(4px); }
 .art-tickets .paw { width: 25px; height: 25px; }
+.art-days { display: flex; gap: 8px; margin-bottom: 15px; }
+.art-days i { flex: 1; max-width: 74px; overflow: hidden; border: 1.5px solid #E5B650; border-radius: 12px 11px 13px 12px; font-style: normal; text-align: center; } .art-days i:nth-child(even) { transform: rotate(2.5deg) translateY(2px); } .art-days i:nth-child(odd) { transform: rotate(-2deg); }
+.art-days b { display: block; padding: 3px 0 4px; background: var(--gold); color: var(--gold-ink); font: 400 13px/1.2 var(--display); } .art-days span { display: grid; place-items: center; height: 32px; font: 400 14px/1 var(--display); color: #EBC468; } .art-days .paw { width: 19px; height: 19px; opacity: .55; }
 .art-pills { display: grid; gap: 5px; height: 42px; margin-bottom: 12px; align-content: center; }
 .art-pills i { height: 10px; border-radius: 5px; background: #3B8BE0; } .art-pills i:nth-child(2) { width: 82%; background: #2FA84F; } .art-pills i:nth-child(3) { width: 64%; background: #D8473D; }
 .art-inf { height: 42px; margin-bottom: 0; font: 400 46px/.7 var(--display); color: #E5B650; }
@@ -100,13 +103,12 @@ html:has(.goldroom) { background: #0D0A05; }
 .gold-opts { position: relative; margin: 0 0 24px; padding: 26px 16px 18px; border: 1.5px solid var(--gold-solid); border-radius: 24px 21px 25px 22px; background: var(--surface); overflow: hidden; }
 .gold-opts > .drips { position: absolute; left: -4px; right: -4px; top: -2px; height: 30px; } .gold-opts > .drips path { fill: url(#kl-gold-box); }
 .gold-opts h2 { margin: 12px 0 14px; font-size: 18px; }
-.opt { display: block; margin-bottom: 16px; } .opt > span { display: block; margin-bottom: 7px; font-size: 14px; color: var(--muted); }
 .dots { display: flex; gap: 12px; } .dots button { width: 44px; height: 44px; border: 2px solid transparent; border-radius: 53% 47% 46% 54% / 48% 55% 45% 52%; background: #D9D6CE; box-shadow: inset 0 0 0 4px var(--surface); transition: border-color .2s; } .dots [aria-checked="true"] { border-color: var(--ink); }
 .dots .dot-primary { background: #3B8BE0; } .dots .dot-success { background: #2FA84F; } .dots .dot-danger { background: #D8473D; }
 .chip:disabled { opacity: .35; }
 .gold-opts .switch { border-color: var(--line-strong); } .gold-opts .switch[aria-checked="true"] i { background: var(--gold-solid); border-color: var(--gold-solid); color: #fff; }
 .post-btn[data-style="primary"] { background: #3B8BE0; } .post-btn[data-style="success"] { background: #2FA84F; } .post-btn[data-style="danger"] { background: #D8473D; } .post-btn:not([data-style=""])[data-style] { border-color: transparent; color: #fff; }
-.ticket.golden { border: 2px solid var(--gold-solid); } .ticket.golden .ticket-stub { border-top-color: var(--gold-solid); } .ticket.golden .stamp { color: #B57C1F; opacity: .5; } .ticket.golden.won { background: var(--gold); color: var(--gold-ink); }
+.ticket.golden { border: 2px solid var(--gold-solid); } .ticket.golden .ticket-stub { border-top-color: var(--gold-solid); } .ticket.golden .stamp { color: #B57C1F; opacity: .5; }
 .ticket.golden.fresh .stamp { animation-name: stamp-gold; }
 @keyframes stamp-gold { 0% { opacity: 0; transform: rotate(-14deg) scale(3); } 14%, 60% { opacity: 1; transform: rotate(18deg); } 100% { opacity: .5; transform: rotate(18deg); } }
 .scene-kick .tag { flex: none; }
