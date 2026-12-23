@@ -80,6 +80,9 @@ class User(Base):
     # Подписка оплачена, но продлеваться не будет.
     renewal_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
+    # Показали ли туториал при первом открытии приложения.
+    tour_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
     @property
     def has_active_premium(self) -> bool:
         if not self.is_premium:

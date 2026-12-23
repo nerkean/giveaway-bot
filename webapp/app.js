@@ -45,6 +45,7 @@
       ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
       me_free: "Бесплатный тариф", me_pm: "Premium", me_pm_t: "Больше каналов, без подписи бота и подробный анализ", me_pm_from: (n) => `от ${n} ⭐`, me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_buys: "Premium и покупки", me_total: "Розыгрышей",
       ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
+      me_tour: "Как всё устроено", sounds: "Звуки", sounds_t: "Барабан, печать и мяу",
       more: "Ещё", gw_until: "До итогов", gw_at: (d) => `Итоги ${d}`, gw_was: (d) => `Итоги подведены ${d}`, gw_more_w: (n) => `Ещё ${n}`, gw_nobody: "Пока никого", gw_nobody_t: "Перешли пост друзьям или в другие чаты: первые участники приходят оттуда.", gw_fair_t: "Любой может пересчитать итоги", gw_guard: (x) => `Защита от твинков: ${x}`,
       tpl_title: "Заполнить по шаблону", cr_nochan: "Сначала подключи канал", 
       pm_title: "Premium", pm_say: "Для тех, кому важен результат", pm_say_on: "Premium включён. Мур!", pm_one: "Один розыгрыш", pm_month: "Месяц", pm_month_t: "все розыгрыши, продлевается само",
@@ -170,6 +171,7 @@
       ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
       me_free: "Free plan", me_pm: "Premium", me_pm_t: "More channels, no bot signature and a detailed analysis", me_pm_from: (n) => `from ${n} ⭐`, me_tips: "Klyaksa's tips", me_support: "Contact support", me_buys: "Premium and purchases", me_total: "Giveaways",
       ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
+      me_tour: "How it works", sounds: "Sounds", sounds_t: "The drum, the stamp and a meow",
       more: "More", gw_until: "Ends in", gw_at: (d) => `Results ${d}`, gw_was: (d) => `Finished ${d}`, gw_more_w: (n) => `${n} more`, gw_nobody: "Nobody yet", gw_nobody_t: "Forward the post to friends or other chats: that's where the first participants come from.", gw_fair_t: "Anyone can recalculate the results", gw_guard: (x) => `Alt protection: ${x}`,
       tpl_title: "Fill from a template", cr_nochan: "Connect a channel first", 
       pm_title: "Premium", pm_say: "For those who care about results", pm_say_on: "Premium is on. Purr!", pm_one: "One giveaway", pm_month: "A month", pm_month_t: "all giveaways, renews by itself",
@@ -299,9 +301,40 @@
   // ---------------------------------------------------------------- мелкие помощники
   const haptic = (type) => { try {
     if (type === "select") tg.HapticFeedback.selectionChanged();
+    else if (type === "heavy" || type === "soft") tg.HapticFeedback.impactOccurred(type);
     else if (type) tg.HapticFeedback.notificationOccurred(type);
     else tg.HapticFeedback.impactOccurred("light");
   } catch (e) {} };
+  // Звуки (CC0, см. sounds/SOURCES.md) выключены, пока человек сам их не включит в туториале, профиле или барабане.
+  const sound = {
+    on: false, ctx: null, buffers: {},
+    init() {
+      try { this.on = localStorage.getItem("kl_sound") === "1"; } catch (e) {}
+      // Браузер разрешает звук только после касания, поэтому готовим его при первом же.
+      document.addEventListener("pointerdown", () => { if (this.on) this.arm(); }, { passive: true });
+    },
+    set(on) { this.on = on; try { localStorage.setItem("kl_sound", on ? "1" : "0"); } catch (e) {} if (on) this.arm(); },
+    arm() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!this.ctx) {
+        this.ctx = new Ctx();
+        for (const [name, file] of [["tick", "tick.wav"], ["thud", "thud.wav"], ["meow", "meow.mp3"]]) {
+          fetch(`sounds/${file}`).then((res) => res.arrayBuffer()).then((data) => new Promise((ok, no) => this.ctx.decodeAudioData(data, ok, no)))
+            .then((buffer) => { this.buffers[name] = buffer; }).catch(() => {}); // без звука приложение работает как обычно
+        }
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    },
+    play(name, volume = 0.5, rate = 1) {
+      if (!this.on || !this.ctx || !this.buffers[name]) return;
+      const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      source.buffer = this.buffers[name]; source.playbackRate.value = rate; gain.gain.value = volume;
+      source.connect(gain).connect(this.ctx.destination); source.start();
+    },
+  };
+  sound.init();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; // эффекты отключены в телефоне
   let toastTimer;
   function toast(text) {
     let el = $(".toast");
@@ -390,6 +423,8 @@
     doc: svgIcon('<path d="M7 3.5h7l4 4v13H7v-17ZM14 3.5v4h4M10 12.5h5M10 16h5"/>'),
     chat: svgIcon('<path d="M4 5.5h16v11h-9l-4.5 4v-4H4v-11Z"/>'),
     trash: svgIcon('<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.400L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/>'),
+    sound: svgIcon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4H4ZM16 9a4.5 4.5 0 0 1 0 6M18.7 6.5a8 8 0 0 1 0 11"/>'),
+    mute: svgIcon('<path d="M4 9.5v5h3.5l5 4v-13l-5 4H4ZM16.5 9.5l5 5M21.5 9.5l-5 5"/>'),
     bulb: svgIcon('<path d="M9 17.5c0-2.5-3-3.800-3-7.5a6 6 0 0 1 12 0c0 3.700-3 5-3 7.5H9ZM10 20.5h4"/>'),
     shield: svgIcon('<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.50 7-10V6l-7-3ZM9 12l2.2 2.2L15.5 10"/>'),
     bell: svgIcon('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 21h4"/>'),
@@ -469,6 +504,14 @@
     disc.setAttribute("role", "img"); disc.setAttribute("aria-label", L.brand);
     disc.innerHTML = Object.entries(window.KLYAKSA || {}).map(([m, svg]) => `<div class="pose" data-mood="${m}">${svg}</div>`).join("");
     let current = null;
+    // Долго ничего не происходит — засыпает; любое касание будит.
+    if (!calm) {
+      let sleepTimer;
+      const wake = () => { disc.classList.remove("asleep"); clearTimeout(sleepTimer); sleepTimer = setTimeout(() => { if (current === "hero") disc.classList.add("asleep"); }, 25000); };
+      disc.insertAdjacentHTML("beforeend", '<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>');
+      document.addEventListener("pointerdown", wake, { passive: true }); wake();
+      onLeave(() => { clearTimeout(sleepTimer); document.removeEventListener("pointerdown", wake); });
+    }
     // Нажатие — совет: Клякса говорит его вместо обычной фразы.
     disc.tips = (sayEl) => {
       let no = Math.floor(Date.now() / 864e5), timerId;
@@ -498,6 +541,64 @@
       if (sayEl && text !== undefined) disc.speak(sayEl, text);
     };
     return disc;
+  }
+
+  // ---------------------------------------------------------------- эффекты
+  // Лента имён. Крутится ровно, пока не известен победитель; land(имя) плавно тормозит на нём.
+  // Каждое промелькнувшее имя — щелчок, а на торможении ещё и лёгкая вибрация.
+  function spinReel(el, names, speed = 13) {
+    const ROW = 38, SLOW = 2.4, started = performance.now();
+    let frame = 0, stopped = false;
+    if (calm || names.length < 2) {
+      return { stop() {}, async land(name) { await new Promise((done) => setTimeout(done, calm ? 0 : 900)); el.innerHTML = `<b>${esc(name)}</b>`; } };
+    }
+    let list = [...names].sort(() => Math.random() - 0.5), base = 0, last = -1, ease = null;
+    const show = (pos) => { // видно только соседние строки: длинная лента не нужна
+      const top = Math.floor(pos);
+      if (top !== last) {
+        last = top;
+        el.innerHTML = [top - 1, top, top + 1, top + 2].map((k) => `<b>${esc(list[((k % list.length) + list.length) % list.length])}</b>`).join("");
+        const slow = ease ? Math.min(1, (performance.now() - ease.at) / ease.ms) : 0;
+        sound.play("tick", ease ? 0.28 + slow * 0.3 : 0.16, 1.15 - slow * 0.3);
+        if (ease) haptic("soft");
+      }
+      el.style.transform = `translateY(${-(pos - top + 1) * ROW}px)`;
+    };
+    const run = (now) => {
+      if (stopped) return;
+      if (!ease) show(base = (now - started) / 1000 * speed);
+      else {
+        const t = Math.min(1, (now - ease.at) / ease.ms);
+        show(ease.from + ease.rows * (1 - Math.pow(1 - t, SLOW)));
+        if (t === 1) { ease.done(); return; }
+      }
+      frame = requestAnimationFrame(run);
+    };
+    frame = requestAnimationFrame(run);
+    return {
+      stop() { stopped = true; cancelAnimationFrame(frame); if (ease) ease.done(); },
+      async land(name) {
+        await new Promise((done) => setTimeout(done, Math.max(0, 1300 - (performance.now() - started))));
+        if (stopped) return;
+        const rows = 13, from = Math.floor(base), next = [];
+        for (let k = 0; k <= rows + 2; k++) next.push(list[(from + k) % list.length]);
+        next[rows] = name; // соседи победителя — случайные участники, а не он сам
+        if (next[rows - 1] === name) next[rows - 1] = names.find((n) => n !== name);
+        if (next[rows + 1] === name) next[rows + 1] = names.find((n) => n !== name);
+        const shift = base - from; list = next; last = -1;
+        // Торможение начинается со скоростью SLOW·rows/ms: подбираем время, чтобы не было рывка.
+        await new Promise((done) => { ease = { at: performance.now(), ms: SLOW * (rows - shift) / speed * 1000, from: shift, rows: rows - shift, done }; });
+        if (stopped) return;
+        el.innerHTML = `<b></b><b>${esc(name)}</b>`; el.style.transform = `translateY(${-ROW}px)`; // остаётся один победитель
+      },
+    };
+  }
+  // Чернильный взрыв: клякса разрастается и заливает экран.
+  function inkBurst(box) {
+    box.classList.add("won");
+    if (calm) return;
+    const el = document.createElement("div"); el.className = "burst"; el.innerHTML = decor("splat");
+    box.prepend(el); setTimeout(() => box.classList.add("flooded"), 420);
   }
 
   // ---------------------------------------------------------------- роутер
@@ -542,7 +643,8 @@
     if (j) { if (tg && tg.BackButton && trail.length < 2) tg.BackButton.hide(); return pageJoin(j[1]); }
     const g = path.match(/^g\/(\d+)$/);
     if (g) return pageGiveaway(Number(g[1]), params.get("new") === "1");
-    return pageHome();
+    pageHome();
+    if (API.me.tour) startTour(); // первое знакомство; тех, кто пришёл участвовать по ссылке, не задерживаем
   }
   window.addEventListener("hashchange", route);
   function mount(html) {
@@ -661,8 +763,10 @@
     const page = mount(`<div class="who"><div class="avatar big fill">${initial(name)}</div><div><h1>${esc(name)}</h1><span>${esc(API.me.premium ? L.pm_say_on : L.me_free)}</span></div></div>
       <a class="ink promo" href="#/premium">${decor("splat2")}<b>${esc(L.me_pm)}</b><span>${esc(L.me_pm_t)}</span><i class="btn paper sm">${esc(API.me.premium ? L.me_buys : L.me_pm_from(API.me.prices.post))}</i></a>
       <div class="facts" id="facts"><div><b>·</b><span>${esc(L.me_total)}</span></div><div><b>·</b><span>${esc(L.people_total)}</span></div><div><b>·</b><span>${esc(L.channels)}</span></div></div>
-      <div class="menu card" id="menu"></div>${paws}`);
-    const menu = [[ICON.bulb, L.me_tips, showTips],
+      <div class="menu card" id="menu"></div>
+      <button type="button" class="card switch" id="sound" role="switch" aria-checked="${sound.on}">${ICON.sound}<span>${esc(L.sounds)}<small>${esc(L.sounds_t)}</small></span><i></i></button>${paws}`);
+    $("#sound", page).addEventListener("click", (e) => { sound.set(!sound.on); haptic("select"); e.currentTarget.setAttribute("aria-checked", sound.on); if (sound.on) setTimeout(() => sound.play("meow", 0.5), 250); });
+    const menu = [[ICON.cat, L.me_tour, () => startTour()], [ICON.bulb, L.me_tips, showTips],
       ...(API.me.support ? [[ICON.chat, L.me_support, contact]] : []),
       [ICON.lock, L.data_link, () => openPage(new URL("privacy.html", location.href).href)], [ICON.doc, L.pm_terms, () => openPage(new URL("terms.html", location.href).href)],
       [ICON.trash, L.data_del, wipe, true]];
@@ -1255,36 +1359,35 @@
       }
     }
 
-    // Барабан: пока сервер выбирает победителей, крутим имена, потом показываем тех, кого он выбрал.
+    // Барабан: пока сервер выбирает победителей, крутим имена; лента тормозит на том, кого он выбрал.
     function openDrum(names) {
       const box = document.createElement("div"); box.className = "drum"; box.setAttribute("role", "dialog"); box.setAttribute("aria-live", "polite");
-      box.innerHTML = `<div class="drum-cat"></div><p id="drumSay">${esc(L.drum_wait)}</p><div class="drum-win"><span id="drumName">🐾</span></div>
+      const soundIcon = () => (sound.on ? ICON.sound : ICON.mute);
+      box.innerHTML = `<button type="button" class="drum-sound" id="drumSound" aria-label="${esc(L.sounds)}" aria-pressed="${sound.on}">${soundIcon()}</button>
+        <div class="drum-cat"></div><p id="drumSay">${esc(L.drum_wait)}</p><div class="drum-win"><div id="drumName"><b>${decor("paw")}</b></div></div>
         <ol id="drumList" hidden></ol><button type="button" class="btn block" id="drumOk" hidden>${esc(L.drum_ok)}</button>`;
       const cat = klyaksa(); $(".drum-cat", box).appendChild(cat); cat.setMood("check");
       document.body.appendChild(box); hideMain();
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, el = $("#drumName", box), started = Date.now();
-      // Лента: имена дважды подряд, одна непрерывная прокрутка на половину высоты — стык не виден.
-      if (!calm && names.length > 1) {
-        el.className = "reel"; el.style.animationDuration = `${names.length * 0.1}s`;
-        el.innerHTML = names.concat(names, names[0]).map((n) => `<b>${esc(n)}</b>`).join("");
-        el.style.setProperty("--shift", `${names.length * -34}px`);
-      }
-      const close = () => box.remove();
+      const reel = spinReel($("#drumName", box), names);
+      const close = () => { reel.stop(); box.remove(); };
       onLeave(close);
+      $("#drumSound", box).addEventListener("click", (e) => { sound.set(!sound.on); haptic("select"); e.currentTarget.innerHTML = soundIcon(); e.currentTarget.setAttribute("aria-pressed", sound.on); });
       $("#drumOk", box).addEventListener("click", close);
       return {
         close,
         async reveal(winners) {
-          await new Promise((done) => setTimeout(done, calm ? 0 : Math.max(0, 2200 - (Date.now() - started))));
-          el.className = ""; if (calm || names.length > 1) el.textContent = "🐾";
-          haptic(winners.length ? "success" : "warning");
-          cat.setMood(winners.length ? "win" : "sad");
-          $("#drumSay", box).textContent = !winners.length ? L.drum_none : winners.length === 1 ? L.drum_one : L.drum_many;
-          if (winners.length === 1) { el.textContent = winners[0]; box.classList.add("hit"); }
-          else {
+          if (!winners.length) {
+            reel.stop(); haptic("warning"); cat.setMood("sad"); $("#drumSay", box).textContent = L.drum_none; $(".drum-win", box).hidden = true; $("#drumOk", box).hidden = false; return;
+          }
+          await reel.land(winners[0]);
+          if (!box.isConnected) return;
+          inkBurst(box); haptic("success"); sound.play("thud", 0.5); setTimeout(() => sound.play("meow", 0.55), 260);
+          cat.setMood("win");
+          $("#drumSay", box).innerHTML = `${decor("crown")}${esc(winners.length === 1 ? L.drum_one : L.drum_many)}`;
+          if (winners.length > 1) {
             $(".drum-win", box).hidden = true;
-            const list = $("#drumList", box); list.hidden = !winners.length;
-            list.innerHTML = winners.map((w, n) => `<li style="animation-delay:${Math.min(n, 10) * 120}ms">${esc(w)}</li>`).join("");
+            const list = $("#drumList", box); list.hidden = false;
+            list.innerHTML = winners.map((w, n) => `<li style="animation-delay:${300 + Math.min(n, 10) * 120}ms">${esc(w)}</li>`).join("");
           }
           $("#drumOk", box).hidden = false;
         },
@@ -1457,7 +1560,7 @@
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat);
     cat.setMood("check", say, L.j_loading);
     const url = `/api/join/${code}`;
-    let g = null, busy = false, blocked = null, unfolded = false;
+    let g = null, busy = false, blocked = null, unfolded = false, fresh = false;
     const ready = () => g.conditions.every((c) => c.ok);
 
     function draw() {
@@ -1482,7 +1585,7 @@
         ? g.winners.map((w, i) => `<div class="row"><div class="avatar fill">${i + 1}</div><div class="title">${w.username ? "@" + esc(w.username) : "—"}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
       $("#body", page).innerHTML = `
-        <div class="ticket section ${g.joined && g.open ? "in" : ""} ${g.won ? "won" : ""}">${g.won ? decor("splat2") : ""}<div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
+        <div class="ticket section ${g.joined && g.open ? "in" : ""} ${fresh ? "fresh" : ""} ${g.won ? "won" : ""}">${g.won ? decor("splat2") : ""}<div class="ticket-body ${unfolded ? "" : "fold"}" id="tbody">${renderUserHtml(g.text)}</div>
           <button type="button" class="ticket-more" id="unfold" hidden>${esc(L.show_all)}</button>
           <div class="ticket-stub"><div class="facts"><div><b>${g.participants}</b><span>${esc(L.people(g.participants))}</span></div><div><b>${g.winners_count}</b><span>${esc(plural(g.winners_count, L.prize_1, L.prize_2, L.prize_5))}</span></div>
             <div><b>${g.open ? timer(g.end_at) : "—"}</b><span>${esc(g.open ? L.ends_in : L.ended)}</span></div></div>
@@ -1553,7 +1656,8 @@
       try {
         if (g.protected) body.fp = await fingerprint();
         await api("POST", url, body);
-        haptic("success"); await load();
+        fresh = true; await load(); fresh = false;
+        setTimeout(() => { haptic("heavy"); sound.play("thud", 0.7); }, calm ? 0 : 260);
       } catch (e) {
         haptic("error");
         if (e.code === "blocked") { blocked = e.message; draw(); }
@@ -1572,6 +1676,14 @@
     onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
     try { await load(); }
     catch (e) { cat.setMood("sad", say, e.message); $("#body", page).innerHTML = ""; return; }
+    if (g.won) { // праздник — один раз, при первом открытии итогов
+      const key = `kl_won_${code}`; let seen = true;
+      try { seen = !!localStorage.getItem(key); localStorage.setItem(key, "1"); } catch (e) {}
+      if (!seen) {
+        haptic("success"); sound.play("meow", 0.55);
+        if (!calm) { const party = document.createElement("div"); party.className = "party"; party.innerHTML = `${decor("splat")}<b>${esc(L.ls_won)}!</b>`; document.body.appendChild(party); setTimeout(() => party.remove(), 2300); }
+      }
+    }
     tick(page);
   }
 
@@ -1581,6 +1693,26 @@
       <button class="btn block" id="retry">${esc(L.retry)}</button>`);
     const cat = klyaksa(); $("#cat", page).appendChild(cat); cat.setMood("sad", $("#say", page), L.offline_text);
     $("#retry", page).addEventListener("click", boot);
+  }
+
+  // ---------------------------------------------------------------- туториал (tour.js)
+  function startTour() {
+    if (!window.KlyaksaTour) return;
+    const main = [tg && tg.MainButton && tg.MainButton.isVisible, mainHandler, tg && tg.MainButton && tg.MainButton.text];
+    hideMain(); setNav(null);
+    const tour = window.KlyaksaTour.open({
+      lang: LANG, prices: API.me.prices, limit: API.me.limit, calm, sound, haptic, decor, DECOR, ICON, klyaksa, spinReel, inkBurst,
+      navItems: TABS.map(([key, , icon]) => [key, icon, L.nav[key]]),
+      onStep(first) { if (tg && tg.BackButton) first ? tg.BackButton.hide() : tg.BackButton.show(); },
+      onClose(next) {
+        backHandler = null;
+        if (API.me.tour) { API.me.tour = false; api("POST", "/api/me/tour").catch(() => {}); }
+        if (next && location.hash !== next) navigate(next); else route();
+        if (main[0] && !next) setMain(main[2], main[1]);
+      },
+    });
+    backHandler = () => { tour.back(); return true; };
+    onLeave(() => tour.remove());
   }
 
   // ---------------------------------------------------------------- запуск

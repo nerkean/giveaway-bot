@@ -174,12 +174,20 @@ async def me(request: web.Request) -> web.Response:
         "bot": bot_username,
         "signature": not premium,
         "credits": credits,
+        "tour": bool(db_user and not db_user.tour_seen),
         "support": settings.support_contact,
         "prices": {"post": settings.price_post, "sub": settings.price_subscription},
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
     })
+
+
+@routes.post("/api/me/tour")
+async def tour_seen(request: web.Request) -> web.Response:
+    async with session_maker() as session:
+        await crud.mark_tour_seen(session, _user(request).id)
+    return web.json_response({"ok": True})
 
 
 @routes.delete("/api/me")

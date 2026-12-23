@@ -49,6 +49,11 @@ async def upsert_user(
     return user
 
 
+async def mark_tour_seen(session: AsyncSession, tg_id: int) -> None:
+    await session.execute(update(User).where(User.tg_id == tg_id).values(tour_seen=True))
+    await session.commit()
+
+
 async def get_all_user_ids(session: AsyncSession) -> list[int]:
     return list(await session.scalars(select(User.tg_id).order_by(User.id)))
 
