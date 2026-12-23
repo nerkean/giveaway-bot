@@ -1,4 +1,5 @@
 """Викторина на входе, «угадай число» и конкурс с голосованием."""
+import re
 from datetime import timedelta
 
 import pytest
@@ -63,7 +64,8 @@ async def test_forms(bot, api, telegram):
     number = {"md": "number", "tk": {"q": "Сколько?", "lo": 1, "hi": 100, "an": 42}}
     status, created, _ = await api("POST", "/api/giveaways", json=await form(**number, qz=QUIZ[:1], qt=3))
     post = telegram.sent(CHANNEL)[-1]
-    assert status == 201 and "Угадай число от 1 до 100" in post and "Кто я?" in post and "42" not in post
+    assert status == 201 and "Угадай число от 1 до 100" in post and "Кто я?" in post
+    assert "42" not in re.sub(r"<tg-time.*?</tg-time>", "", post)  # ответа в посте нет, а время итогов бывает и 19:42
     detail = (await api("GET", f"/api/giveaways/{created['id']}"))[1]
     assert detail["task"]["answer"] == 42 and "salt" not in detail["task"] and detail["quiz"][0]["a"] == 1
     bad = (
