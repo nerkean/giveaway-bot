@@ -377,7 +377,14 @@
     requestAnimationFrame(() => { bg.classList.add("show"); el.classList.add("show"); });
     const remove = () => { bg.remove(); el.remove(); };
     const close = () => { bg.classList.remove("show"); el.classList.remove("show"); setTimeout(remove, 300); };
-    bg.addEventListener("click", close); onLeave(remove);
+    // Закрыли без кнопки: нажали мимо, потянули вниз или нажали «Назад». Шторка успевает сохранить введённое (событие dismiss).
+    el.dismiss = () => { el.dispatchEvent(new Event("dismiss")); close(); };
+    bg.addEventListener("click", el.dismiss); onLeave(remove);
+    const grab = $(".grab", el); let from = null;
+    grab.addEventListener("pointerdown", (e) => { from = e.clientY; try { grab.setPointerCapture(e.pointerId); } catch (err) {} el.style.transition = "none"; });
+    grab.addEventListener("pointermove", (e) => { if (from !== null) el.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`; });
+    const drop = (e) => { if (from === null) return; const far = e.clientY - from > 70; from = null; el.style.transition = ""; el.style.transform = ""; if (far) el.dismiss(); };
+    grab.addEventListener("pointerup", drop); grab.addEventListener("pointercancel", drop);
     return { el, close };
   }
   // Меню действий: [иконка, название, обработчик, опасное?]
@@ -397,7 +404,7 @@
   const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const DECOR = window.DECOR || {};
   const decor = (name, cls = "") => `<span class="decor ${name} ${cls}" aria-hidden="true">${DECOR[name] || ""}</span>`;
-  const { sound, spinReel, inkBurst, party, inkVars, paintInk } = window.KlyaksaFx({ haptic, esc, decor, calm });
+  const { sound, spinReel, inkBurst, party, inkVars, paintInk, local } = window.KlyaksaFx({ haptic, esc, decor, calm });
   // Фирменный цвет канала («Свои чернила»): те же «золотые» элементы, но в других чернилах.
   const inkOf = (look) => (look && look.ink) || null;
   const dress = (look) => (inkOf(look) ? { cls: "inked", style: `style="${inkVars(look.ink, dark)}"` } : { cls: "", style: "" });
@@ -513,6 +520,8 @@
   let backHandler = null; // экран может перехватить «Назад» (шаги создания)
   let trail = []; // путь по экранам: вкладка начинает его заново
   function goBack() {
+    const sheet = [...document.querySelectorAll(".sheet.show")].pop();
+    if (sheet) { sheet.dismiss(); return; }
     if (backHandler && backHandler()) return;
     location.replace(trail.length > 1 ? trail[trail.length - 2] : "#/");
   }
@@ -1747,7 +1756,7 @@
           ${g.friends ? "" : `<button type="button" id="invite">${ICON.open}<span>${esc(L.j_invite)}</span></button>`}</div>${g.friends ? GOLD.friendsHtml(g) : ""}` : "";
       const showConditions = g.open && !g.joined && !g.removed && !blocked && !(g.quiz && g.quiz.out), done = g.status === "finished" && !g.drawing;
       const tickets = [g.ticket, ...(g.friends ? g.friends.tickets : [])].filter(Boolean);
-      $("#kick", page).innerHTML = `${g.brand && g.brand.logo ? `<img class="logo" src="${esc(STUDIO.local(g.brand.logo))}" alt="">` : g.golden && !(g.brand && g.brand.ink) ? `<i class="tag gilt">${esc(GOLD.G.golden)}</i>` : ""}<span>${esc(g.channel)}</span>`;
+      $("#kick", page).innerHTML = `${g.brand && g.brand.logo ? `<img class="logo" src="${esc(local(g.brand.logo))}" alt="">` : g.golden && !(g.brand && g.brand.ink) ? `<i class="tag gilt">${esc(GOLD.G.golden)}</i>` : ""}<span>${esc(g.channel)}</span>`;
       const winners = done ? `<div class="section">${heading(L.sec_winners_list)}<div class="card">${g.winners.length
         ? g.winners.map((w) => `<div class="row"><div class="avatar fill">${w.place}</div><div class="title">${w.username ? "@" + esc(w.username) : esc(PLAY.P.noname)}${w.prize ? `<small>${esc(w.prize)}</small>` : ""}${PLAY.winnerNote(g, w) ? `<small class="play-note">${esc(PLAY.winnerNote(g, w))}</small>` : ""}</div>${w.me ? `<span class="winner-tag">${esc(L.j_you)}</span>` : w.claimed ? `<span class="meta claimed">${ICON.check}</span>` : ""}</div>`).join("")
         : `<div class="empty">${esc(L.j_nowinners)}</div>`}</div></div>` : "";
@@ -1903,7 +1912,7 @@
 
   // ---------------------------------------------------------------- модули экранов. Набор помощников у всех один
   const kit = {
-    LANG, L, API, api, $, esc, ICON, svgIcon, decor, inkSpot, paws, tg, tgUser, inTelegram, BG, calm, haptic, sound, spinReel, inkBurst, party, paintInk, inkVars, dress, dressPage,
+    LANG, L, API, api, $, esc, ICON, svgIcon, decor, inkSpot, paws, tg, tgUser, inTelegram, BG, calm, haptic, sound, spinReel, inkBurst, party, paintInk, inkVars, local, dress, dressPage,
     look: () => pageLook, inkText: () => (inkOf(pageLook) ? "#FFFFFF" : "#211603"), toast, confirmBox, alertBox, openSheet, openMenu, openTg, openPage, copyText,
     copy: (el) => copyText(el.textContent, AFISHA.A.copied, el), mount, sceneHtml, klyaksa, onLeave, every, timer, tick, setMain, hideMain, mainProgress, navigate, buy, setDigest, heading, fmtShort,
     plural, initial, renderUserHtml, roundMin, preparePhoto, fingerprint, joinUrl: () => joinUrl,

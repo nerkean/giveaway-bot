@@ -61,13 +61,15 @@ window.KlyaksaGames = (x) => {
     const sh = S().sheet(T.num_t, T.num_h, `<label class="opt-field"><span>${esc(T.q)}</span><input class="field" maxlength="200" data-q placeholder="${esc(T.num_ph)}" autocomplete="off" value="${esc(old.q)}"></label>
       <label class="opt-field big-answer"><span>${esc(T.answer)}</span><input class="field" inputmode="numeric" data-an autocomplete="off" placeholder="417" value="${old.an}"></label>
       <div class="two-fields"><label class="opt-field"><span>${esc(T.from)}</span><input class="field" inputmode="numeric" data-lo value="${old.lo}"></label><label class="opt-field"><span>${esc(T.to)}</span><input class="field" inputmode="numeric" data-hi value="${old.hi}"></label></div>
-      <p class="seal-note">${ICON.lock}<span>${esc(T.sealed)}</span></p><p class="hint bad" hidden></p>`, () => {
+      <p class="seal-note">${ICON.lock}<span>${esc(T.sealed)}</span></p><p class="hint bad" hidden></p>`, () => save());
+    const save = (quiet) => {
       const q = $("[data-q]", sh.el).value.trim(), [an, lo, hi] = ["an", "lo", "hi"].map((k) => whole($(`[data-${k}]`, sh.el)));
       const bad = !q ? T.q_bad : [an, lo, hi].includes(null) || an < lo || an > hi || hi - lo < 2 || Math.max(Math.abs(lo), Math.abs(hi)) > 1e9 ? T.num_bad : "";
       const box = $(".bad", sh.el); box.textContent = bad; box.hidden = !bad;
-      if (bad) { x.haptic("error"); return false; }
+      if (bad) { if (!quiet) x.haptic("error"); return false; }
       state.mode = "number"; state.task = { q, lo, hi, an }; done(); return true;
-    });
+    };
+    sh.el.addEventListener("dismiss", () => save(true));
     // Ответ больше диапазона — расширяем его сами: 1 500 → до 2 000.
     $("[data-an]", sh.el).addEventListener("change", (e) => { const v = whole(e.target), hi = $("[data-hi]", sh.el); if (v !== null && v >= (whole(hi) || 0)) { const step = 10 ** Math.max(1, String(Math.abs(v)).length - 1); hi.value = Math.ceil((v * 1.2) / step) * step; } });
   }
@@ -75,11 +77,13 @@ window.KlyaksaGames = (x) => {
     const old = state.mode === "contest" && state.task || { q: "" };
     const sh = S().sheet(T.con_t, T.con_h, `<label class="opt-field"><span>${esc(T.con_q)}</span><textarea class="field" rows="2" maxlength="200" data-q placeholder="${esc(T.con_ph)}">${esc(old.q)}</textarea></label>
       <div class="chips">${T.ideas.map((t) => `<button type="button" class="chip" data-idea>${esc(t)}</button>`).join("")}</div>
-      <ul class="rules">${T.con_rules.map((t) => `<li>${decor("paw")}<span>${esc(t)}</span></li>`).join("")}</ul><p class="hint bad" hidden>${esc(T.q_bad)}</p>`, () => {
+      <ul class="rules">${T.con_rules.map((t) => `<li>${decor("paw")}<span>${esc(t)}</span></li>`).join("")}</ul><p class="hint bad" hidden>${esc(T.q_bad)}</p>`, () => save());
+    const save = (quiet) => {
       const q = $("[data-q]", sh.el).value.replace(/\s+/g, " ").trim(); $(".bad", sh.el).hidden = !!q;
-      if (!q) { x.haptic("error"); return false; }
+      if (!q) { if (!quiet) x.haptic("error"); return false; }
       state.mode = "contest"; state.task = { q }; done(); return true;
-    });
+    };
+    sh.el.addEventListener("dismiss", () => save(true));
     sh.el.querySelectorAll("[data-idea]").forEach((b) => b.addEventListener("click", () => { $("[data-q]", sh.el).value = b.textContent; x.haptic("select"); }));
   }
 
@@ -89,13 +93,15 @@ window.KlyaksaGames = (x) => {
     const list = state.quiz.length ? state.quiz.map((q) => ({ ...q, o: [...q.o] })) : [blank()];
     let now = 0, tries = state.tries;
     const isFull = (q) => { const o = q.o.map((v) => v.trim()).filter(Boolean); return q.q.trim() && o.length >= 2 && q.a >= 0 && (q.o[q.a] || "").trim() && new Set(o.map((v) => v.toLowerCase())).size === o.length; };
-    const sh = S().sheet(T.quiz, T.quiz_h, `<div data-body></div><p class="hint bad" hidden>${esc(T.quiz_bad)}</p>${state.quiz.length ? `<button type="button" class="quiet danger" data-off>${esc(T.quiz_off)}</button>` : ""}`, () => {
-      const bad = list.findIndex((q) => !isFull(q)); $(".bad", sh.el).hidden = bad < 0;
-      if (bad >= 0) { now = bad; draw(); x.haptic("error"); return false; }
+    const sh = S().sheet(T.quiz, T.quiz_h, `<div data-body></div><p class="hint bad" hidden>${esc(T.quiz_bad)}</p>${state.quiz.length ? `<button type="button" class="quiet danger" data-off>${esc(T.quiz_off)}</button>` : ""}`, () => save());
+    const save = (quiet) => {
+      const bad = list.findIndex((q) => !isFull(q)); if (bad >= 0 && quiet) return false;
+      $(".bad", sh.el).hidden = bad < 0; if (bad >= 0) { now = bad; draw(); x.haptic("error"); return false; }
       // пустые варианты выбрасываем, номер верного сдвигается вместе с ними
       state.quiz = list.map((q) => { const right = q.o[q.a].trim(), o = q.o.map((v) => v.trim()).filter(Boolean); return { q: q.q.trim(), o, a: o.indexOf(right) }; });
       state.tries = tries; changed(); return true;
-    });
+    };
+    sh.el.addEventListener("dismiss", () => save(true));
     const off = $("[data-off]", sh.el); if (off) off.addEventListener("click", () => { state.quiz = []; x.haptic("warning"); changed(); sh.close(); });
     function draw() {
       const q = list[now], box = $("[data-body]", sh.el);
@@ -122,7 +128,8 @@ window.KlyaksaGames = (x) => {
   function instantSheet(go, changed) {
     const now = { codes: [...(go.in ? go.in.codes : [])], odds: go.in ? go.in.odds : 10 };
     const sh = S().sheet(T.instant, T.ins_h, `<label class="opt-field"><span>${esc(T.ins_codes)}</span><textarea class="field codes" rows="5" spellcheck="false" autocapitalize="off" placeholder="${esc(T.ins_ph)}">${esc(now.codes.join("\n"))}</textarea></label>
-      <div class="opt-field"><span>${esc(T.ins_odds)}</span>${S().chips("odds", Object.fromEntries(ODDS.map((v) => [v, T.odds(v)])), now.odds)}</div><p class="hint" data-mean></p>`, () => { go.in = now.codes.length ? now : null; changed(); return true; });
+      <div class="opt-field"><span>${esc(T.ins_odds)}</span>${S().chips("odds", Object.fromEntries(ODDS.map((v) => [v, T.odds(v)])), now.odds)}</div><p class="hint" data-mean></p>`, () => save());
+    const save = () => { go.in = now.codes.length ? now : null; changed(); return true; }; sh.el.addEventListener("dismiss", save);
     const area = $("textarea", sh.el), mean = $("[data-mean]", sh.el);
     const count = () => { now.codes = S().codeList(area.value).slice(0, 300); mean.hidden = !now.codes.length; mean.textContent = T.ins_mean(now.codes.length, num(now.codes.length * now.odds)); area.style.height = "auto"; area.style.height = Math.max(120, area.scrollHeight + 2) + "px"; };
     area.addEventListener("input", count); S().bindChips(sh.el, "odds", (v) => { now.odds = Number(v); count(); }); count();

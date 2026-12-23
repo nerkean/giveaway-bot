@@ -122,5 +122,8 @@ window.KlyaksaFx = (x) => {
     ctx.globalAlpha = 1;
   }
 
-  return { sound, spinReel, inkBurst, party, mix, shades, inkVars, paintInk };
+  // Картинки со своего же сервера берём по короткому адресу: так они откроются и за ngrok, и на своём домене.
+  const local = (url) => { try { const u = new URL(url, location.href); return /^https?:$/.test(u.protocol) ? u.pathname : url; } catch (e) { return url; } };
+
+  return { sound, spinReel, inkBurst, party, mix, shades, inkVars, paintInk, local };
 };

@@ -35,7 +35,7 @@ window.KlyaksaAfisha = (x) => {
 
   // ---------------------------------------------------------------- плакат
   const poster = (g, i = 1) => { const ink = x.dress(g.brand), logo = g.brand && g.brand.logo; return `<a class="poster ${g.golden ? "golden" : i % 3 === 0 ? "dark" : ""} ${ink.cls}" ${ink.style} href="#/j/${esc(g.code)}">${decor("splat2")}
-      <span class="poster-chan">${logo ? `<img class="logo" src="${esc(x.STUDIO.local(logo))}" alt="">` : `<i class="avatar fill">${x.initial(g.channel)}</i>`}<b>${esc(g.channel)}</b>${g.mode && g.mode !== "random" ? `<i class="tag play">${esc(x.GAMES.T.modes[g.mode][0])}</i>` : g.golden && !ink.cls ? `<i class="tag">${esc(A.golden)}</i>` : ""}</span>
+      <span class="poster-chan">${logo ? `<img class="logo" src="${esc(x.local(logo))}" alt="">` : `<i class="avatar fill">${x.initial(g.channel)}</i>`}<b>${esc(g.channel)}</b>${g.mode && g.mode !== "random" ? `<i class="tag play">${esc(x.GAMES.T.modes[g.mode][0])}</i>` : g.golden && !ink.cls ? `<i class="tag">${esc(A.golden)}</i>` : ""}</span>
       <span class="poster-title">${esc(g.title) || "—"}</span>
       ${g.trust ? `<span class="poster-trust">${trustMark(g.trust)}<span>${esc(trustText(g.trust))}</span></span>` : ""}
       <span class="poster-foot"><span>${g.joined ? `${ICON.check}${esc(A.joined)}` : `<b>${g.participants}</b> ${esc(x.L.people(g.participants))}`}</span><span>${ICON.clock}${x.timer(g.end_at)}</span></span></a>`; };
@@ -90,8 +90,7 @@ window.KlyaksaAfisha = (x) => {
   }
 
   // ---------------------------------------------------------------- картинка с итогами
-  const local = (card) => { try { return new URL(card).pathname; } catch (e) { return card; } }; // показываем со своего же сервера
-  const pictureHtml = (card) => `<div class="picture section"><img src="${esc(local(card))}/post.jpg" alt="${esc(x.L.pic_text(""))}" loading="lazy" onerror="this.closest('.picture').hidden=true"><div class="pair"><button type="button" id="toStory">${ICON.story}<span>${esc(x.L.pic_story)}</span></button><button type="button" id="toChat">${ICON.send}<span>${esc(x.L.pic_chat)}</span></button></div></div>`;
+  const pictureHtml = (card) => `<div class="picture section"><img src="${esc(x.local(card))}/post.jpg" alt="${esc(x.L.pic_text(""))}" loading="lazy" onerror="this.closest('.picture').hidden=true"><div class="pair"><button type="button" id="toStory">${ICON.story}<span>${esc(x.L.pic_story)}</span></button><button type="button" id="toChat">${ICON.send}<span>${esc(x.L.pic_chat)}</span></button></div></div>`;
   function toStory(card, text) {
     x.haptic();
     const { tg } = x;

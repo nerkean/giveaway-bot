@@ -166,7 +166,7 @@ window.KlyaksaLive = (x) => {
     function dress() {
       const look = d.brand, chan = $(".stage-chan"); stage.classList.toggle("golden", d.golden); stage.classList.toggle("inked", !!(look && look.ink));
       if (look && look.ink) stage.style.cssText = fx.inkVars(look.ink, true);
-      chan.innerHTML = `${look && look.logo ? `<img src="${esc(new URL(look.logo, location.href).pathname)}" alt="">` : `<i>${esc((d.channel || "?").trim().charAt(0).toUpperCase())}</i>`}<b>${esc(d.channel)}</b>`;
+      chan.innerHTML = `${look && look.logo ? `<img src="${esc(fx.local(look.logo))}" alt="">` : `<i>${esc((d.channel || "?").trim().charAt(0).toUpperCase())}</i>`}<b>${esc(d.channel)}</b>`;
       const crowd = $(".stage-crowd"); // имена зрителей плывут за сценой
       if (!crowd.innerHTML && d.names.length > 5) { const half = Math.ceil(d.names.length / 2), line = (list) => { const row = Array.from({ length: Math.ceil(14 / list.length) }, () => list).flat().map((v) => `<span>${esc(v)}</span>`).join(""); return `<div><p>${row}</p><p>${row}</p></div>`; }; crowd.innerHTML = line(d.names.slice(0, half)) + line(d.names.slice(half)); }
     }

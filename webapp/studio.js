@@ -34,7 +34,6 @@ window.KlyaksaStudio = (x) => {
     came: (k) => `organizer${k === 1 ? "" : "s"} came`, earned: (k) => `golden post${k === 1 ? "" : "s"} earned`, send: "Send the link", copy: "Copy", copied: "Link copied", inv_text: "This is Klyaksa, she runs fair giveaways in channels. Start with my link and we both get a golden post:", guest: (d) => `You were invited too. Run your first giveaway with ${d.need} participants and a golden post is yours.`, gifted: "You've already received your present for the first giveaway.",
   };
   const day = (iso) => new Date(iso).toLocaleDateString(loc, { day: "numeric", month: "long" });
-  const local = (url) => { try { return new URL(url, location.href).pathname; } catch (e) { return url; } };
 
   // ================================================================ свой цвет и логотип
   async function pageBrand() {
@@ -44,7 +43,7 @@ window.KlyaksaStudio = (x) => {
     const chan = () => d.channels[at];
     // Маленький розыгрыш в цвете канала: всё, что человек настроил, видно сразу.
     const sample = (c, ink) => { const dress = x.dress({ ink, logo: c.logo });
-      return `<div class="sample ${dress.cls}" ${dress.style}><div class="ink hero golden">${decor("splat2")}<span class="sample-chan">${c.logo ? `<img src="${esc(local(c.logo))}" alt="">` : `<i>${x.initial(c.title)}</i>`}<b>${esc(c.title)}</b></span>
+      return `<div class="sample ${dress.cls}" ${dress.style}><div class="ink hero golden">${decor("splat2")}<span class="sample-chan">${c.logo ? `<img src="${esc(x.local(c.logo))}" alt="">` : `<i>${x.initial(c.title)}</i>`}<b>${esc(c.title)}</b></span>
           <span class="hero-title">${esc(D.sample[0])}</span><span class="hero-foot"><span>${esc(D.sample[1])}</span><b class="sample-time">02:14:08</b></span>${decor("drips")}</div>
         <div class="sample-row"><span class="btn gilt">${esc(D.sample[2])}</span><span class="sample-live">${x.GAMES.icons.cast}${esc(D.sample[3])}</span></div></div>`; };
     function draw() {
@@ -58,7 +57,7 @@ window.KlyaksaStudio = (x) => {
         ${d.channels.length > 1 ? `<div class="chanpick section" role="radiogroup">${d.channels.map((one, i) => `<button type="button" class="chan ${i === at ? "on" : ""}" role="radio" aria-checked="${i === at}" data-chan="${i}"><div class="avatar${i === at ? " fill" : ""}">${x.initial(one.title)}</div><span>${esc(one.title)}</span></button>`).join("")}</div>` : ""}
         <div class="section">${x.heading(D.pick)}<div class="inks" role="radiogroup"><button type="button" role="radio" class="ink-dot gold-dot" aria-checked="${!ink}" data-ink=""><i></i><small>${esc(D.gold)}</small></button>${Object.entries(d.palette).map(([key, hex]) => `<button type="button" role="radio" class="ink-dot" aria-checked="${ink === hex.toLowerCase() || ink === hex}" data-ink="${hex}"><i style="background:${hex}"></i><small>${esc(D.inks[key] || key)}</small></button>`).join("")}
           <label class="ink-dot own ${custom ? "on" : ""}"><input type="color" id="own" value="${esc(ink || "#5b34b1")}"><i ${custom ? `style="background:${esc(ink)}"` : ""}>${custom ? "" : ICON.plus}</i><small>${esc(D.own)}</small></label></div></div>
-        <div class="section">${x.heading(D.logo)}<div class="card logo-card"><div class="logo-now">${c.logo ? `<img src="${esc(local(c.logo))}" alt="">` : `<i class="avatar fill">${x.initial(c.title)}</i>`}<span>${esc(c.logo ? D.logo_on : D.logo_none)}</span>${c.logo ? `<button type="button" class="x-btn" id="dropLogo" aria-label="${esc(D.drop)}">${ICON.close}</button>` : ""}</div>
+        <div class="section">${x.heading(D.logo)}<div class="card logo-card"><div class="logo-now">${c.logo ? `<img src="${esc(x.local(c.logo))}" alt="">` : `<i class="avatar fill">${x.initial(c.title)}</i>`}<span>${esc(c.logo ? D.logo_on : D.logo_none)}</span>${c.logo ? `<button type="button" class="x-btn" id="dropLogo" aria-label="${esc(D.drop)}">${ICON.close}</button>` : ""}</div>
           <div class="pair"><button type="button" id="avatar">${ICON.chan}<span>${esc(D.avatar)}</span></button><label class="file-btn">${ICON.image}<span>${esc(D.upload)}</span><input type="file" class="file" id="logoFile" accept="image/*"></label></div></div></div>
         <div class="section">${x.heading(D.where)}<div class="places">${D.places.map(([icon, a, b]) => `<div>${ICON[icon] || x.GAMES.icons[icon]}<b>${esc(a)}</b><small>${esc(b)}</small></div>`).join("")}</div><p class="gold-free">${ICON.star}<span>${esc(D.also)}</span></p></div>
         <p class="hint center">${d.active ? `${esc(D.off_t)} <a href="#/gold">${esc(D.manage)}</a>` : esc(D.try_t)}</p>`;
@@ -143,5 +142,5 @@ window.KlyaksaStudio = (x) => {
     x.setMain(D.send, () => { x.haptic(); x.openTg(`https://t.me/share/url?url=${encodeURIComponent(d.link)}&text=${encodeURIComponent(D.inv_text)}`); }, true);
   }
 
-  return { D, pageBrand, pageAdvice, pageInvite, preset, presetHtml, local };
+  return { D, pageBrand, pageAdvice, pageInvite, preset, presetHtml };
 };

@@ -3,6 +3,8 @@
 /* ---------- мелочи, общие для новых экранов */
 .toast { width: max-content; max-width: min(86vw, 420px); }
 .nothing .btn { margin-top: 16px; }
+.sheet .grab { position: relative; touch-action: none; cursor: grab; } .sheet .grab::before { content: ""; position: absolute; inset: -12px -130px -14px; } /* за ручку шторку можно потянуть вниз */
+.tk-stub > svg { width: 28px; height: 28px; margin-bottom: 3px; }
 .logo { flex: none; width: 26px; height: 26px; border-radius: 53% 47% 46% 54% / 48% 55% 45% 52%; object-fit: cover; }
 .scene-kick .logo { width: 24px; height: 24px; }
 .x-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: -6px -6px -6px 0; border: 0; background: none; color: var(--muted); } .x-btn svg { width: 18px; height: 18px; } .x-btn:active { color: var(--ink); }
@@ -96,7 +98,7 @@
 .opts + .section:has(.team-table) { margin-top: 24px; } .hint + .proof { margin-top: 14px; }
 .team-num { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; margin-left: 4px; margin-right: 4px; } .team-num.two { grid-template-columns: 1fr 1fr; } .team-num b { display: block; font: 400 28px/1.15 var(--display); } .team-num span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.3; color: var(--muted); }
 .team-table { padding: 4px 14px; } .team-head, .team-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px 94px; align-items: center; gap: 6px; } .team-head { padding: 9px 0 5px; font-size: 13px; color: var(--muted); } .team-head span:not(:first-child), .team-row em { text-align: right; } .team-row { padding: 11px 0; border-top: 1px solid var(--line); } .team-row > span { display: flex; align-items: center; gap: 10px; min-width: 0; } .team-row .avatar { width: 30px; height: 30px; font-size: 13px; font-style: normal; } .team-row b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .team-row small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); } .team-row em { font: 400 18px/1.2 var(--display); font-style: normal; }
-.seat-row .avatar { border-style: dashed; } .chan:disabled { opacity: .5; } .chan small { display: block; font-size: 12.5px; color: var(--muted); }
+.seat-row .avatar { border-style: dashed; } .hint + .recap { margin-top: 18px; } .chan:disabled { opacity: .5; } .chan small { display: block; font-size: 12.5px; color: var(--muted); }
 
 /* ---------- свой цвет */
 .chanpick.section { margin-bottom: 24px; } #body > .gold-on:first-child { margin-top: 0; }

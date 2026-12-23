@@ -311,7 +311,7 @@ window.KlyaksaPlay = (x) => {
       if (busy) return;
       busy = true;
       try {
-        const body = { id: w.id, on }; if (on) body.fp = await x.fingerprint();
+        const body = { id: w.id, on }; if (on) body.fp = await x.fingerprint().catch(() => null); // без защиты метка и не нужна
         const res = await api("POST", `${url}/vote`, body); d.left = res.left; w.voted = on;
         d.picked = on ? [...(d.picked || []).filter((v) => v.id !== w.id), { id: w.id, text: w.text }] : (d.picked || []).filter((v) => v.id !== w.id);
         x.haptic(on ? "heavy" : "select"); if (on) x.sound.play("thud", 0.6);
