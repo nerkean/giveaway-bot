@@ -53,6 +53,7 @@ from aiogram.types import (
     Gifts,
     Message,
     PhotoSize,
+    StarAmount,
     StarTransactions,
     Sticker,
     Update,
@@ -110,6 +111,8 @@ class FakeTelegram(BaseSession):
             return "https://t.me/$invoice"
         if isinstance(method, methods.GetStarTransactions):
             return StarTransactions(transactions=self.transactions[method.offset:method.offset + method.limit])
+        if isinstance(method, methods.GetMyStarBalance):
+            return StarAmount(amount=1234)
         if isinstance(method, methods.GetAvailableGifts):
             return Gifts(gifts=[make_gift(*item) for item in (("bear", 15, "🧸"), ("cake", 50, "🎂"), ("rare", 100, "💎", 500))])
         if isinstance(method, methods.GetChat):

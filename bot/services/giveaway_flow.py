@@ -23,7 +23,7 @@ from bot.database import crud
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Listing, Mode
 from bot.i18n import t
 from bot.keyboards.inline import preview_post_kb
-from bot.services import afisha, gifts, play
+from bot.services import afisha, brand, gifts, play
 from bot.services.antifraud import Protection
 from bot.services.billing import (
     SUBSCRIPTIONS,
@@ -130,7 +130,7 @@ def check_times(end_at: datetime, publish_at: datetime | None, repeat: str | Non
 
 def parse_prizes(raw: Any, winners: int, lang: str) -> list[str] | None:
     """Призы по местам. Их может быть меньше, чем победителей: последний достаётся всем остальным."""
-    if not raw or not any(raw):
+    if not raw:
         return None
     if not isinstance(raw, list) or len(raw) > min(winners, MAX_PRIZES):
         raise FormError(t(lang, "wa.outdated"))
@@ -266,6 +266,11 @@ async def post_text(bot: Bot, session: AsyncSession, giveaway: Giveaway, with_ph
 async def send_post(bot: Bot, session: AsyncSession, giveaway: Giveaway, photo: str | InputFile | None = None) -> None:
     """Публикует пост уже созданного розыгрыша, ставит таймер итогов и просится в афишу. Не вышло — PublishError."""
     photo = photo or giveaway.photo_file_id
+    owner = await crud.get_user(session, giveaway.owner_tg_id)
+    channel = (await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])).get(giveaway.channel_id)
+    if look := brand.snapshot(owner, channel):  # оформление — на момент выхода поста
+        await crud.update_giveaway(session, giveaway.id, brand=look)
+        giveaway.brand = look
     text = await post_text(bot, session, giveaway, bool(photo))
     try:
         post = await publish_post(bot, giveaway, text, photo=photo)

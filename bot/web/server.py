@@ -18,6 +18,7 @@ from bot.web.join_api import routes as join_routes
 from bot.web.limits import LIMITER, RateLimiter, errors_middleware, limit_middleware
 from bot.web.live_api import routes as live_routes
 from bot.web.play_api import routes as play_routes
+from bot.web.studio_api import routes as studio_routes
 from bot.web.team_api import routes as team_routes
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     app.add_routes(join_routes)
     app.add_routes(play_routes)
     app.add_routes(team_routes)
+    app.add_routes(studio_routes)
     app.add_routes(live_routes)
     app.add_routes(afisha_routes)
     app.add_routes(admin_routes)

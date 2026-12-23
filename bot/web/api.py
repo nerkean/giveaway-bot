@@ -27,7 +27,7 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
-from bot.services import afisha, billing, gifts, insight, planner, team
+from bot.services import afisha, billing, brand, gifts, insight, planner, team
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason, giveaway_code, partner_code
 from bot.services.giveaway_flow import (
@@ -145,6 +145,7 @@ async def _giveaway_json(
         "drawing": giveaway.is_drawing,
         "mode": giveaway.mode,
         "premium": giveaway.is_premium,
+        "brand": brand.look_json(giveaway),
         "publish_at": _iso(giveaway.publish_at) if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "repeat": giveaway.repeat if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
@@ -229,7 +230,10 @@ async def me(request: web.Request) -> web.Response:
         "credits": credits,
         "tour": bool(db_user and not db_user.tour_seen),
         "support": settings.support_contact,
-        "prices": {"post": settings.price_post, "sub": settings.price_subscription},
+        "prices": {"post": settings.price_post, "sub": settings.price_subscription, "brand": settings.price_brand},
+        "brand": bool(db_user and db_user.has_brand),
+        "digest": bool(db_user and db_user.digest),
+        "gifts": bool(settings.gifts_enabled and settings.public_url),
         "text_limit": text_limit(False),
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
@@ -783,21 +787,26 @@ async def giveaway_reroll(request: web.Request) -> web.Response:
 
 @routes.get("/api/premium")
 async def premium_view(request: web.Request) -> web.Response:
-    user = _user(request)
+    user, now = _user(request), utcnow()
     async with session_maker() as session:
         db_user = await crud.get_user(session, user.id)
         payments = await billing.list_payments(session, user.id)
         credits = await billing.list_credits(session, user.id)
-        renewing = await billing.has_renewing_subscription(session, user.id)
-    active = bool(db_user and db_user.has_active_premium)
-    paid = any(p.kind == billing.SUB and p.until and p.until > utcnow() and p.status != PayStatus.REFUNDED for p in payments)
+        renewing = {kind: await billing.has_renewing_subscription(session, user.id, kind) for kind in billing.SUBSCRIPTIONS}
+    golden = bool(db_user and db_user.is_premium and (db_user.premium_until is None or db_user.premium_until > now))
+
+    def bought(kind: str) -> bool:  # подписку оформили за звёзды, а не выдали вручную
+        return any(p.kind == kind and p.until and p.until > now and p.status != PayStatus.REFUNDED for p in payments)
+
     return web.json_response({
-        "active": active,
-        "until": _iso(db_user.premium_until) if active and db_user else None,
-        "renewing": renewing,
-        "manageable": active and paid,  # подписку оформили за звёзды, а не выдали вручную
+        "active": bool(db_user and db_user.has_active_premium),
+        "until": _iso(db_user.premium_until) if golden and db_user else None,
+        "renewing": renewing[billing.SUB],
+        "manageable": golden and bought(billing.SUB),
+        "brand": {"active": bool(db_user and db_user.has_brand), "until": _iso(db_user.brand_until) if db_user and db_user.has_brand else None,
+                  "renewing": renewing[billing.BRAND], "manageable": bool(db_user and db_user.has_brand) and bought(billing.BRAND)},
         "credits": len(credits),
-        "prices": {"post": settings.price_post, "sub": settings.price_subscription},
+        "prices": {"post": settings.price_post, "sub": settings.price_subscription, "brand": settings.price_brand},
         "payments": [{"id": p.id, "kind": p.kind, "stars": p.stars, "status": p.status, "date": _iso(p.created_at),
                       "giveaway": p.giveaway_id} for p in payments],
     })
@@ -902,11 +911,11 @@ async def premium_refund(request: web.Request) -> web.Response:
 
 @routes.post("/api/premium/renewal/{state}")
 async def premium_renewal(request: web.Request) -> web.Response:
-    on = {"on": True, "off": False}.get(request.match_info["state"])
-    if on is None:
+    on, kind = {"on": True, "off": False}.get(request.match_info["state"]), request.query.get("kind", billing.SUB)
+    if on is None or kind not in billing.SUBSCRIPTIONS:
         return json_error(404, "not found")
     async with session_maker() as session:
-        done = await billing.set_renewal(_bot(request), session, _user(request).id, on=on)
+        done = await billing.set_renewal(_bot(request), session, _user(request).id, on=on, kind=kind)
     return web.json_response({"ok": True}) if done else json_error(502, t(request["lang"], "pay.renewal_failed"))
 
 

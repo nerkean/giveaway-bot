@@ -5,6 +5,7 @@ from datetime import timedelta
 from functools import wraps
 from typing import Any
 
+from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +23,7 @@ from bot.database.models import (
     User,
 )
 from bot.i18n import t
-from bot.services import afisha, billing
+from bot.services import afisha, billing, gifts
 from bot.services.antifraud import giveaway_code
 from bot.utils.telegram import post_link
 from bot.utils.time import ensure_utc, utcnow
@@ -85,6 +86,7 @@ async def overview(request: web.Request) -> web.Response:
             "golden": {
                 "subs": await crud.count_rows(session, User.id, User.is_premium.is_(True),
                                               or_(User.premium_until.is_(None), User.premium_until > now)),
+                "brand": await crud.count_rows(session, User.id, User.brand_until > now),
                 "credits": await crud.count_rows(session, Payment.id, Payment.kind == billing.POST, Payment.status == PayStatus.PAID)},
             "days": [ensure_utc(day).isoformat() for day in edges[:-1]],
             "series": {
@@ -93,7 +95,13 @@ async def overview(request: web.Request) -> web.Response:
                 "joins": await crud.sum_by_period(session, Participant.joined_at, edges)},
             "review": len(await crud.list_to_review(session)),
             "errors": await crud.count_rows(session, ErrorNote.id, ErrorNote.last_at >= week),
+            "owed": await gifts.owed_stars(session),  # столько звёзд нельзя выводить: они ждут победителей
         }
+    try:
+        data["balance"] = (await request.app["bot"].get_my_star_balance()).amount
+    except TelegramAPIError as error:
+        logger.info("Cannot read the star balance: %s", error)
+        data["balance"] = None
     return web.json_response(data)
 
 

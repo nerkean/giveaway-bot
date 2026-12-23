@@ -18,6 +18,7 @@ from bot.keyboards.inline import (
     main_menu_kb,
     open_app_kb,
 )
+from bot.services import invites
 from bot.services.antifraud import (
     parse_giveaway_code,
     parse_partner_code,
@@ -64,6 +65,11 @@ async def cmd_start(
             await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
         return
 
+    # Приглашение в организаторы: запоминаем, кто позвал, и показываем обычное приветствие
+    if command.args and command.args.startswith("o_") and await invites.accept(session, user.id, command.args.removeprefix("o_")):
+        await mascot.send(bot, user.id, "wave", t(lang, "invite.welcome", need=invites.MIN_PEOPLE), main_menu_kb(lang, _is_admin(user.id)))
+        return
+
     # Прямой эфир, приглашение партнёра и приглашение организатора: открываются в приложении
     if command.args and (screen := _screen(command.args)) and (url := app_url(f"?p={command.args}")):
         await mascot.send(bot, user.id, "wave", t(lang, screen), open_app_kb(lang, url))
@@ -102,6 +108,12 @@ async def cb_main_menu(callback: CallbackQuery, state: FSMContext, lang: str) ->
     await state.clear()
     await edit_or_send(callback, t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(callback.from_user.id)), "wave")
     await callback.answer()
+
+
+@router.callback_query(MenuCb.filter(F.action == "digest_off"))
+async def cb_digest_off(callback: CallbackQuery, session: AsyncSession, lang: str) -> None:
+    await crud.set_digest(session, callback.from_user.id, on=False)
+    await callback.answer(t(lang, "digest.off"), show_alert=True)
 
 
 # Подключается последним: отвечает на устаревшие/недоступные кнопки, чтобы не «крутились».

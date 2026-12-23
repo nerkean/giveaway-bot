@@ -134,5 +134,26 @@ MORE: dict[str, dict[str, str]] = {
     "pay.thanks_brand": {
         "ru": "Мур-р! «Свои чернила» твои до {until} 🎨 Цвет и логотип выбираются в приложении. Золотой месяц уже внутри: если он продлевался сам, я это отключила.",
         "en": "Purr! Your own ink is yours until {until} 🎨 Pick the colour and the logo in the app. The golden month is included: if it was renewing, I've turned that off."},
+    "brand.big_logo": {"ru": "Картинка слишком большая. Подойдёт до 5 МБ.", "en": "The picture is too big. Up to 5 MB will do."},
+    "brand.bad_logo": {"ru": "Не смогла открыть картинку. Нужен JPG, PNG или WebP.", "en": "I couldn't open the picture. JPG, PNG or WebP will do."},
+    "brand.no_avatar": {"ru": "У канала нет аватарки, или я её не вижу. Загрузи логотип сам.", "en": "The channel has no photo, or I can't see it. Upload a logo yourself."},
+    # ------------------------------------------------------------ приглашения и письма
+    "invite.welcome": {
+        "ru": "Привет! Тебя позвал другой организатор 🐾\n\nПодключи канал и проведи первый розыгрыш: когда наберётся {need} участников, после итогов вы оба получите по золотому посту.",
+        "en": "Hi! Another organizer has invited you 🐾\n\nConnect a channel and run your first giveaway: once {need} people take part, you'll both get a golden post after the results."},
+    "invite.host": {
+        "ru": "Мур-р! Организатор, которого ты позвал, провёл первый розыгрыш. Держи <b>золотой пост</b> ✨",
+        "en": "Purr! The organizer you invited has run their first giveaway. Here's a <b>golden post</b> ✨"},
+    "invite.guest": {
+        "ru": "Первый розыгрыш позади, и тебя за него ждёт подарок: <b>золотой пост</b> ✨ Попробуй в нём кодовое слово или мгновенные призы.",
+        "en": "Your first giveaway is done, and there's a present for it: a <b>golden post</b> ✨ Try a code word or instant prizes in it."},
+    "kb.digest_open": {"ru": "Открыть афишу", "en": "Open the directory"},
+    "kb.digest_off": {"ru": "Больше не присылать", "en": "Stop sending these"},
+    "digest.hello": {
+        "ru": "Договорились! По пятницам буду приносить новые розыгрыши из афиши. Отказаться можно в любом письме.",
+        "en": "Deal! I'll bring you new giveaways from the directory on Fridays. You can opt out in any of the letters."},
+    "digest.off": {"ru": "Больше не присылаю. Афиша всегда открыта в приложении.", "en": "No more letters. The directory is always open in the app."},
+    "digest.line": {"ru": "<b>{title}</b>\n{channel}, итоги {end}", "en": "<b>{title}</b>\n{channel}, results {end}"},
+    "digest.text": {"ru": "Пятничная добыча! Вот что разыгрывают прямо сейчас:\n\n{list}", "en": "Friday's catch! Here's what's up for grabs right now:\n\n{list}"},
     "results.answer": {"ru": "🔢 Правильный ответ: <b>{answer}</b>", "en": "🔢 The right answer: <b>{answer}</b>"},
 }

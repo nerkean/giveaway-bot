@@ -1,6 +1,6 @@
 """Картинка с итогами: для поста (1280×960) и для сторис (1080×1920).
 
-Чёрно-белая у обычных розыгрышей и золотая у золотых. Силуэты Кляксы, капель и клякс лежат в
+Чёрно-белая у обычных розыгрышей, золотая у золотых, а со «Своими чернилами» — в цвете канала и с его логотипом. Силуэты Кляксы, капель и клякс лежат в
 bot/assets/card (их делает brand/card_assets.js), шрифты — в bot/assets/fonts. Нарисованное хранится
 в памяти: одну и ту же картинку просят и канал, и приложение, и сторис.
 """
@@ -15,8 +15,10 @@ from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+from sqlalchemy import select
 
-from bot.database.models import Giveaway, Participant
+from bot.database.engine import session_maker
+from bot.database.models import Giveaway, Logo, Participant
 from bot.i18n import t
 from bot.utils.telegram import headline
 
@@ -43,6 +45,7 @@ class Look:
     panel: Color  # плашка с победителями
     ink: Color  # текст на плашке
     gold: bool
+    cat: Color = (21, 19, 17)
 
 
 BLACK = Look((246, 245, 241), (17, 17, 17), (107, 107, 107), (17, 17, 17), (246, 245, 241), False)
@@ -61,6 +64,16 @@ class CardData:
     participants: int
     places: bool  # показывать ли места
     signature: str | None
+    ink: str | None = None  # свои чернила канала: «#rrggbb»
+    logo: bytes | None = None
+
+
+def look_for(data: CardData) -> Look:
+    if data.ink:
+        color = (int(data.ink[1:3], 16), int(data.ink[3:5], 16), int(data.ink[5:7], 16))
+        return Look(_mix(color, (250, 249, 246), 0.06), _mix(color, (12, 12, 12), 0.35), _mix(color, (105, 105, 105), 0.3), color,
+                    (252, 251, 248), False, color)
+    return GOLD if data.gold and data.logo is None else BLACK
 
 
 # ---------------------------------------------------------------- инструменты
@@ -175,8 +188,17 @@ class _Sheet:
 
     def cat(self, width: int, at: tuple[int, int]) -> None:
         size = (width, round(width * 856 / 880))
-        self.shape("cat-body", size, at, None if self.look.gold else (21, 19, 17))
+        self.shape("cat-body", size, at, None if self.look.gold else self.look.cat)
         self.shape("cat-lines", size, at, (42, 27, 4) if self.look.gold else (242, 238, 229))
+
+
+    def logo(self, data: bytes, size: int, at: tuple[int, int]) -> None:
+        """Логотип канала в круге."""
+        with Image.open(io.BytesIO(data)) as picture:
+            image = picture.convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+        mask = Image.new("L", (size * 4, size * 4), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+        self.image.paste(image, at, mask.resize((size, size), Image.Resampling.LANCZOS))
 
 
 def _mix(a: Color, b: Color, k: float) -> Color:
@@ -235,7 +257,7 @@ def _names(sheet: _Sheet, data: CardData, box: tuple[int, int, int, int]) -> Non
 
 
 def render(data: CardData) -> bytes:
-    look = GOLD if data.gold else BLACK
+    look = look_for(data)
     width, height = SIZES[data.kind]
     story = data.kind == "story"
     sheet = _Sheet((width, height), look)
@@ -284,15 +306,20 @@ def render(data: CardData) -> bytes:
     foot = y1 + (150 if story else 114)
     people = t(data.lang, "card.people", n=data.participants)
     small, bold = _font(MEDIUM, 38 if story else 34), _font(BOLD, 44 if story else 36)
+    left = margin
+    if data.logo:
+        size = 124 if story else 64
+        sheet.logo(data.logo, size, (margin, foot - (8 if story else 46)))
+        left += size + (28 if story else 18)
     if story:
-        sheet.text((margin, foot), _cut(data.channel, bold, width - 2 * margin), bold, look.text)
-        sheet.text((margin, foot + 60), f"{people} · {data.signature}" if data.signature else people, small, look.muted)
+        sheet.text((left, foot), _cut(data.channel, bold, width - margin - left), bold, look.text)
+        sheet.text((left, foot + 60), f"{people} · {data.signature}" if data.signature else people, small, look.muted)
     else:
         right = data.signature or ""
-        room = width - 2 * margin - _width(people, small) - (_width(right, small) if right else 0) - 90
+        room = width - margin - left - _width(people, small) - (_width(right, small) if right else 0) - 90
         channel = _cut(data.channel, bold, room)
-        sheet.text((margin, foot), channel, bold, look.text, "ls")
-        sheet.text((margin + _width(channel, bold) + 26, foot), people, small, look.muted, "ls")
+        sheet.text((left, foot), channel, bold, look.text, "ls")
+        sheet.text((left + _width(channel, bold) + 26, foot), people, small, look.muted, "ls")
         if right:
             sheet.text((width - margin, foot), right, small, look.muted, "rs")
 
@@ -309,7 +336,8 @@ DRAW_FOR = 40  # секунд: дольше итоги картинку не ж�
 
 
 def card_data(
-    giveaway: Giveaway, channel_title: str, winners: Sequence[Participant], participants: int, bot_username: str, kind: str
+    giveaway: Giveaway, channel_title: str, winners: Sequence[Participant], participants: int, bot_username: str, kind: str,
+    logo: bytes | None = None,
 ) -> CardData:
     lang = giveaway.lang or "ru"
     prizes = giveaway.prizes or []
@@ -323,6 +351,7 @@ def card_data(
         kind=kind, gold=giveaway.is_premium, lang=lang, title=clean(headline(giveaway.text, 90)), channel=clean(channel_title),
         winners=tuple(people), participants=participants, places=bool(prizes) and giveaway.winners_count > 1,
         signature=None if giveaway.is_premium or not bot_username else f"@{bot_username}",
+        ink=(giveaway.brand or {}).get("ink"), logo=logo,
     )
 
 
@@ -332,7 +361,11 @@ async def results_card(
 ) -> bytes | None:
     """JPEG или None, если нарисовать не вышло: без картинки итоги всё равно должны выйти."""
     try:
-        data = card_data(giveaway, channel_title, winners, participants, bot_username, kind)
+        key, logo = (giveaway.brand or {}).get("logo"), None
+        if key:
+            async with session_maker() as session:
+                logo = await session.scalar(select(Logo.data).where(Logo.id == key))
+        data = card_data(giveaway, channel_title, winners, participants, bot_username, kind, logo)
         async with asyncio.timeout(DRAW_FOR), _lock:
             if data not in _cache:
                 _cache[data] = await asyncio.to_thread(render, data)

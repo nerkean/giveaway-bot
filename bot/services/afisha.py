@@ -1,23 +1,27 @@
 """Афиша: общая страница приложения, где люди находят розыгрыши, а каналы — новых подписчиков.
 
+По пятницам тем, кто попросил, приходит письмо с новинками (send_digest).
 Попасть туда можно только по желанию организатора и после проверки администратором бота (ADMIN_IDS):
 ему приходит сообщение с кнопками, а вся очередь видна в панели владельца. Если текст одобренного
 розыгрыша изменили или на него пожаловались HIDE_AFTER человек, он уходит на повторную проверку.
 """
+import asyncio
 import html
 import logging
+from datetime import datetime, timedelta
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
 
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Listing
 from bot.i18n import t
-from bot.keyboards.inline import insight_kb, review_kb
+from bot.keyboards.inline import digest_kb, insight_kb, review_kb
 from bot.utils import mascot
 from bot.utils.telegram import headline, post_link, truncate, user_mention, visible_text
+from bot.utils.time import DEFAULT_TZ, ensure_utc, fmt_dt, utcnow, zone
 
 logger = logging.getLogger(__name__)
 
@@ -115,3 +119,52 @@ async def report(bot: Bot, giveaway: Giveaway, user_id: int, reason: str) -> boo
     if count in (1, HIDE_AFTER) or count % 10 == 0:
         await ask_moderators(bot, giveaway, "reported")
     return True
+
+
+# ---------------------------------------------------------------- письмо по пятницам
+
+DIGEST_DAY, DIGEST_HOUR = 4, 18  # пятница, 18:00 по Москве
+DIGEST_ITEMS = 5
+
+
+def last_digest_time(now: datetime) -> datetime:
+    local = now.astimezone(zone(DEFAULT_TZ))
+    moment = local.replace(hour=DIGEST_HOUR, minute=0, second=0, microsecond=0) - timedelta(days=(local.weekday() - DIGEST_DAY) % 7)
+    return ensure_utc(moment if moment <= local else moment - timedelta(days=7))
+
+
+async def send_digest(bot: Bot) -> None:
+    """Пять розыгрышей, где человек ещё не участвует. Каждому — одно письмо в неделю; нечего показать — не пишем."""
+    now = utcnow()
+    since = last_digest_time(now)
+    if now - since > timedelta(hours=20):  # бот проспал пятницу: в субботу вечером письмо уже ни к чему
+        return
+    async with session_maker() as session:
+        items = [g for g in await crud.list_afisha(session) if ensure_utc(g.end_at) > now + timedelta(hours=3)]
+        readers = await crud.digest_readers(session, since, 500) if items else []
+        names = {}
+        for giveaway in items:
+            channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
+            channel = channels.get(giveaway.channel_id)
+            names[giveaway.id] = channel.title if channel else ""
+    for reader in readers:
+        async with session_maker() as session:
+            if not await crud.claim_digest(session, reader.tg_id, since):
+                continue
+            joined = await crud.joined_among(session, reader.tg_id, [g.id for g in items])
+        fresh_after = ensure_utc(reader.digest_at) if reader.digest_at else now - timedelta(days=7)
+        chosen = sorted((g for g in items if g.id not in joined and g.owner_tg_id != reader.tg_id),
+                        key=lambda g: (ensure_utc(g.created_at) < fresh_after, not g.is_premium, g.end_at))[:DIGEST_ITEMS]
+        if not chosen:
+            continue
+        lang, tz = reader.digest_lang or "ru", reader.tz or DEFAULT_TZ
+        lines = [t(lang, "digest.line", title=html.escape(headline(g.text, 70)), channel=html.escape(names[g.id]),
+                   end=fmt_dt(g.end_at, tz, lang)) for g in chosen]
+        try:
+            await mascot.send(bot, reader.tg_id, "wave", t(lang, "digest.text", list="\n\n".join(lines)), digest_kb(lang))
+        except TelegramForbiddenError:
+            async with session_maker() as session:
+                await crud.set_digest(session, reader.tg_id, on=False)
+        except TelegramAPIError as error:
+            logger.info("The digest was not delivered: %s", error)
+        await asyncio.sleep(settings.broadcast_delay)

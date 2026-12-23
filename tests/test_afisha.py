@@ -156,7 +156,7 @@ async def test_panel_numbers_and_refund(bot, api, telegram):
                                      until=utcnow() + timedelta(days=30))
     await edit(gid, created_at=utcnow() - timedelta(days=9))
     _, data, _ = await api("GET", "/api/admin?tz=-180", ADMIN)
-    assert data["stars"] == {"total": 200, "month": 200, "refunded": 0} and data["golden"] == {"subs": 1, "credits": 1}
+    assert data["stars"] == {"total": 200, "month": 200, "refunded": 0} and data["golden"] == {"subs": 1, "credits": 1, "brand": 0}
     assert data["giveaways"] == {"total": 1, "week": 0, "active": 1, "scheduled": 0} and data["joins"]["total"] == 4
     assert len(data["days"]) == 30 == len(data["series"]["stars"]) and data["series"]["stars"][-1] == 200
     _, page, _ = await api("GET", "/api/admin/payments", ADMIN)

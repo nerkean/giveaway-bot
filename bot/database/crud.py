@@ -922,6 +922,25 @@ async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]
 # ---------------------------------------------------------------- афиша и жалобы
 
 
+async def set_digest(session: AsyncSession, tg_id: int, *, on: bool, lang: str | None = None) -> None:
+    """Письмо с новинками афиши. Первое придёт в ближайшую пятницу, а не сразу."""
+    await session.execute(update(User).where(User.tg_id == tg_id).values(digest=on, digest_at=utcnow() if on else None, digest_lang=lang))
+    await session.commit()
+
+
+async def digest_readers(session: AsyncSession, since: datetime, limit: int) -> list[User]:
+    """Кому ещё не отправили письмо этой недели."""
+    return list(await session.scalars(select(User).where(
+        User.digest.is_(True), or_(User.digest_at.is_(None), User.digest_at < since)).order_by(User.id).limit(limit)))
+
+
+async def claim_digest(session: AsyncSession, tg_id: int, since: datetime) -> bool:
+    result = await session.execute(update(User).where(
+        User.tg_id == tg_id, User.digest.is_(True), or_(User.digest_at.is_(None), User.digest_at < since)).values(digest_at=utcnow()))
+    await session.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
 async def list_afisha(session: AsyncSession, limit: int = 60) -> list[Giveaway]:
     """Проверенные розыгрыши, куда ещё можно успеть. Золотые выше, дальше — у кого раньше итоги."""
     return list(await session.scalars(
@@ -1181,6 +1200,7 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
     await session.execute(delete(BlockedJoin).where(
         BlockedJoin.user_tg_id == tg_id, BlockedJoin.giveaway_id.not_in(active)))
     await session.execute(update(BlockedJoin).where(BlockedJoin.match_user_id == tg_id).values(match_user_id=None))
+    await session.execute(update(User).where(User.invited_by == tg_id).values(invited_by=None))
     await session.execute(delete(Channel).where(Channel.owner_tg_id == tg_id))
     await session.execute(delete(User).where(User.tg_id == tg_id))
     await session.commit()

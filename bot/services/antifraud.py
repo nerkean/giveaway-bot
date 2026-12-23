@@ -47,7 +47,7 @@ class Reason(StrEnum):
     QUIZ = "quiz"  # закончились попытки в викторине
 
 
-def _sign(purpose: str, value: str) -> str:
+def sign(purpose: str, value: str) -> str:
     key = hmac.new(settings.bot_token.get_secret_value().encode(), b"klyaksa-antifraud", hashlib.sha256).digest()
     return hmac.new(key, f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
 
@@ -57,7 +57,7 @@ def _sign(purpose: str, value: str) -> str:
 
 def giveaway_code(giveaway_id: int) -> str:
     """Код для ссылки. Подпись не даёт перебирать номера и смотреть чужие (в т.ч. приватные) розыгрыши."""
-    return f"{giveaway_id}-{_sign('code', str(giveaway_id))[:12]}"
+    return f"{giveaway_id}-{sign('code', str(giveaway_id))[:12]}"
 
 
 class Ref(NamedTuple):
@@ -74,7 +74,7 @@ def split_ref(code: str) -> Ref:
 
 def partner_code(giveaway_id: int) -> str:
     """Приглашение каналу-партнёру. Подпись другая, поэтому из ссылки для участников его не получить."""
-    return f"{giveaway_id}-{_sign('partner', str(giveaway_id))[:12]}"
+    return f"{giveaway_id}-{sign('partner', str(giveaway_id))[:12]}"
 
 
 def parse_partner_code(code: str) -> int | None:
@@ -96,14 +96,14 @@ def parse_giveaway_code(code: str) -> int | None:
 
 def issue_device_token() -> str:
     raw = secrets.token_hex(16)
-    return f"{raw}.{_sign('device', raw)[:24]}"
+    return f"{raw}.{sign('device', raw)[:24]}"
 
 
 def valid_device_token(token: str | None) -> bool:
     if not token or not re.fullmatch(r"[0-9a-f]{32}\.[0-9a-f]{24}", token):
         return False
     raw, sig = token.split(".")
-    return hmac.compare_digest(sig, _sign("device", raw)[:24])
+    return hmac.compare_digest(sig, sign("device", raw)[:24])
 
 
 def client_ip(remote: str | None, forwarded: str | None) -> str | None:
@@ -130,7 +130,7 @@ class Signals:
 
 def make_signals(giveaway_id: int, device_token: str, fingerprint: str, ip: str | None) -> Signals:
     def h(kind: str, value: str) -> str:
-        return _sign(f"{kind}:{giveaway_id}", value)[:32]
+        return sign(f"{kind}:{giveaway_id}", value)[:32]
 
     return Signals(h("d", device_token), h("f", fingerprint), h("i", ip) if ip else None)
 

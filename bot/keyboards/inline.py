@@ -320,6 +320,16 @@ def live_kb(lang: str, url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "kb.live"), url=url)]])
 
 
+def digest_kb(lang: str) -> InlineKeyboardMarkup:
+    """Под письмом с новинками афиши: открыть её или отказаться от писем."""
+    kb = InlineKeyboardBuilder()
+    if url := app_url("?p=afisha"):
+        kb.button(text=t(lang, "kb.digest_open"), web_app=WebAppInfo(url=url))
+    kb.button(text=t(lang, "kb.digest_off"), callback_data=MenuCb(action="digest_off"))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
 def screen_kb(lang: str, path: str, key: str) -> InlineKeyboardMarkup | None:
     """Открыть экран приложения (path — например ?p=c_<код>) из личного сообщения."""
     url = app_url(path)

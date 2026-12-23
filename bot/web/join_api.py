@@ -17,7 +17,7 @@ from bot.database import play as play_db
 from bot.database.engine import session_maker
 from bot.database.models import GiftSend, Giveaway, GiveawayStatus, Mode, Participant
 from bot.i18n import t
-from bot.services import afisha, fairness, gifts, instant, play, prizes
+from bot.services import afisha, brand, fairness, gifts, instant, play, prizes
 from bot.services.antifraud import (
     Protection,
     Reason,
@@ -159,6 +159,7 @@ async def join_view(request: web.Request) -> web.Response:
         "verify": verified,
         "link": await join_link(bot, giveaway.id, participant.ticket if participant and giveaway.friends else None),
         "golden": giveaway.is_premium,
+        "brand": brand.look_json(giveaway),
         "friends": {"tickets": bonus, "max": MAX_BONUS} if giveaway.friends else None,
         "won": bool(participant and participant.is_winner and not giveaway.is_drawing),
         "mode": giveaway.mode,

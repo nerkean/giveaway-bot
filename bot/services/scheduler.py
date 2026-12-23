@@ -35,7 +35,7 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import claim_kb, manage_link_kb
-from bot.services import fairness, gifts, live, play
+from bot.services import fairness, gifts, invites, live, play
 from bot.services.billing import release_credit, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
@@ -384,6 +384,7 @@ async def _send_letters(bot: Bot, giveaway_id: int, link: str) -> None:
             giveaway, winners = await crud.get_giveaway(session, giveaway_id), await crud.list_winners(session, giveaway_id)
         if giveaway:
             await gifts.after_draw(bot, giveaway, winners)
+            await invites.reward(bot, giveaway)
         await send_result_letters(bot, giveaway_id, link)
     async with session_maker() as session:
         await crud.update_giveaway(session, giveaway_id, stage=None, stage_at=None)
@@ -431,10 +432,10 @@ async def resume_unfinished(bot: Bot) -> None:
 
 async def housekeeping(bot: Bot) -> None:
     """Сверка оплат, анализ и вопросы победителям. Сбой одного не мешает другому; повторим при следующем запуске."""
-    from bot.services import prizes
+    from bot.services import afisha, prizes
 
     for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery),
-                       ("gifts", gifts.settle)):
+                       ("gifts", gifts.settle), ("digest", afisha.send_digest)):
         try:
             await work(bot)
         except TelegramNetworkError as error:

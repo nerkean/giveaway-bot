@@ -13,7 +13,7 @@ from aiohttp import web
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, Mode
-from bot.services import live, play
+from bot.services import brand, live, play
 from bot.services.antifraud import parse_giveaway_code
 from bot.services.giveaway_post import prize_for, verify_link
 from bot.utils.telegram import headline
@@ -50,7 +50,7 @@ async def _state(giveaway: Giveaway) -> dict[str, Any]:
                      "score": w.score if giveaway.mode != Mode.RANDOM else None}
                     for number, w in enumerate(winners, start=1)] if shown else [],
         "beacon": {"round": draw.beacon_round, "randomness": draw.randomness} if draw else None,
-        "golden": giveaway.is_premium, "brand": giveaway.brand,
+        "golden": giveaway.is_premium, "brand": brand.look_json(giveaway),
         "verify": verify_link(giveaway.id) if stage == "done" and play.is_over(giveaway) and draw else None,
     }
 
