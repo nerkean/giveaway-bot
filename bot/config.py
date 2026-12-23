@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     client_ip_header: str | None = None
     # Цены в звёздах Telegram: золотой пост и подписка на 30 дней.
     price_post: int = Field(50, ge=1, le=10_000)
-    price_subscription: int = Field(1, ge=1, le=10_000)  # временно для проверки оплаты, обычная цена 150
+    price_subscription: int = Field(150, ge=1, le=10_000)
     # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.
     support_contact: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.
