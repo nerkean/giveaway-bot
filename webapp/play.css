@@ -1,6 +1,7 @@
 /* Игры, подарки, мгновенные призы, голосование, партнёры, свой цвет и советник. */
 
 /* ---------- мелочи, общие для новых экранов */
+#app { overflow-x: clip; } /* карточку смахивают за край, а страница при этом вбок не едет */
 .toast { width: max-content; max-width: min(86vw, 420px); }
 .nothing .btn { margin-top: 16px; }
 .sheet .grab { position: relative; touch-action: none; cursor: grab; } .sheet .grab::before { content: ""; position: absolute; inset: -12px -130px -14px; } /* за ручку шторку можно потянуть вниз */

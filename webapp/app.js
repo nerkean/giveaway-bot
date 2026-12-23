@@ -944,6 +944,8 @@
       go: SETUP.defaults(), tz: me.tz, prizes: [], claim: 0, publishAt: null, repeat: "", afisha: false, card: true,
       mode: "random", task: null, quiz: [], tries: 3, gifts: [], live: false, joint: false,
     };
+    const LAST = 3, triedStep = [false, false, false, false];
+    let step = 0, lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
     const golden = () => online && (state.premium || me.premium); // золотой пост: куплен или по подписке
     const setPlan = (premium) => { state.premium = premium; limit = premium ? 0 : freeLimit; };
     const roomFor = () => (limit ? limit - (state.joint ? 1 : 0) : 0); // партнёру тоже нужно место в бесплатном розыгрыше
@@ -983,11 +985,6 @@
         try { state.photoUrl = URL.createObjectURL(await api("GET", `/api/giveaways/${id}/photo`)); } catch (e) {} // без превью тоже можно
       }
     }
-    if (online && params.get("from")) await fillFrom(params.get("from")).catch(() => toast(L.repeat_fail));
-    const LAST = 3;
-    let step = 0;
-    const triedStep = [false, false, false, false];
-    let lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
     // Призы, подсказка и другие строки бота занимают место в посте — столько же остаётся меньше для текста.
     const taskLine = () => (state.mode === "number" ? GAMES.T.line_number(esc(state.task.q), GAMES.num(state.task.lo), GAMES.num(state.task.hi)) : state.mode === "contest" ? GAMES.T.line_contest(esc(state.task.q)) : "");
     const quizLine = () => (!state.quiz.length ? "" : state.quiz.length > 1 ? GAMES.T.line_quizzes(state.quiz.length) : GAMES.T.line_quiz(esc(state.quiz[0].q)));
@@ -1327,6 +1324,10 @@
       }
     }
     onLeave(() => { clearTimeout(moodTimer); mainProgress(false); });
+    if (online && params.get("from")) { // пока прошлый розыгрыш открывается, форму не трогаем
+      page.inert = true; await fillFrom(params.get("from")).catch(() => toast(L.repeat_fail)); page.inert = false;
+      if (!page.isConnected) return;
+    }
     showStep(0);
     // Совет по прошлым розыгрышам: лучший день, час и срок ставятся одним касанием.
     const advice = online ? await STUDIO.preset() : null;
@@ -1446,9 +1447,9 @@
       };
       bindReroll(page);
       let debounce;
-      $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true); }, 300); });
-      on("#morePeople", () => loadPeople(false));
-      loadPeople(true); loadGuard(); fillTab();
+      $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true).catch(() => {}); }, 300); });
+      on("#morePeople", () => loadPeople(false).catch((e) => alertBox(e.message)));
+      loadPeople(true).catch(() => {}); loadGuard(); fillTab();
     }
     // Под именем победителя: место, приз и что с ним сейчас.
     function winnerNote(w) {
