@@ -1,6 +1,8 @@
 /* Игры, подарки, мгновенные призы, голосование, партнёры, свой цвет и советник. */
 
 /* ---------- мелочи, общие для новых экранов */
+.toast { width: max-content; max-width: min(86vw, 420px); }
+.nothing .btn { margin-top: 16px; }
 .logo { flex: none; width: 26px; height: 26px; border-radius: 53% 47% 46% 54% / 48% 55% 45% 52%; object-fit: cover; }
 .scene-kick .logo { width: 24px; height: 24px; }
 .x-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: -6px -6px -6px 0; border: 0; background: none; color: var(--muted); } .x-btn svg { width: 18px; height: 18px; } .x-btn:active { color: var(--ink); }
@@ -62,7 +64,7 @@
 .vote-card { display: flex; align-items: center; gap: 12px; padding: 17px 18px; overflow: hidden; } .vote-card > *:not(.decor) { position: relative; } .vote-card > span:not(.decor) { flex: 1; } .vote-card b { display: block; font: 400 18px/1.25 var(--display); } .vote-card small { display: block; margin-top: 3px; font-size: 14px; opacity: .8; } .vote-card > i { display: flex; } .vote-card .paw { width: 21px; height: 21px; margin-left: -3px; transform: rotate(-12deg); } .vote-card .paw:nth-child(2) { transform: rotate(8deg) translateY(-3px); } .vote-card > svg { flex: none; width: 21px; height: 21px; }
 .proof + .section { margin-top: 24px; } .live-row + .mine, .live-row + .outcome { margin-top: 0; }
 .sheet textarea.field[rows="2"] { min-height: 78px; }
-.live-row.on { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--bg); } .live-row.on small { color: inherit; opacity: .75; } .live-row.on > svg:first-child { animation: beat 1.4s ease-in-out infinite; } @keyframes beat { 50% { opacity: .35; } }
+.live-row.on { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--bg); } .live-row.on small { color: inherit; opacity: .75; } .live-row.on > svg:first-child, .on-air svg { animation: beat 1.4s ease-in-out infinite; } @keyframes beat { 50% { opacity: .35; } }
 .outcome { padding: 17px 18px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px 20px 25px 21px; } .outcome > span { font-size: 14px; color: var(--muted); } .outcome > b { display: block; font: 400 38px/1.15 var(--display); } .outcome p { margin: 8px 0 0; font-size: 15px; } .outcome-line { display: flex; align-items: center; gap: 10px; margin: 0 4px 20px; font-weight: 600; } .outcome-line svg { width: 22px; height: 22px; }
 .scale { position: relative; display: flex; justify-content: space-between; height: 82px; margin: 12px 14px 0; padding-top: 62px; font-size: 13px; color: var(--muted); } .scale::before, .scale .fill { content: ""; position: absolute; left: 0; top: 41px; height: 7px; border-radius: 7px; background: var(--line-strong); } .scale::before { right: 0; opacity: .5; } .scale .fill { background: var(--ink); }
 .scale em { position: absolute; top: 0; margin-left: -16px; } .scale .right .paw { display: block; width: 32px; height: 32px; color: var(--ink); } .scale .me { top: 34px; margin-left: -11px; width: 22px; height: 22px; border: 5px solid var(--ink); border-radius: 50%; background: var(--surface); } .scale .me span { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-size: 13px; font-style: normal; font-weight: 700; color: var(--ink); }

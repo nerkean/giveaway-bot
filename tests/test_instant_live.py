@@ -146,7 +146,8 @@ async def test_live_show(bot, api, telegram, short_show):
     for user in (winners[0].user_tg_id, OWNER):
         view = (await api("GET", path(gid), user))[1]
         assert view["winners"] == [] and not view["won"] and view["live"]["on"]
-    assert (await api("GET", f"/api/giveaways/{gid}"))[1]["winners"] == []
+    detail = (await api("GET", f"/api/giveaways/{gid}"))[1]
+    assert detail["winners"] == [] and detail["on_air"] and (await api("GET", "/api/home", winners[0].user_tg_id))[1]["joined"][0]["on_air"]
     assert not any(row["won"] for row in (await api("GET", "/api/home", winners[0].user_tg_id))[1]["joined"])
     assert not [text for text in telegram.sent(CHANNEL) if "Итоги" in text and "розыгрыша" in text]
     await asyncio.sleep(0.2)

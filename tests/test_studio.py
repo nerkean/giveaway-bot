@@ -8,11 +8,12 @@ from aiogram import methods
 from aiogram.exceptions import TelegramForbiddenError
 from conftest import CHANNEL, OWNER, drain, edit, make_giveaway, press
 from PIL import Image
+from sqlalchemy import update
 from test_play import form, path
 
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Participant, User
+from bot.database.models import Logo, Participant, User
 from bot.i18n import TEXTS
 from bot.services import advisor, afisha, billing, brand, card, invites
 from bot.services import scheduler as gw
@@ -75,6 +76,11 @@ async def test_brand_settings(bot, api, telegram):
     assert branded["brand"] == {"ink": brand.tame("#ffd400"), "logo": answer["logo"]} and branded["premium"]
     view = (await api("GET", path(branded["id"]), 1))[1]
     assert view["brand"] == branded["brand"]
+    # тот, что ещё ждёт выхода, показываем в нынешнем цвете
+    later = (await api("POST", "/api/giveaways", json={**payload, "pa": (utcnow() + timedelta(hours=1)).isoformat()}))[1]
+    assert later["status"] == "scheduled" and later["brand"] == branded["brand"]
+    await api("POST", f"/api/brand/{cid}", json={"ink": None, "logo": None})
+    assert (await api("GET", path(branded["id"]), 1))[1]["brand"] is None  # вернул золото — вернулось и здесь
     await api("POST", f"/api/brand/{cid}", json={"ink": "#112233"})
     assert (await api("GET", path(branded["id"]), 1))[1]["brand"]["ink"] == "#112233"
     async with session_maker() as session:
@@ -85,6 +91,28 @@ async def test_brand_settings(bot, api, telegram):
     shown = await (await api.client.get(f"{path(branded['id']).replace('/api/join', '/card')}/post.jpg")).read()
     corner = Image.open(io.BytesIO(shown)).convert("RGB").getpixel((90, 700))
     assert max(abs(a - b) for a, b in zip(corner, (0x11, 0x22, 0x33), strict=True)) < 12
+
+
+async def test_forgotten_logos_are_erased(bot, api):
+    payload = await form()
+    cid = payload["ch"]
+    await subscribe()
+    links = []
+    for color in ("red", "green", "blue"):
+        data = aiohttp.FormData()
+        data.add_field("logo", picture(color=color), filename="l.png", content_type="image/png")
+        links.append((await api("POST", f"/api/brand/{cid}", data=data))[1]["logo"])
+        if color == "green":
+            await api("POST", "/api/giveaways", json=payload)
+            await gw.finish_now(bot, 1)
+    await brand.sweep()
+    assert [(await api.client.get(link)).status for link in links] == [200, 200, 200]  # свежие не трогаем
+    async with session_maker() as session:
+        await session.execute(update(Logo).values(created_at=utcnow() - timedelta(days=2)))
+        await session.commit()
+    await brand.sweep()
+    # красный нигде не остался, зелёный — на странице прошлого розыгрыша, синий — у канала
+    assert [(await api.client.get(link)).status for link in links] == [404, 200, 200]
 
 
 async def test_brand_includes_golden_month(bot, api, telegram):
@@ -259,7 +287,11 @@ def test_digest_time():
 
 async def test_owner_panel_shows_debts(bot, api):
     data = (await api("GET", "/api/admin", 900))[1]
-    assert data["owed"] == 0 and data["balance"] == 1234 and data["golden"]["brand"] == 0
+    assert data["owed"] == 0 and data["balance"] == 1234 and data["golden"]["brand"] == 0 and data["golden"]["subs"] == 0
+    await form()
+    await subscribe()
+    golden = (await api("GET", "/api/admin", 900))[1]["golden"]
+    assert golden["brand"] == golden["subs"] == 1  # «Свои чернила» — это тоже подписка
 
 
 def test_all_texts_have_both_languages():

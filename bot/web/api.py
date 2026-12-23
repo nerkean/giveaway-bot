@@ -137,6 +137,7 @@ async def _giveaway_json(
         look = brand.look(brand.snapshot(await crud.get_user(session, giveaway.owner_tg_id), channel))
     data: dict[str, Any] = {
         "id": giveaway.id,
+        "code": giveaway_code(giveaway.id),
         "status": giveaway.status,
         "preview": headline(giveaway.text),
         "channel": {"title": channel.title if channel else str(giveaway.channel_id), "username": channel.username if channel else None},
@@ -146,6 +147,7 @@ async def _giveaway_json(
         "created_at": _iso(giveaway.created_at),
         "has_photo": bool(giveaway.photo_file_id),
         "drawing": giveaway.is_drawing,
+        "on_air": giveaway.live and giveaway.is_drawing,
         "mode": giveaway.mode,
         "premium": giveaway.is_premium,
         "brand": look,
@@ -189,7 +191,6 @@ async def _giveaway_json(
             "live_url": await live_link(bot, giveaway.id) if giveaway.live and giveaway.message_id else None,
             "screen": f"{settings.public_url.rstrip('/')}/app/live.html?g={giveaway_code(giveaway.id)}"
             if giveaway.live and settings.public_url else None,
-            "code": giveaway_code(giveaway.id),
             "instant": {"total": len(giveaway.instant["codes"]), "odds": giveaway.instant["odds"],
                         "given": await play_db.prizes_given(session, giveaway.id)} if giveaway.instant else None,
             "partners": await team.partners_json(session, giveaway),

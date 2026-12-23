@@ -432,10 +432,10 @@ async def resume_unfinished(bot: Bot) -> None:
 
 async def housekeeping(bot: Bot) -> None:
     """Сверка оплат, анализ и вопросы победителям. Сбой одного не мешает другому; повторим при следующем запуске."""
-    from bot.services import afisha, prizes
+    from bot.services import afisha, brand, prizes
 
     for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery),
-                       ("gifts", gifts.settle), ("digest", afisha.send_digest)):
+                       ("gifts", gifts.settle), ("digest", afisha.send_digest), ("logos", brand.sweep)):
         try:
             await work(bot)
         except TelegramNetworkError as error:

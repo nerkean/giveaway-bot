@@ -14,11 +14,21 @@
 <h1>Какие данные использует Клякса</h1>
 <h2>Участие в розыгрыше</h2>
 <p>Бот сохраняет твой Telegram ID, @username и время участия. Их видит организатор розыгрыша. Если в розыгрыше есть кодовое слово, бот сверяет твой ответ и не хранит его.</p>
-<p>Если ты победишь, твоё имя появится в посте с итогами и на картинке с победителями. Картинку может открыть любой, у кого есть ссылка на неё.</p>
+<p>В викторине бот запоминает, сколько вопросов ты прошёл и сколько раз ошибся, но не сами ответы. В розыгрыше «Угадай число» он хранит твоё число, в конкурсе — твою работу: их видит организатор.</p>
+<p>Если ты победишь, твоё имя появится в посте с итогами и на картинке с победителями. Картинку может открыть любой, у кого есть ссылка на неё. Рядом с именем будет твоё число или работа и сколько голосов она набрала.</p>
+<h2>Конкурс и голосование</h2>
+<p>Пока идёт голосование, работы показаны без имён авторов. После итогов у работ появляются @username и число голосов.</p>
+<p>О голосе или жалобе на работу бот хранит твой Telegram ID. Кто за кого голосовал, приложение не показывает никому, даже организатору. Чтобы один человек не голосовал с двух аккаунтов, действует та же защита, что и при участии: её метки стираются вместе с итогами.</p>
+<h2>Мгновенные призы</h2>
+<p>Бот запоминает, что ты стёр чернила, номер твоего билета, число маяка и выиграл ли ты. На странице проверки честности видны только билеты, без имён и кодов.</p>
+<h2>Прямой эфир</h2>
+<p>Экран эфира открыт всем, у кого есть ссылка. Имена участников на нём скрыты, например «@kl•••a», полностью видны только победители. О зрителях бот знает лишь случайную метку, которая живёт, пока открыта страница: по ней он считает, сколько человек смотрит.</p>
 <h2>Приз</h2>
 <p>Когда победитель нажимает «Забираю!» или отвечает, пришёл ли приз, бот запоминает ответ и время. Их видит организатор. Из ответов складывается общее число, например «вручение подтвердили 3 из 4»: его видят все, кто открывает розыгрыши этого организатора. Имён там нет.</p>
+<p>Если приз — подарок Telegram, бот хранит, кому и когда его отправил.</p>
 <h2>Афиша и жалобы</h2>
 <p>Если организатор попросил место в афише, его розыгрыш видят все, кто пользуется ботом: канал, текст, призы, срок и число участников. Участников по именам в афише нет.</p>
+<p>Если ты включишь письма по пятницам, бот запомнит это и язык письма. Отказаться можно в любом письме или в профиле.</p>
 <p>О жалобе бот хранит твой Telegram ID и причину. Модератору видно только, сколько жалоб и какие причины. Организатор не узнаёт, кто пожаловался.</p>
 <h2>Защита от вторых аккаунтов</h2>
 <p>Если организатор включил защиту, при нажатии «Участвовать» бот использует:</p>
@@ -33,16 +43,21 @@
 <p>Организатор может получить таблицу участников: ID, @username, время участия, номер билета и сколько друзей ты привёл. Ещё он видит, кто участвует у него чаще других.</p>
 <h2>Билеты за друзей</h2>
 <p>Если в розыгрыше есть билеты за друзей, бот запоминает, по чьей ссылке ты пришёл. Организатор видит, кто привёл больше людей. В твоей личной ссылке есть номер твоего билета.</p>
+<h2>Совместные розыгрыши</h2>
+<p>Если розыгрыш идёт сразу в нескольких каналах, бот запоминает, из поста какого канала ты пришёл. Организатор и партнёры видят только общие числа: сколько людей пришло и сколько подписалось.</p>
 <h2>Оплата</h2>
 <p>О покупках бот хранит твой Telegram ID, сумму, дату и номер оплаты. Их видит владелец бота: ему это нужно для возвратов. Данные карт к нему не попадают: платёж проводит Telegram. Эти записи остаются и после удаления данных, без них нельзя вернуть деньги.</p>
 <h2>Создание розыгрышей</h2>
 <p>У организаторов бот хранит Telegram ID, имя, часовой пояс, список подключённых каналов и сами розыгрыши: текст, призы, расписание, кодовое слово и промокоды. Промокод видит только победитель, которому он достался, и сам организатор.</p>
+<p>Если ты загрузил логотип канала или взял его аватарку, бот хранит уменьшенную копию. Она видна всем на страницах твоих розыгрышей. Когда логотип больше нигде не нужен, копия стирается через сутки.</p>
+<p>Советы бот считает по твоим же прошлым розыгрышам. Пока их мало, лучшее время он берёт по всем розыгрышам сразу, без имён и каналов.</p>
+<p>Если тебя пригласил другой организатор, бот помнит кто, чтобы подарить вам обоим по золотому посту. Тебя по имени он ему не называет.</p>
 <h2>Если тебя не пустили по ошибке</h2>
 <p>Напиши организатору розыгрыша: он может допустить тебя вручную.</p>
 <h2>Как удалить свои данные</h2>
-<p>Отправь боту команду /privacy и нажми «Удалить мои данные» или открой приложение и нажми ту же кнопку во вкладке «Профиль». Бот сотрёт твой профиль, каналы, розыгрыши, участие и жалобы. Посты, которые уже вышли в каналах, останутся: их может удалить владелец канала.</p>
+<p>Отправь боту команду /privacy и нажми «Удалить мои данные» или открой приложение и нажми ту же кнопку во вкладке «Профиль». Бот сотрёт твой профиль, каналы, розыгрыши, участие, работы, голоса и жалобы. Посты, которые уже вышли в каналах, останутся: их может удалить владелец канала.</p>
 <p>В завершённых розыгрышах остаётся номер твоего билета, случайный и никак не связанный с тобой: без него нельзя было бы проверить итоги.</p>
-<p>Если тебя не пустили в розыгрыш, который ещё идёт, запись об этом хранится до его окончания: иначе удалением данных можно было бы обойти защиту. После окончания её тоже можно удалить. Метку в браузере бот стереть не может, она исчезнет сама через 180 дней или после очистки данных сайта.</p>
+<p>Если тебя не пустили в розыгрыш, который ещё идёт, ты ошибся в викторине или уже стёр чернила, запись об этом хранится до его окончания: иначе удалением данных можно было бы получить ещё одну попытку. После окончания её тоже можно удалить. Метку в браузере бот стереть не может, она исчезнет сама через 180 дней или после очистки данных сайта.</p>
 <!--contact-ru-->
 </section>
 <hr>
@@ -50,11 +65,21 @@
 <h1>What data Klyaksa uses</h1>
 <h2>Joining a giveaway</h2>
 <p>The bot stores your Telegram ID, @username and the time you joined. The organizer can see them. If the giveaway has a code word, the bot checks your answer and doesn't store it.</p>
-<p>If you win, your name appears in the results post and on the picture with the winners. Anyone with the link can open the picture.</p>
+<p>In a quiz the bot remembers how many questions you've passed and how many times you were wrong, but not the answers. In a “Guess the number” giveaway it stores your number, in a contest your entry: the organizer can see them.</p>
+<p>If you win, your name appears in the results post and on the picture with the winners. Anyone with the link can open the picture. Next to the name there is your number, or your entry and how many votes it got.</p>
+<h2>Contests and voting</h2>
+<p>While voting is on, entries are shown without their authors. After the results, entries get a @username and the number of votes.</p>
+<p>For a vote or a report on an entry the bot stores your Telegram ID. The app never shows who voted for whom, not even to the organizer. To keep one person from voting with two accounts, the same protection is used as for joining: its marks are erased along with the results.</p>
+<h2>Instant prizes</h2>
+<p>The bot remembers that you rubbed off the ink, your ticket number, the beacon's number and whether you won. The fairness page shows only tickets, without names or codes.</p>
+<h2>The live show</h2>
+<p>Anyone with the link can open the show. Participants' names on it are masked, for example “@kl•••a”; only the winners are shown in full. About viewers the bot only knows a random label that lives while the page is open: it counts how many people are watching.</p>
 <h2>The prize</h2>
 <p>When a winner taps “It's mine!” or answers whether the prize has arrived, the bot remembers the answer and the time. The organizer can see them. The answers add up to a total such as “3 of 4 winners confirmed the prize”, visible to everyone who opens this organizer's giveaways. It contains no names.</p>
+<p>If the prize is a Telegram gift, the bot stores who it was sent to and when.</p>
 <h2>The directory and reports</h2>
 <p>If the organizer asked for a place in the directory, everyone who uses the bot can see the giveaway: the channel, the text, the prizes, the end time and the number of participants. The directory never lists participants by name.</p>
+<p>If you turn on the Friday letters, the bot remembers that and the language of the letter. You can opt out in any letter or in your profile.</p>
 <p>For a report the bot stores your Telegram ID and the reason. The moderator only sees how many reports there are and why. The organizer isn't told who reported.</p>
 <h2>Protection against second accounts</h2>
 <p>If the organizer turned protection on, tapping “Join” makes the bot use:</p>
@@ -69,16 +94,21 @@
 <p>The organizer can get a table of participants: ID, @username, the time you joined, your ticket number and how many friends you brought. They also see who joins their giveaways most often.</p>
 <h2>Tickets for friends</h2>
 <p>If a giveaway has tickets for friends, the bot remembers whose link you came by. The organizer sees who brought the most people. Your personal link contains your ticket number.</p>
+<h2>Joint giveaways</h2>
+<p>If a giveaway runs in several channels at once, the bot remembers which channel's post you came from. The organizer and the partners only see totals: how many people came and how many subscribed.</p>
 <h2>Payments</h2>
 <p>For purchases the bot stores your Telegram ID, the amount, the date and the payment number. The bot's owner can see them, because refunds need them. It never gets card details: Telegram handles the payment. These records stay after you delete your data, because refunds are impossible without them.</p>
 <h2>Creating giveaways</h2>
 <p>For organizers the bot stores the Telegram ID, name, time zone, connected channels and the giveaways themselves: text, prizes, schedule, code word and promo codes. A promo code is visible only to the winner who got it and to the organizer.</p>
+<p>If you uploaded a channel logo or took the channel's photo, the bot keeps a smaller copy. Everyone can see it on your giveaway pages. Once the logo isn't needed anywhere, the copy is erased within a day.</p>
+<p>Tips are calculated from your own past giveaways. While there are few of them, the best time comes from all giveaways together, without names or channels.</p>
+<p>If another organizer invited you, the bot remembers who, to give you both a golden post. It doesn't tell them your name.</p>
 <h2>Rejected by mistake?</h2>
 <p>Contact the giveaway organizer: they can let you in manually.</p>
 <h2>Deleting your data</h2>
-<p>Send the bot /privacy and tap “Delete my data”, or tap the same button in the app's “Profile” tab. The bot erases your profile, channels, giveaways, entries and reports. Posts already published in channels stay: only the channel owner can delete them.</p>
+<p>Send the bot /privacy and tap “Delete my data”, or tap the same button in the app's “Profile” tab. The bot erases your profile, channels, giveaways, participation, contest entries, votes and reports. Posts already published in channels stay: only the channel owner can delete them.</p>
 <p>Finished giveaways keep your ticket number, which is random and no longer linked to you: without it the results couldn't be checked.</p>
-<p>If you were refused in a giveaway that is still running, that record is kept until it ends; otherwise deleting data would bypass the protection. After that it can be deleted too. The bot can't erase the label in your browser: it expires after 180 days or when you clear site data.</p>
+<p>If you were refused in a giveaway that is still running, gave a wrong quiz answer or already rubbed off the ink, that record is kept until it ends; otherwise deleting data would give another attempt. After that it can be deleted too. The bot can't erase the label in your browser: it expires after 180 days or when you clear site data.</p>
 <!--contact-en-->
 </section>
 </main>

@@ -68,6 +68,9 @@ async def test_whole_way(bot, api, telegram):
         assert (await api("POST", path(gid, tail), user, json={}))[0] == 200
     stats = (await api("GET", f"/api/team/{code}", 201))[1]["stats"]
     assert (stats["came"], stats["participants"]) == (2, 4)
+    [mine] = (await api("GET", "/api/home", 201))[1]["teams"]
+    assert (mine["code"], mine["channel"], mine["status"]) == (code, "Кофе", "active")
+    assert (await api("GET", "/api/home"))[1]["teams"] == []
     detail = (await api("GET", f"/api/giveaways/{gid}"))[1]
     assert [(p["title"], p["came"]) for p in detail["partners"]] == [("Кофе", 2), ("Книги", 0)] and detail["came"]["came"] == 2
     assert [c["title"] for c in detail["required"]] == ["Канал", "Кофе", "Книги"]

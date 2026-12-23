@@ -332,7 +332,9 @@ window.KlyaksaPlay = (x) => {
     try { list = await api("GET", `/api/giveaways/${id}/works`); } catch (e) { box.innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
     if (!box.isConnected) return;
     if (!list.length) { box.innerHTML = `<div class="nothing small">${decor("paw")}<b>${esc(P.t_none)}</b><p>${esc(P.t_none_t)}</p></div>`; return; }
-    box.innerHTML = `<div class="board">${list.map((w, i) => `<article class="board-row ${w.place ? "won" : ""} ${w.hidden ? "hid" : ""}"><i>${w.place ? x.SETUP.MEDALS[w.place - 1] || w.place : i + 1}</i><div><p>${esc(w.text)}</p><small>${esc(w.username ? "@" + w.username : `ID ${w.user_id}`)}${w.hidden ? ` · ${esc(P.t_hidden)}` : ""}</small>${w.flags ? `<small class="word-bad">${esc(P.t_flags(w.flags))}</small>` : ""}
+    // Сверху те, на кого жалуются, поэтому место считаем по голосам, а не по порядку в списке.
+    const rank = (w) => (w.hidden ? "–" : 1 + list.filter((o) => !o.hidden && o.votes > w.votes).length);
+    box.innerHTML = `<div class="board">${list.map((w) => `<article class="board-row ${w.place ? "won" : ""} ${w.hidden ? "hid" : ""}"><i>${w.place ? x.SETUP.MEDALS[w.place - 1] || w.place : rank(w)}</i><div><p>${esc(w.text)}</p><small>${esc(w.username ? "@" + w.username : `ID ${w.user_id}`)}${w.hidden ? ` · ${esc(P.t_hidden)}` : ""}</small>${w.flags ? `<small class="word-bad">${esc(P.t_flags(w.flags))}</small>` : ""}
         ${live ? `<button type="button" class="link" data-work="${w.id}" data-hide="${w.hidden ? "" : 1}">${esc(w.hidden ? P.show : P.hide)}</button>` : ""}</div><b>${decor("paw")}${w.votes}</b></article>`).join("")}</div>${live ? `<p class="hint">${esc(P.t_hint)}</p>` : ""}`;
     box.querySelectorAll("[data-work]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;

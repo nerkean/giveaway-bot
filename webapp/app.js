@@ -45,7 +45,7 @@
       ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
       me_free: "Бесплатный тариф", me_pm_t: "Мгновенные призы, конкурсы, расписание и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_total: "Розыгрышей",
       ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
-      me_work: "Инструменты", me_set: "Настройки", me_help: "Помощь", me_on: "включены", me_digest: "Письма по пятницам", me_digest_t: "Новые розыгрыши из афиши", me_digest_on: "По пятницам буду писать", me_digest_off: "Больше не присылаю", hm_adv: "Когда публиковать и что разыгрывать, по твоим же розыгрышам",
+      me_work: "Инструменты", me_set: "Настройки", me_help: "Помощь", me_on: "включены", me_digest: "Письма по пятницам", me_digest_t: "Новые розыгрыши из афиши", me_digest_on: "По пятницам буду писать", me_digest_off: "Больше не присылаю", hm_adv: "Когда публиковать и что разыгрывать, по твоим же розыгрышам", hm_air: "Скорее, началось!",
       inv_hello: "Тебя позвал организатор! После первого розыгрыша вас обоих ждёт золотой пост.", ls_gather: "сбор", ls_air: "в эфире", ls_empty_team: "", ls_empty_team_t: "", air_now: "Начать эфир сейчас", air_ask: "Начать прямой эфир? Приём участников закроется, и победителей увидят все одновременно.",
       j_fair_number: "Победит самый близкий ответ. Если ответы одинаковые, решит публичный маяк случайности.", j_fair_contest: "Победителей выбирают голосованием. При равных голосах решит публичный маяк случайности.",
       me_tour: "Как всё устроено", sounds: "Звуки", sounds_t: "Барабан, печать и мяу",
@@ -181,7 +181,7 @@
       ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
       me_free: "Free plan", me_pm_t: "Instant prizes, contests, a schedule and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_support: "Contact support", me_total: "Giveaways",
       ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
-      me_work: "Tools", me_set: "Settings", me_help: "Help", me_on: "on", me_digest: "Friday letters", me_digest_t: "New giveaways from the directory", me_digest_on: "I'll write on Fridays", me_digest_off: "No more letters", hm_adv: "When to post and what to give away, based on your own giveaways",
+      me_work: "Tools", me_set: "Settings", me_help: "Help", me_on: "on", me_digest: "Friday letters", me_digest_t: "New giveaways from the directory", me_digest_on: "I'll write on Fridays", me_digest_off: "No more letters", hm_adv: "When to post and what to give away, based on your own giveaways", hm_air: "Quick, it's starting!",
       inv_hello: "An organizer invited you! After your first giveaway you both get a golden post.", ls_gather: "gathering", ls_air: "live", ls_empty_team: "", ls_empty_team_t: "", air_now: "Go live now", air_ask: "Start the live show? Entries will close and everyone will see the winners at the same time.",
       j_fair_number: "The closest answer wins. If answers are equal, a public randomness beacon decides.", j_fair_contest: "The winners are chosen by vote. If votes are equal, a public randomness beacon decides.",
       me_tour: "How it works", sounds: "Sounds", sounds_t: "The drum, the stamp and a meow",
@@ -641,7 +641,7 @@
   // Билет в списке: слева что разыгрываем, справа на корешке — главное число.
   function ticket(g, kind) {
     const mine = kind === "mine", team = kind === "team", live = g.status === "active", planned = g.status === "scheduled", ink = dress(g.brand);
-    const stub = g.status === "gathering" ? `${GAMES.icons.hands}<small>${esc(L.ls_gather)}</small>` : g.on_air || (g.drawing && live) ? `${GAMES.icons.cast}<small>${esc(L.ls_air)}</small>` : planned ? `${timer(g.publish_at)}<small>${esc(L.ls_out)}</small>` : mine && g.claim ? `${ICON.gift}<small>${esc(L.hm_claim)}</small>` : live ? `${timer(g.end_at)}<small>${esc(L.left)}</small>`
+    const stub = g.status === "gathering" ? `${GAMES.icons.hands}<small>${esc(L.ls_gather)}</small>` : g.on_air ? `${GAMES.icons.cast}<small>${esc(L.ls_air)}</small>` : planned ? `${timer(g.publish_at)}<small>${esc(L.ls_out)}</small>` : mine && g.claim ? `${ICON.gift}<small>${esc(L.hm_claim)}</small>` : live ? `${timer(g.end_at)}<small>${esc(L.left)}</small>`
       : mine ? (g.won ? `${decor("crown")}<small>${esc(L.ls_won)}</small>` : `<small>${esc(L.ls_lost)}</small>`)
         : team ? `<small>${esc(L.ended)}</small>` : g.status === "cancelled" ? `<small>${esc(L.st_cancelled)}</small>` : `<b>${g.participants}</b><small>${esc(L.people(g.participants))}</small>`;
     const sub = mine || team ? `<span>${esc(g.channel)}</span>` : g.status === "finished" && g.winners.length ? `${ICON.star}<span>${esc(winnersLine(g))}</span>`
@@ -667,6 +667,8 @@
         <span class="hero-name">${esc(g.preview) || "—"}</span><span class="hero-foot"><span>${esc(g.channel.title)}</span>${ICON.arrow}</span>${decor("drips")}</a>`;
     const inkPrize = (g) => `<a class="ink hero ${g.premium ? "golden" : ""} ${dress(g.brand).cls}" ${dress(g.brand).style} href="#/j/${esc(g.code)}">${decor("splat2")}<span class="hero-kick">${decor("crown")}${esc(L.ls_won)}</span><span class="hero-title">${esc(L.hm_prize)}</span>
         <span class="hero-name plain">${esc(g.prize || g.preview)}</span><span class="hero-foot"><span>${esc(L.hm_prize_t(g.claim_until ? fmtShort(new Date(g.claim_until)) : ""))}</span><span class="btn paper sm">${ICON.gift}${esc(L.hm_claim)}</span></span>${decor("drips")}</a>`;
+    const inkAir = (g, mine) => `<a class="ink hero ${g.premium ? "golden" : ""} ${dress(g.brand).cls}" ${dress(g.brand).style} href="#/live/${esc(g.code)}">${decor("splat2")}<span class="hero-kick on-air">${GAMES.icons.cast}${esc(PLAY.P.live_on)}</span><span class="hero-title">${esc(g.preview) || "—"}</span>
+        <span class="hero-foot"><span>${esc(mine ? g.channel : g.channel.title)}</span><span class="btn paper sm">${esc(PLAY.P.live_go)}</span></span>${decor("drips")}</a>`;
     const inkCreate = () => `<a class="ink hero" href="#/new">${decor("splat2")}<span class="hero-title">${esc(L.hm_new)}</span><span class="hero-name plain">${esc(L.hm_new_t)}</span>
         <span class="hero-foot"><span class="btn paper">${ICON.plus}${esc(L.nav.add)}</span></span>${decor("drips")}</a>`;
     const inkSteps = () => `<div class="ink hero">${decor("splat2")}<span class="hero-title">${esc(L.hm_steps_title)}</span>
@@ -687,8 +689,12 @@
       const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
       const planned = items.filter(isWaiting).sort(bySoon);
       const joined = extra.joined.filter((g) => g.status === "active" || g.won), prize = joined.find((g) => g.claim);
+      const air = items.find((g) => g.on_air), airMine = extra.joined.find((g) => g.on_air);
       let hero, rest = "", mood = "hero", text;
-      if (prize) { // приз ждать не будет — это важнее всего
+      if (air || airMine) { // эфир идёт пару минут: всё остальное подождёт
+        hero = inkAir(air || airMine, !air); text = L.hm_air; mood = "win";
+        if (act.length) rest += `${heading(L.hm_also, allLink)}<div class="tks">${act.slice(0, 3).map((g) => ticket(g)).join("")}</div>`;
+      } else if (prize) { // приз ждать не будет — это важнее всего
         hero = inkPrize(prize); text = L.j_won_short; mood = "win";
         if (act.length || planned.length) rest += `${heading(L.nav.list, allLink)}<div class="tks">${[...act, ...planned].slice(0, 3).map((g) => ticket(g)).join("")}</div>`;
         else rest += `<a class="invite" href="#/channels">${decor("paw")}<span><b>${esc(L.hm_own)}</b><small>${esc(L.hm_own_t)}</small></span>${ICON.next}</a>`;

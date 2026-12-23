@@ -8,17 +8,20 @@ import hashlib
 import io
 import logging
 import re
+from datetime import timedelta
 from typing import Any
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from PIL import Image, UnidentifiedImageError
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
+from bot.database.engine import session_maker
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Logo, User
+from bot.utils.time import utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,7 @@ PALETTE = {
 LOGO_SIZE = 320
 MAX_LOGO_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 40_000_000
+KEEP_LOGO = timedelta(days=1)  # столько храним логотип, который уже нигде не стоит
 
 
 class BrandError(ValueError):
@@ -91,8 +95,23 @@ async def save_logo(session: AsyncSession, channel: Channel, raw: bytes) -> str:
             await session.commit()
         except IntegrityError:
             await session.rollback()
+    else:  # снова понадобился: уборка его пока не тронет
+        await session.execute(update(Logo).where(Logo.id == key).values(created_at=utcnow()))
+        await session.commit()
     await set_brand(session, channel.id, logo=key)
     return key
+
+
+async def sweep(_: Bot | None = None) -> None:
+    """Стирает логотипы, которых больше нигде нет: их сменили, канал отключили или человек удалил свои данные."""
+    async with session_maker() as session:
+        old = Logo.created_at < utcnow() - KEEP_LOGO
+        if (await session.scalar(select(Logo.id).where(old).limit(1))) is None:
+            return
+        used = set(await session.scalars(select(Channel.logo).where(Channel.logo.is_not(None))))
+        used |= {look["logo"] for look in await session.scalars(select(Giveaway.brand).where(Giveaway.brand.is_not(None))) if look and look["logo"]}
+        await session.execute(delete(Logo).where(old, Logo.id.not_in(used)))
+        await session.commit()
 
 
 async def channel_avatar(bot: Bot, chat_id: int) -> bytes:

@@ -66,6 +66,9 @@ async def test_invoice(bot, api, telegram):
     assert invoice.prices[0].amount == 2833 and len(invoice.description) <= 255 and len(invoice.payload.encode()) <= 128
     parsed = billing.parse_payload(invoice.payload)
     assert parsed.parts == answer["parts"] and parsed.user_id == OWNER
+    waiting = (await api("POST", "/api/pay/gifts", json={"gf": [YEAR, BEAR], "w": 3, "post": True, "check": True}))[1]
+    assert not waiting["paid"] and waiting["url"] is None  # ждём оплату, новых счетов не создаём
+    assert len([c for c in telegram.calls if isinstance(c, methods.CreateInvoiceLink)]) == 1
     await pay(2530, 253, 50)
     assert (await api("POST", "/api/pay/gifts", json={"gf": [YEAR, BEAR], "w": 3, "post": True}))[1]["paid"]
     for bad in ({"gf": [{"id": "rare"}], "w": 1}, {"gf": [{"premium": 5}], "w": 1}, {"gf": [None], "w": 1}, {"gf": [YEAR], "w": 3}, {"gf": "x", "w": 1}):

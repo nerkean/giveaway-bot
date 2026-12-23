@@ -142,6 +142,8 @@ async def test_contest(bot, api, telegram):
         for author in authors:
             assert (await vote(user, author))[0] == 200
     assert (await vote(20, 4))[1]["code"] == "spent"
+    mine = (await api("GET", path(gid, "/works"), 20))[1]["picked"]
+    assert {item["id"] for item in mine} == {works[1], works[2], works[3]} and mine[0]["text"].startswith("Кличка")
     assert (await vote(20, 2, on=False))[1]["left"] == 1 and (await vote(20, 4))[0] == 200
     assert (await vote(21, 3))[1]["left"] == 1  # второй раз за то же — не второй голос
     telegram.subscribers.discard(30)
