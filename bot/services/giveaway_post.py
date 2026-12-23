@@ -28,10 +28,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
-from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant
+from bot.database.models import Channel, Giveaway, GiveawayStatus, Mode, Participant
 from bot.i18n import t
 from bot.keyboards.inline import participate_kb, results_kb
-from bot.services import card
+from bot.services import card, play
 from bot.services.antifraud import giveaway_code
 from bot.utils.telegram import (
     CAPTION_MAX_LEN,
@@ -130,7 +130,12 @@ def results_text(giveaway: Giveaway, winners: Sequence[Participant], participant
             line = f"{number}. {line}"
         if prize := prize_for(giveaway, place):
             line += f" — {html.escape(prize)}"
-        lines.append(line + (" ✅" if winner.claimed_at else ""))
+        line += " ✅" if winner.claimed_at else ""
+        if number <= 10 and (note := play.result_note(giveaway, winner, lang)):
+            line += f"\n<i>{note}</i>"
+        lines.append(line)
+    if giveaway.mode == Mode.NUMBER and giveaway.task:
+        lines.append("\n" + t(lang, "results.answer", answer=play.grouped(giveaway.task["answer"])))
     text = t(lang, "results.one" if len(winners) == 1 else "results.many", winners="\n".join(lines), participants=participants)
     if giveaway.claim_hours:
         waiting = [w for w in winners if not w.claimed_at]
@@ -160,7 +165,11 @@ def render_post(
         giveaway.text,
         t(lang, "post.conditions", channels="\n".join(f"• {ref.html}" for ref in refs)),
     ]
-    going = giveaway.status in (GiveawayStatus.ACTIVE, GiveawayStatus.SCHEDULED)
+    going = giveaway.status in (GiveawayStatus.ACTIVE, GiveawayStatus.SCHEDULED, GiveawayStatus.GATHERING)
+    if giveaway.mode != Mode.RANDOM:
+        parts.append(play.task_text(giveaway, lang))
+    if going and giveaway.quiz:
+        parts.append(play.quiz_text(giveaway, lang))
     if going and giveaway.secret_word:
         parts.append(t(lang, "post.word", hint=html.escape(giveaway.word_hint or t(lang, "post.word_hint"))))
     if going and giveaway.friends:

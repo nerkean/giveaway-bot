@@ -6,6 +6,8 @@
 """
 from typing import Any
 
+from bot.i18n_more import MORE
+
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = ("ru", "en")
 _RU_LIKE = {"ru", "uk", "be", "kk"}
@@ -850,3 +852,4 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
     },
 }
+TEXTS.update(MORE)

@@ -37,6 +37,7 @@ from bot.database.models import (
     Stage,
     User,
     Visit,
+    Vote,
 )
 from bot.utils.time import DEFAULT_TZ, utcnow
 
@@ -345,8 +346,12 @@ async def has_draw(session: AsyncSession, giveaway_id: int) -> bool:
     return await session.scalar(select(Draw.giveaway_id).where(Draw.giveaway_id == giveaway_id)) is not None
 
 
-async def freeze_tickets(session: AsyncSession, giveaway_id: int, closed_at: datetime, beacon_round: int) -> Draw:
-    """Замораживает список билетов. Если это уже сделал другой процесс, возвращает его список."""
+async def freeze_tickets(
+    session: AsyncSession, giveaway_id: int, closed_at: datetime, beacon_round: int, scores: dict[int, int] | None = None
+) -> Draw:
+    """Замораживает список билетов. Если это уже сделал другой процесс, возвращает его список.
+
+    scores — результаты игры {id участника: очки}: тогда в списке только те, у кого он есть (services/play.py)."""
     missing = await session.scalars(select(Participant).where(
         Participant.giveaway_id == giveaway_id, Participant.ticket.is_(None)))
     for participant in missing:  # вступили до появления билетов
@@ -356,8 +361,15 @@ async def freeze_tickets(session: AsyncSession, giveaway_id: int, closed_at: dat
         *await session.scalars(select(Participant.ticket).where(Participant.giveaway_id == giveaway_id)),
         *await session.scalars(select(BonusTicket.ticket).where(BonusTicket.giveaway_id == giveaway_id)),
     ]
+    by_ticket: dict[str, int] | None = None
+    if scores is not None:
+        owners = await session.execute(select(Participant.id, Participant.ticket).where(Participant.giveaway_id == giveaway_id))
+        by_ticket = {ticket: scores[pid] for pid, ticket in owners.all() if pid in scores and ticket}
+        tickets = list(by_ticket)
+        if scores:
+            await session.execute(update(Participant), [{"id": pid, "score": score} for pid, score in scores.items()])
     draw = Draw(giveaway_id=giveaway_id, closed_at=closed_at, beacon_round=beacon_round,
-                tickets=sorted(t for t in tickets if t), winners=[], passed={})
+                tickets=sorted(t for t in tickets if t), winners=[], passed={}, scores=by_ticket)
     session.add(draw)
     try:
         await session.commit()
@@ -739,13 +751,14 @@ async def find_similar(
 async def add_checked_participant(
     session: AsyncSession, giveaway_id: int, user_tg_id: int, username: str | None, *,
     device_hash: str | None = None, fp_hash: str | None = None, ip_hash: str | None = None,
-    similar_to: int | None = None, invited_by: int | None = None,
+    similar_to: int | None = None, invited_by: int | None = None, source: int | None = None,
+    guess: int | None = None, work: str | None = None,
 ) -> bool:
     """True — добавлен, False — уже участвует. Прежняя запись о блокировке (если была) снимается."""
     session.add(Participant(
         giveaway_id=giveaway_id, user_tg_id=user_tg_id, username=username,
         device_hash=device_hash, fp_hash=fp_hash, ip_hash=ip_hash, similar_to=similar_to,
-        invited_by=invited_by,
+        invited_by=invited_by, source=source, guess=guess, work=work,
     ))
     await session.execute(
         delete(BlockedJoin).where(BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.user_tg_id == user_tg_id)
@@ -836,6 +849,7 @@ async def wipe_signals(session: AsyncSession, giveaway_id: int) -> None:
         update(Participant).where(Participant.giveaway_id == giveaway_id)
         .values(device_hash=None, fp_hash=None, ip_hash=None)
     )
+    await session.execute(update(Vote).where(Vote.giveaway_id == giveaway_id).values(device_hash=None, fp_hash=None, ip_hash=None))
     await session.commit()
 
 

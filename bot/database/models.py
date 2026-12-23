@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -54,10 +55,19 @@ class Base(DeclarativeBase):
 
 
 class GiveawayStatus(StrEnum):
+    GATHERING = "gathering"  # ждёт каналы-партнёры, пост выйдет по кнопке организатора (services/team.py)
     SCHEDULED = "scheduled"  # пост ещё не вышел, ждёт своего времени (services/planner.py)
     ACTIVE = "active"
     FINISHED = "finished"
     CANCELLED = "cancelled"
+
+
+class Mode(StrEnum):
+    """Как определяется победитель (services/play.py). При равенстве порядок всегда решает маяк."""
+
+    RANDOM = "random"
+    NUMBER = "number"  # чей ответ ближе к загаданному числу
+    CONTEST = "contest"  # за чью работу больше голосов
 
 
 class Stage(StrEnum):
@@ -100,9 +110,23 @@ class User(Base):
     tour_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Часовой пояс для постов и сообщений; пусто — московский.
     tz: Mapped[str | None] = mapped_column(String(40))
+    # Тариф «Свои чернила»: включает всё из золотого месяца (services/brand.py).
+    brand_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    brand_renewal_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Кто позвал в организаторы (services/invites.py).
+    invited_by: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    # Письмо с новинками афиши: согласие и когда приходило последнее.
+    digest: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    digest_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    @property
+    def has_brand(self) -> bool:
+        return self.brand_until is not None and self.brand_until > utcnow()
 
     @property
     def has_active_premium(self) -> bool:
+        if self.has_brand:
+            return True
         if not self.is_premium:
             return False
         return self.premium_until is None or self.premium_until > utcnow()
@@ -117,6 +141,19 @@ class Channel(Base):
     channel_id: Mapped[int] = mapped_column(BigInteger, index=True)
     title: Mapped[str] = mapped_column(String(256))
     username: Mapped[str | None] = mapped_column(String(64))
+    # Свои чернила канала: цвет «#rrggbb» и логотип (ключ в таблице logos).
+    ink: Mapped[str | None] = mapped_column(String(7))
+    logo: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Logo(Base):
+    """Логотип канала. Ключ — отпечаток картинки, поэтому прошлые розыгрыши не меняются вместе с каналом."""
+
+    __tablename__ = "logos"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -179,6 +216,24 @@ class Giveaway(Base):
     repeat: Mapped[str | None] = mapped_column(String(8))
     # Афиша: pending | approved | rejected, пусто — организатор не просил.
     listed: Mapped[str | None] = mapped_column(String(10), index=True)
+    # Как выбираем победителя и задание к нему (services/play.py):
+    # number — {q, lo, hi, answer, salt}, contest — {q}.
+    mode: Mapped[str] = mapped_column(String(8), default=Mode.RANDOM, server_default=Mode.RANDOM.value)
+    task: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # Викторина на входе: [{q, o: [варианты], a: номер верного}] и сколько раз можно ошибиться (пусто — сколько угодно).
+    quiz: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON(none_as_null=True))
+    quiz_tries: Mapped[int | None] = mapped_column(Integer)
+    # Мгновенные призы: {codes: [промокоды], odds: выигрывает каждый N-й} (services/instant.py).
+    instant: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    # Прямой эфир: победителей показываем всем сразу в show_at, а итоги в канал выходят после показа (services/live.py).
+    live: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    show_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    live_called: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # позвали ли на эфир
+    # Подарки Telegram по местам (пусто — на этом месте обычный приз) и оплата, из которой они куплены (services/gifts.py).
+    gifts: Mapped[list[dict[str, Any] | None] | None] = mapped_column(JSON(none_as_null=True))
+    gift_payment_id: Mapped[int | None] = mapped_column(Integer)
+    # Снимок оформления на момент публикации: {ink, logo} (services/brand.py).
+    brand: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     # Анализ: итоговые числа после удаления Visit и [проверено, осталось] подписчиков через неделю.
     insight: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     retention: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
@@ -213,6 +268,12 @@ class Participant(Base):
     # Язык личного сообщения об итогах; пусто — человек о нём не просил.
     notify_lang: Mapped[str | None] = mapped_column(String(8))
     invited_by: Mapped[int | None] = mapped_column(BigInteger)  # чья ссылка привела
+    source: Mapped[int | None] = mapped_column(Integer)  # из поста какого партнёра пришёл (пусто — из основного)
+    # Ответ в «угадай число» или работа в конкурсе; score — итог: насколько ошибся или сколько набрал голосов.
+    guess: Mapped[int | None] = mapped_column(BigInteger)
+    work: Mapped[str | None] = mapped_column(String(400))
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # работу скрыли
+    score: Mapped[int | None] = mapped_column(BigInteger)
     notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Для победителя: место, срок «Забираю!», когда забрал, получил ли приз на самом деле и когда об этом спросили.
     place: Mapped[int | None] = mapped_column(Integer)
@@ -235,6 +296,81 @@ class BonusTicket(Base):
     ticket: Mapped[str] = mapped_column(String(16), default=lambda: secrets.token_hex(8))
 
 
+class Vote(Base):
+    """Голос за работу в конкурсе (up) или жалоба на неё (flag). Признаки устройства стираются после итогов."""
+
+    __tablename__ = "votes"
+    __table_args__ = (Index("ix_vote_unique", "participant_id", "user_tg_id", "kind", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id", ondelete="CASCADE"))
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    kind: Mapped[str] = mapped_column(String(4), default="up")
+    device_hash: Mapped[str | None] = mapped_column(String(32))
+    fp_hash: Mapped[str | None] = mapped_column(String(32))
+    ip_hash: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Scratch(Base):
+    """Мгновенный приз: раунд маяка назначается до того, как его число станет известно."""
+
+    __tablename__ = "scratches"
+    __table_args__ = (Index("ix_scratch_unique", "giveaway_id", "user_tg_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    ticket: Mapped[str] = mapped_column(String(16))
+    round: Mapped[int] = mapped_column(BigInteger)
+    randomness: Mapped[str | None] = mapped_column(String(64))
+    won: Mapped[bool | None] = mapped_column(Boolean)  # пусто — число ещё не вышло
+    code: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Partner(Base):
+    """Канал-партнёр в совместном розыгрыше. Название храним здесь: канал принадлежит другому человеку."""
+
+    __tablename__ = "partners"
+    __table_args__ = (Index("ix_partner_unique", "giveaway_id", "channel_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    channel_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(String(256))
+    username: Mapped[str | None] = mapped_column(String(64))
+    post: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # публиковать ли пост и у него
+    message_id: Mapped[int | None] = mapped_column(BigInteger)
+    results_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class GiftStatus(StrEnum):
+    PENDING = "pending"  # можно отправлять
+    SENDING = "sending"  # отправляем прямо сейчас или не знаем, дошёл ли запрос
+    SENT = "sent"
+    REFUSED = "refused"  # человек запретил подарки: ждём, пока разрешит
+
+
+class GiftSend(Base):
+    """Один подарок Telegram за одно место. Удаляется только вместе с розыгрышем."""
+
+    __tablename__ = "gift_sends"
+    __table_args__ = (Index("ix_gift_place", "giveaway_id", "place", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    place: Mapped[int] = mapped_column(Integer)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger)
+    gift: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(8), index=True)
+    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Draw(Base):
     """Протокол розыгрыша для открытой проверки (см. services/fairness.py). Только билеты, без имён и ID."""
 
@@ -253,6 +389,8 @@ class Draw(Base):
     passed: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
     # Замены по порядку: [[прежний билет, новый билет], …]. Новый победитель занимает место прежнего.
     swaps: Mapped[list[list[str]] | None] = mapped_column(JSON(none_as_null=True))
+    # Для «угадай число» и конкурса: билет -> на сколько ошибся или сколько набрал голосов.
+    scores: Mapped[dict[str, int] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class PayStatus(StrEnum):
@@ -269,7 +407,8 @@ class Payment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
-    kind: Mapped[str] = mapped_column(String(8))  # post | sub
+    kind: Mapped[str] = mapped_column(String(8))  # post | sub | brand | gifts
+    parts: Mapped[dict[str, int] | None] = mapped_column(JSON(none_as_null=True))  # для gifts: {gifts, fee, post}
     stars: Mapped[int] = mapped_column(Integer)
     charge_id: Mapped[str] = mapped_column(String(256), unique=True)
     status: Mapped[str] = mapped_column(String(16), index=True)
@@ -291,6 +430,10 @@ class Visit(Base):
     lang: Mapped[str | None] = mapped_column(String(8))
     tg_premium: Mapped[bool | None] = mapped_column(Boolean)
     invited_by: Mapped[int | None] = mapped_column(BigInteger)
+    source: Mapped[int | None] = mapped_column(Integer)  # из поста какого партнёра
+    # Викторина: на сколько вопросов уже ответил верно и сколько раз ошибся.
+    quiz_done: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    quiz_wrong: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

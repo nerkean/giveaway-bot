@@ -28,7 +28,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from bot.config import settings
-from bot.database.models import Participant
+from bot.database.models import Participant, Vote
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ class Reason(StrEnum):
     DEVICE = "device"
     SIMILAR = "similar"
     OWNER = "owner"  # исключён организатором
+    QUIZ = "quiz"  # закончились попытки в викторине
 
 
 def _sign(purpose: str, value: str) -> str:
@@ -122,7 +123,7 @@ class Verdict:
     match_user_id: int | None = None
 
 
-def judge(level: str, signals: Signals, user_id: int, similar: Sequence[Participant]) -> Verdict:
+def judge(level: str, signals: Signals, user_id: int, similar: Sequence[Participant | Vote]) -> Verdict:
     """similar — участники этого розыгрыша, у которых совпал хотя бы один признак."""
     others = [p for p in similar if p.user_tg_id != user_id]
     for p in others:

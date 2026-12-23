@@ -29,7 +29,7 @@ RETRY_FOR = timedelta(hours=1)  # сколько ждём Telegram, прежде
 STUCK_AFTER = timedelta(minutes=10)  # дольше публикация не длится: бота остановили посреди неё
 # Что переходит в следующий розыгрыш серии. Промокоды одноразовые, поэтому их здесь нет.
 COPIED = ("text", "photo_file_id", "winners_count", "lang", "protection", "with_signature", "button_text", "button_style",
-          "remind_before", "friends", "secret_word", "word_hint", "tz", "prizes", "claim_hours", "card", "repeat")
+          "remind_before", "friends", "secret_word", "word_hint", "tz", "prizes", "claim_hours", "card", "repeat", "mode", "task", "quiz", "quiz_tries")
 
 
 def next_moment(moment: datetime, repeat: str, tz: str | None) -> datetime:

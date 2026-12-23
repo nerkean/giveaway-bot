@@ -16,6 +16,7 @@ from bot.web.api import routes as api_routes
 from bot.web.auth import auth_middleware
 from bot.web.join_api import routes as join_routes
 from bot.web.limits import LIMITER, RateLimiter, errors_middleware, limit_middleware
+from bot.web.play_api import routes as play_routes
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     app.router.add_static("/app/", WEBAPP_DIR, show_index=False)
     app.add_routes(api_routes)
     app.add_routes(join_routes)
+    app.add_routes(play_routes)
     app.add_routes(afisha_routes)
     app.add_routes(admin_routes)
     if dp is not None:

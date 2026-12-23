@@ -11,13 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
+from bot.database import play as play_db
 from bot.database.engine import session_maker
-from bot.database.models import Giveaway, GiveawayStatus, Participant
+from bot.database.models import Giveaway, GiveawayStatus, Mode, Participant
 from bot.i18n import t
-from bot.services import afisha, fairness, prizes
+from bot.services import afisha, fairness, play, prizes
 from bot.services.antifraud import (
     Protection,
     Reason,
+    Signals,
     challenges,
     client_ip,
     giveaway_lock,
@@ -52,11 +54,11 @@ DEVICE_COOKIE = "kl_device"
 DEVICE_HEADER = "X-Klyaksa-Device"
 
 
-def _fail(status: int, code: str, message: str, **extra: Any) -> web.Response:
+def fail(status: int, code: str, message: str, **extra: Any) -> web.Response:
     return web.json_response({"error": message, "code": code, **extra}, status=status)
 
 
-def _device_token(request: web.Request) -> str | None:
+def device_token(request: web.Request) -> str | None:
     """Метка хранится в двух местах: если стёрли одно, восстановится из другого."""
     for token in (request.headers.get(DEVICE_HEADER), request.cookies.get(DEVICE_COOKIE)):
         if valid_device_token(token):
@@ -64,7 +66,7 @@ def _device_token(request: web.Request) -> str | None:
     return None
 
 
-async def _load(request: web.Request) -> Giveaway | None:
+async def load_giveaway(request: web.Request) -> Giveaway | None:
     giveaway_id = parse_giveaway_code(split_ref(request.match_info["code"])[0])
     if giveaway_id is None:
         return None
@@ -88,7 +90,7 @@ async def _verify_url(session: AsyncSession, giveaway: Giveaway) -> str | None:
     return verify_link(giveaway.id) if await crud.has_draw(session, giveaway.id) else None
 
 
-def _is_open(giveaway: Giveaway) -> bool:
+def is_open(giveaway: Giveaway) -> bool:
     return giveaway.status == GiveawayStatus.ACTIVE and ensure_utc(giveaway.end_at) > utcnow()
 
 
@@ -96,7 +98,7 @@ def _is_open(giveaway: Giveaway) -> bool:
 async def join_view(request: web.Request) -> web.Response:
     user: User = request["user"]
     bot: Bot = request.app["bot"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, t(request["lang"], "join.not_found"))
 
@@ -106,14 +108,17 @@ async def join_view(request: web.Request) -> web.Response:
         participant = await crud.get_participant(session, giveaway.id, user.id)
         block = await crud.get_block(session, giveaway.id, user.id)
         count = await crud.count_participants(session, giveaway.id)
-        winners = await crud.list_winners(session, giveaway.id)
+        # Пока идёт выбор (а в эфире — показ), победителей не раскрываем даже им самим.
+        winners = [] if giveaway.is_drawing else await crud.list_winners(session, giveaway.id)
+        quiz_done, quiz_wrong = await play_db.quiz_state(session, giveaway.id, user.id) if giveaway.quiz else (0, 0)
+        works = len(await play_db.work_ids(session, giveaway.id)) if giveaway.mode == Mode.CONTEST else 0
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         verified = await _verify_url(session, giveaway)
         bonus = await crud.bonus_tickets(session, giveaway.id, user.id) if giveaway.friends else []
         trust = (await crud.trust(session, [giveaway.owner_tg_id])).get(giveaway.owner_tg_id, NEWCOMER)
 
     conditions: list[dict[str, Any]] = [{"title": r.title, "url": r.url, "ok": None} for r in refs]
-    if _is_open(giveaway) and participant is None:
+    if is_open(giveaway) and participant is None:
         check = await check_subscriptions(bot, user.id, giveaway.required_channels)
         for ref, item in zip(refs, conditions, strict=True):
             item["ok"] = None if ref.chat_id in check.unknown else ref.chat_id not in check.missing
@@ -127,7 +132,7 @@ async def join_view(request: web.Request) -> web.Response:
         "text": giveaway.text,
         "channel": channel.title if channel else "",
         "status": giveaway.status,
-        "open": _is_open(giveaway),
+        "open": is_open(giveaway),
         "drawing": giveaway.is_drawing,
         "end_at": ensure_utc(giveaway.end_at).isoformat(),
         "participants": count,
@@ -140,10 +145,19 @@ async def join_view(request: web.Request) -> web.Response:
         "link": await join_link(bot, giveaway.id, participant.ticket if participant and giveaway.friends else None),
         "golden": giveaway.is_premium,
         "friends": {"tickets": bonus, "max": MAX_BONUS} if giveaway.friends else None,
-        "won": bool(participant and participant.is_winner),
+        "won": bool(participant and participant.is_winner and not giveaway.is_drawing),
+        "mode": giveaway.mode,
+        "task": play.task_json(giveaway, participant),
+        "works": works,
+        "quiz": {
+            "questions": [{"q": item["q"], "o": item["o"]} for item in giveaway.quiz], "done": quiz_done,
+            "left": max(0, giveaway.quiz_tries - quiz_wrong) if giveaway.quiz_tries else None,
+            "out": bool(block and block.reason == Reason.QUIZ and not block.allowed), "free": bool(block and block.allowed),
+        } if giveaway.quiz and is_open(giveaway) and participant is None else None,
         "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
         "winners": [{"username": w.username, "me": w.user_tg_id == user.id, "place": w.place or number,
-                     "prize": prize_for(giveaway, w.place or number), "claimed": w.claimed_at is not None}
+                     "prize": prize_for(giveaway, w.place or number), "claimed": w.claimed_at is not None,
+                     "guess": w.guess, "work": w.work, "score": w.score if giveaway.mode != Mode.RANDOM else None}
                     for number, w in enumerate(winners, start=1)],
         "protected": protected,
         "tz": giveaway.tz,
@@ -157,8 +171,8 @@ async def join_view(request: web.Request) -> web.Response:
         "afisha": bool(settings.admin_ids),
     })
     # Метку ставим только там, где она нужна.
-    if protected and _is_open(giveaway):
-        token = _device_token(request) or issue_device_token()
+    if protected and is_open(giveaway):
+        token = device_token(request) or issue_device_token()
         response.headers[DEVICE_HEADER] = token
         # SameSite=None: в веб-версии Telegram приложение открывается во фрейме чужого сайта.
         response.set_cookie(DEVICE_COOKIE, token, max_age=180 * 86400, path="/api/join",
@@ -186,7 +200,7 @@ async def verify_data(request: web.Request) -> web.Response:
         else client_ip(request.remote, request.headers.get("X-Forwarded-For"))
     if not request.app[LIMITER].allow(f"verify:{ip}", 2.0):
         return json_error(429, "too many requests")
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, "not found")
     async with session_maker() as session:
@@ -209,6 +223,9 @@ async def verify_data(request: web.Request) -> web.Response:
         "passed": draw.passed,
         "swaps": draw.swaps or [],
         "prizes": giveaway.prizes,
+        "mode": giveaway.mode,
+        "scores": draw.scores,
+        "task": play.task_json(giveaway, None),
     }, headers={"Cache-Control": "no-cache"})
     response.enable_compression()
     return response
@@ -219,19 +236,19 @@ async def join_notify(request: web.Request) -> web.Response:
     """«Сообщить об итогах»: сразу пишем человеку — так видно, что он разрешил сообщения."""
     user: User = request["user"]
     lang = request["lang"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, t(lang, "join.not_found"))
     async with session_maker() as session:
         participant = await crud.get_participant(session, giveaway.id, user.id)
-        if participant is None or not _is_open(giveaway):
-            return _fail(409, "closed", t(lang, "join.finished"))
+        if participant is None or not is_open(giveaway):
+            return fail(409, "closed", t(lang, "join.finished"))
         if participant.notify_lang is None:
             try:
                 await mascot.send(request.app["bot"], user.id, "wave", t(lang, "letter.hello"))
             except TelegramAPIError as error:
                 logger.info("Cannot message a participant: %s", error)
-                return _fail(409, "no_access", t(lang, "letter.no_access"))
+                return fail(409, "no_access", t(lang, "letter.no_access"))
             await crud.set_notify_lang(session, participant, lang)
     return web.json_response({"ok": True})
 
@@ -241,16 +258,16 @@ async def join_claim(request: web.Request) -> web.Response:
     """Победитель забирает приз. В ответе — промокод, если организатор его положил."""
     user: User = request["user"]
     lang = request["lang"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, t(lang, "join.not_found"))
     if giveaway.status != GiveawayStatus.FINISHED or giveaway.is_drawing:
-        return _fail(409, "late", t(lang, "join.claim_late"))
+        return fail(409, "late", t(lang, "join.claim_late"))
     done = await prizes.claim(request.app["bot"], giveaway, user.id)
     async with session_maker() as session:
         winner = await crud.get_participant(session, giveaway.id, user.id)
     if winner is None or not winner.is_winner or not (done or winner.claimed_at):
-        return _fail(409, "late", t(lang, "join.claim_late"))
+        return fail(409, "late", t(lang, "join.claim_late"))
     return web.json_response({"ok": True, "prize": _prize_json(giveaway, winner)})
 
 
@@ -259,17 +276,17 @@ async def join_received(request: web.Request) -> web.Response:
     """Победитель говорит, дошёл ли приз: {ok}. Пожаловаться можно не сразу — приз могут ещё вручать."""
     user: User = request["user"]
     lang = request["lang"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     try:
         got = (await request.json())["ok"] is True
     except (ValueError, KeyError, TypeError):
-        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+        return fail(400, "bad_request", t(lang, "wa.bad_data"))
     if giveaway is None:
         return json_error(404, t(lang, "join.not_found"))
     async with session_maker() as session:
         winner = await crud.get_participant(session, giveaway.id, user.id)
     if winner is None or not winner.is_winner or (not got and not prizes.can_complain(giveaway)):
-        return _fail(409, "late", t(lang, "join.claim_late"))
+        return fail(409, "late", t(lang, "join.claim_late"))
     await prizes.answer_delivery(request.app["bot"], giveaway, user.id, user.username, got=got)
     return web.json_response({"ok": True})
 
@@ -279,13 +296,13 @@ async def join_report(request: web.Request) -> web.Response:
     """Жалоба на розыгрыш: {reason}. Уходит администраторам бота, организатор о ней не узнаёт."""
     user: User = request["user"]
     lang = request["lang"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     try:
         reason = (await request.json())["reason"]
     except (ValueError, KeyError, TypeError):
         reason = None
     if reason not in afisha.REASONS:
-        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+        return fail(400, "bad_request", t(lang, "wa.bad_data"))
     if giveaway is None or giveaway.owner_tg_id == user.id:
         return json_error(404, t(lang, "join.not_found"))
     fresh = await afisha.report(request.app["bot"], giveaway, user.id, reason)
@@ -297,31 +314,66 @@ def _wrong_word(giveaway: Giveaway, user_id: int, word: object, lang: str) -> we
     if not giveaway.secret_word:
         return None
     if challenges.locked(user_id, "word"):
-        return _fail(429, "locked", t(lang, "join.too_many"))
+        return fail(429, "locked", t(lang, "join.too_many"))
     if plain_word(str(word or "")) != plain_word(giveaway.secret_word):
         challenges.fail(user_id, "word")
-        return _fail(400, "word", t(lang, "join.wrong_word"))
+        return fail(400, "word", t(lang, "join.wrong_word"))
     return None
+
+
+async def _check_tasks(giveaway: Giveaway, user_id: int, body: dict[str, Any], lang: str) -> web.Response | dict[str, Any]:
+    """Кодовое слово, викторина и ответ в игре. Возвращает поля участника (guess, work) или отказ."""
+    if wrong := _wrong_word(giveaway, user_id, body.get("word"), lang):
+        return wrong
+    if giveaway.quiz:
+        async with session_maker() as session:
+            done, _ = await play_db.quiz_state(session, giveaway.id, user_id)
+            block = await crud.get_block(session, giveaway.id, user_id)
+        if block and block.reason == Reason.QUIZ and not block.allowed:
+            return fail(403, "blocked", t(lang, "play.quiz_out"))
+        if done < len(giveaway.quiz) and not (block and block.allowed):
+            return fail(409, "quiz", t(lang, "play.quiz_first"))
+    try:
+        if giveaway.mode == Mode.NUMBER:
+            return {"guess": play.clean_guess(giveaway, body.get("guess"))}
+        if giveaway.mode == Mode.CONTEST:
+            return {"work": play.clean_work(body.get("work"))}
+    except play.PlayError as error:
+        return fail(400, "play", t(lang, str(error)))
+    return {}
+
+
+def read_signals(request: web.Request, giveaway: Giveaway, fingerprint: object) -> Signals | None:
+    """Признаки устройства из запроса. None — приложение прислало не то, что должно."""
+    token = device_token(request)
+    if token is None or not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        return None
+    if settings.client_ip_header:
+        ip = client_ip(request.headers.get(settings.client_ip_header), None)
+    else:
+        ip = client_ip(request.remote, request.headers.get("X-Forwarded-For"))
+    return make_signals(giveaway.id, token, fingerprint, ip)
 
 
 @routes.post("/api/join/{code}/challenge")
 async def join_challenge(request: web.Request) -> web.Response:
     user: User = request["user"]
     lang = request["lang"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, t(lang, "join.not_found"))
-    if not _is_open(giveaway):
-        return _fail(409, "closed", t(lang, "join.finished"))
+    if not is_open(giveaway):
+        return fail(409, "closed", t(lang, "join.finished"))
     if challenges.locked(user.id):
-        return _fail(429, "locked", t(lang, "join.too_many"))
-    if giveaway.secret_word:  # слово раньше картинок: незачем искать Кляксу, если слово не то
-        try:
-            body = await request.json()
-        except ValueError:
-            body = None
-        if wrong := _wrong_word(giveaway, user.id, body.get("word") if isinstance(body, dict) else None, lang):
-            return wrong
+        return fail(429, "locked", t(lang, "join.too_many"))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    # Слово и задания раньше картинок: незачем искать Кляксу, если участвовать ещё рано.
+    ready = await _check_tasks(giveaway, user.id, body if isinstance(body, dict) else {}, lang)
+    if isinstance(ready, web.Response):
+        return ready
     challenge_id, mood, options = challenges.create(giveaway.id, user.id)
     return web.json_response({"id": challenge_id, "mood": mood, "options": options})
 
@@ -331,17 +383,17 @@ async def join_submit(request: web.Request) -> web.Response:
     user: User = request["user"]
     lang = request["lang"]
     bot: Bot = request.app["bot"]
-    giveaway = await _load(request)
+    giveaway = await load_giveaway(request)
     if giveaway is None:
         return json_error(404, t(lang, "join.not_found"))
-    if not _is_open(giveaway):
-        return _fail(409, "closed", t(lang, "join.finished"))
+    if not is_open(giveaway):
+        return fail(409, "closed", t(lang, "join.finished"))
     try:
         body = await request.json()
     except ValueError:
         body = None
     if not isinstance(body, dict):
-        return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+        return fail(400, "bad_request", t(lang, "wa.bad_data"))
 
     async with session_maker() as session:
         if await crud.is_participant(session, giveaway.id, user.id):
@@ -350,35 +402,31 @@ async def join_submit(request: web.Request) -> web.Response:
     # Подписка — раньше задания: незачем тратить попытку, если условия ещё не выполнены.
     check = await check_subscriptions(bot, user.id, giveaway.required_channels)
     if not check.ok:
-        return _fail(409, "conditions", t(lang, "join.need_subs" if check.missing else "join.unavailable"))
+        return fail(409, "conditions", t(lang, "join.need_subs" if check.missing else "join.unavailable"))
 
-    if wrong := _wrong_word(giveaway, user.id, body.get("word"), lang):
-        return wrong
+    ready = await _check_tasks(giveaway, user.id, body, lang)
+    if isinstance(ready, web.Response):
+        return ready
 
     protected = giveaway.protection != Protection.OFF
     signals = None
     if protected:
-        fingerprint, token = body.get("fp"), _device_token(request)
-        if token is None or not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
-            return _fail(400, "bad_request", t(lang, "wa.bad_data"))
+        signals = read_signals(request, giveaway, body.get("fp"))
+        if signals is None:
+            return fail(400, "bad_request", t(lang, "wa.bad_data"))
         if challenges.locked(user.id):
-            return _fail(429, "locked", t(lang, "join.too_many"))
+            return fail(429, "locked", t(lang, "join.too_many"))
         if not challenges.check(giveaway.id, user.id, body.get("challenge"), body.get("answer")):
-            return _fail(400, "challenge", t(lang, "join.wrong_cat"))
-        if settings.client_ip_header:
-            ip = client_ip(request.headers.get(settings.client_ip_header), None)
-        else:
-            ip = client_ip(request.remote, request.headers.get("X-Forwarded-For"))
-        signals = make_signals(giveaway.id, token, fingerprint, ip)
+            return fail(400, "challenge", t(lang, "join.wrong_cat"))
 
     async with giveaway_lock(giveaway.id), session_maker() as session:
         fresh = await crud.get_giveaway(session, giveaway.id)
-        if fresh is None or not _is_open(fresh):  # завершили, пока человек проходил проверку
-            return _fail(409, "closed", t(lang, "join.finished"))
+        if fresh is None or not is_open(fresh):  # завершили, пока человек проходил проверку
+            return fail(409, "closed", t(lang, "join.finished"))
         block = await crud.get_block(session, giveaway.id, user.id)
         allowed = bool(block and block.allowed)
         if block and block.reason == Reason.OWNER and not allowed:
-            return _fail(403, "blocked", t(lang, "join.blocked_owner"))
+            return fail(403, "blocked", t(lang, "join.blocked_owner"))
         similar_to: int | None = None
         if signals and not allowed:
             similar = await crud.find_similar(session, giveaway.id, signals.device_hash, signals.ip_hash)
@@ -386,7 +434,7 @@ async def join_submit(request: web.Request) -> web.Response:
             if verdict.blocked and verdict.reason:
                 await crud.block_user(session, giveaway.id, user.id, user.username, verdict.reason, verdict.match_user_id)
                 logger.info("Giveaway #%s: blocked a second account (%s)", giveaway.id, verdict.reason)
-                return _fail(403, "blocked", t(lang, "join.blocked_twin"))
+                return fail(403, "blocked", t(lang, "join.blocked_twin"))
             similar_to = verdict.match_user_id
         # Пригласивший — тот, чья ссылка была первой: перехватить чужого друга своей ссылкой нельзя.
         visit = await crud.get_visit(session, giveaway.id, user.id)
@@ -396,7 +444,7 @@ async def join_submit(request: web.Request) -> web.Response:
             device_hash=signals.device_hash if signals else None,
             fp_hash=signals.fp_hash if signals else None,
             ip_hash=signals.ip_hash if signals else None,
-            similar_to=similar_to,
+            similar_to=similar_to, **ready,
         )
         if added and invited_by and similar_to != invited_by:  # за похожий на свой аккаунт билет не даём
             await crud.add_bonus_ticket(session, giveaway.id, invited_by, user.id, MAX_BONUS)

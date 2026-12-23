@@ -7,13 +7,16 @@
 4. Билеты сортируются по SHA-256("<число маяка>:<билет>"). Побеждают первые, кто выполнил условия;
    при замене победителя берётся следующий по этому же порядку.
 
+В «угадай число» и в конкурсе билеты сначала сортируются по результату (меньше ошибка или больше голосов),
+а число маяка решает только при равенстве. Загаданное число заранее «запечатано» отпечатком (seal).
+
 Повторить расчёт может кто угодно: webapp/verify.html делает это в браузере.
 """
 import asyncio
 import hashlib
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -51,8 +54,18 @@ def round_time(number: int) -> float:
     return GENESIS + (number - 1) * PERIOD
 
 
-def draw_order(tickets: Iterable[str], randomness: str) -> list[str]:
-    return sorted(tickets, key=lambda ticket: hashlib.sha256(f"{randomness}:{ticket}".encode()).hexdigest())
+def draw_order(tickets: Iterable[str], randomness: str, scores: Mapping[str, int] | None = None, *, most: bool = False) -> list[str]:
+    """scores — результат каждого билета: побеждает меньший (ошибка), а при most — больший (голоса)."""
+    def key(ticket: str) -> tuple[int, str]:
+        score = (scores or {}).get(ticket, 0)
+        return (-score if most else score), hashlib.sha256(f"{randomness}:{ticket}".encode()).hexdigest()
+
+    return sorted(tickets, key=key)
+
+
+def seal(answer: int, salt: str) -> str:
+    """Отпечаток загаданного числа. Публикуется сразу, а число и соль — вместе с итогами: подменить ответ нельзя."""
+    return hashlib.sha256(f"{answer}:{salt}".encode()).hexdigest()
 
 
 def fingerprint(tickets: Iterable[str]) -> str:

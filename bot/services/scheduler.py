@@ -28,12 +28,13 @@ from bot.database.models import (
     Draw,
     Giveaway,
     GiveawayStatus,
+    Mode,
     Participant,
     Stage,
 )
 from bot.i18n import t
 from bot.keyboards.inline import claim_kb, manage_link_kb
-from bot.services import fairness
+from bot.services import fairness, play
 from bot.services.billing import release_credit, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
@@ -152,7 +153,8 @@ async def _prepare_draw(bot: Bot, giveaway: Giveaway) -> Draw:
         if draw is None:
             # Время закрытия, а не «сейчас»: иначе перезапусками можно было бы подбирать удобный раунд.
             closed_at = min(giveaway.end_at, utcnow())
-            draw = await crud.freeze_tickets(session, giveaway.id, closed_at, fairness.round_after(closed_at))
+            draw = await crud.freeze_tickets(
+                session, giveaway.id, closed_at, fairness.round_after(closed_at), await play.final_scores(session, giveaway))
     if draw.randomness:
         return draw
     randomness: str
@@ -185,7 +187,8 @@ async def _walk(bot: Bot, giveaway: Giveaway, draw: Draw, count: int) -> tuple[l
         people = await crud.participants_by_tickets(session, giveaway.id, chosen)
     taken = {person.user_tg_id for person in people.values()}
     lost: set[int] = set()  # уже проверили: не подписан
-    queue = [ticket for ticket in fairness.draw_order(draw.tickets, draw.randomness) if ticket not in done]
+    order = fairness.draw_order(draw.tickets, draw.randomness, draw.scores, most=giveaway.mode == Mode.CONTEST)
+    queue = [ticket for ticket in order if ticket not in done]
     winners: list[Picked] = []
     passed: dict[str, str] = {}
     for start in range(0, len(queue), 200):

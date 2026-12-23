@@ -4,7 +4,7 @@
 поэтому правила одни и те же, где бы ни заполняли форму.
 """
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -20,10 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
-from bot.database.models import Channel, Giveaway, GiveawayStatus, Listing
+from bot.database.models import Channel, Giveaway, GiveawayStatus, Listing, Mode
 from bot.i18n import t
 from bot.keyboards.inline import preview_post_kb
-from bot.services import afisha
+from bot.services import afisha, play
 from bot.services.antifraud import Protection
 from bot.services.billing import (
     BillingError,
@@ -78,6 +78,10 @@ class Extra:
     claim_hours: int | None = None
     card: bool = True
     listed: str | None = None
+    mode: str = Mode.RANDOM
+    task: dict[str, Any] | None = None
+    quiz: list[dict[str, Any]] | None = None
+    quiz_tries: int | None = None
 
 
 @dataclass(slots=True)
@@ -201,9 +205,19 @@ async def validate_form(
     if claim_hours not in (None, *CLAIM_HOURS):
         raise FormError(t(lang, "wa.outdated"))
     listed = Listing.PENDING if payload.get("af") is True and can_list(channel) else None
+    try:
+        mode, task = play.parse_mode(payload, golden=premium)
+        quiz, tries = play.parse_quiz(payload, golden=premium)
+    except play.PlayError as error:
+        raise FormError(t(lang, str(error))) from None
+    if mode != Mode.RANDOM:
+        options = replace(options, friends=False)  # билеты за друзей решают только в обычном розыгрыше
+    if mode == Mode.NUMBER and repeat:
+        raise FormError(t(lang, "play.number_once"))
     extra = Extra(
         tz=tz, prizes=parse_prizes(payload.get("pz"), winners, lang),
-        claim_hours=claim_hours if settings.public_url else None, card=payload.get("cd") is not False, listed=listed)
+        claim_hours=claim_hours if settings.public_url else None, card=payload.get("cd") is not False, listed=listed,
+        mode=mode, task=task, quiz=quiz, quiz_tries=tries)
     return GiveawayForm(
         channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection,
         options=options, extra=extra, publish_at=publish_at, repeat=repeat,

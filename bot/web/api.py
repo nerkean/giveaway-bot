@@ -89,7 +89,7 @@ async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway
 
 def _participant_json(p: Participant) -> dict[str, Any]:
     data = {"user_id": p.user_tg_id, "username": p.username, "joined_at": _iso(p.joined_at), "is_winner": p.is_winner,
-            "flagged": p.similar_to is not None}
+            "flagged": p.similar_to is not None, "guess": p.guess, "work": p.work}
     if p.is_winner:
         data.update(place=p.place, claimed=p.claimed_at is not None, claim_until=_iso(p.claim_until), delivery=p.delivery)
     return data
@@ -130,6 +130,7 @@ async def _giveaway_json(
         "created_at": _iso(giveaway.created_at),
         "has_photo": bool(giveaway.photo_file_id),
         "drawing": giveaway.is_drawing,
+        "mode": giveaway.mode,
         "premium": giveaway.is_premium,
         "publish_at": _iso(giveaway.publish_at) if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "repeat": giveaway.repeat if giveaway.status == GiveawayStatus.SCHEDULED else None,
@@ -137,7 +138,7 @@ async def _giveaway_json(
         if giveaway.message_id else None,
     }
     if full:
-        winners = await crud.list_winners(session, giveaway.id)
+        winners = [] if giveaway.is_drawing else await crud.list_winners(session, giveaway.id)
         blocked, flagged = await crud.protection_counts(session, giveaway.id)
         data.update({
             "text": giveaway.text,
@@ -161,6 +162,10 @@ async def _giveaway_json(
             "link": await join_link(bot, giveaway.id) if giveaway.status == GiveawayStatus.ACTIVE else None,
             "timeline": await _timeline(session, giveaway),
             "protection": giveaway.protection,
+            # организатор видит и загаданное число: он сам его вписал
+            "task": {key: value for key, value in giveaway.task.items() if key != "salt"} if giveaway.task else None,
+            "quiz": giveaway.quiz,
+            "quiz_tries": giveaway.quiz_tries,
             "options": {"bt": giveaway.button_text or "", "bs": giveaway.button_style or "", "rm": giveaway.remind_before or 0,
                         "fr": giveaway.friends, "kw": giveaway.secret_word or "", "kh": giveaway.word_hint or "",
                         "cs": giveaway.codes or []},
@@ -294,7 +299,7 @@ async def giveaways_list(request: web.Request) -> web.Response:
         winners = await crud.winners_by_giveaway(session, [g.id for g in giveaways])
         items = [
             {**await _giveaway_json(session, bot, g, counts.get(g.id, 0)),
-             "winners": [_participant_json(w) for w in winners.get(g.id, [])[:5]]}
+             "winners": [] if g.is_drawing else [_participant_json(w) for w in winners.get(g.id, [])[:5]]}
             for g in giveaways
         ]
     return web.json_response(items)
@@ -320,14 +325,15 @@ async def home(request: web.Request) -> web.Response:
         joined = await crud.list_joined(session, user.id, now - timedelta(days=7), now - timedelta(days=30))
         rows = []
         for giveaway, person in joined:
+            won = person.is_winner and not giveaway.is_drawing  # пока идёт показ, имена ещё секрет
             channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
             channel = channels.get(giveaway.channel_id)
             rows.append({
                 "code": giveaway_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
-                "end_at": _iso(giveaway.end_at), "won": person.is_winner, "premium": giveaway.is_premium,
-                "channel": channel.title if channel else "", "prize": prize_for(giveaway, person.place or 1) if person.is_winner else None,
-                "claim": person.is_winner and person.claimed_at is None and claimable(giveaway, person),
-                "claim_until": _iso(person.claim_until) if person.is_winner and person.claimed_at is None else None,
+                "end_at": _iso(giveaway.end_at), "won": won, "premium": giveaway.is_premium,
+                "channel": channel.title if channel else "", "prize": prize_for(giveaway, person.place or 1) if won else None,
+                "claim": won and person.claimed_at is None and claimable(giveaway, person),
+                "claim_until": _iso(person.claim_until) if won and person.claimed_at is None else None,
             })
         posters = await crud.list_afisha(session, limit=30) if request.query.get("afisha") else []
         mine = await crud.joined_among(session, user.id, [g.id for g in posters])
@@ -640,7 +646,7 @@ async def giveaway_protection_action(request: web.Request) -> web.Response:
         giveaway = await _own_giveaway(session, request)
         if giveaway is None:
             return json_error(404, t(lang, "manage.not_found"))
-        if giveaway.status != GiveawayStatus.ACTIVE or giveaway.protection == Protection.OFF:
+        if giveaway.status != GiveawayStatus.ACTIVE or (giveaway.protection == Protection.OFF and not giveaway.quiz):
             return json_error(409, t(lang, "manage.not_active"))
         if action == "allow":
             done = await crud.allow_blocked(session, giveaway.id, user_id)
