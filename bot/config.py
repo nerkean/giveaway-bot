@@ -35,9 +35,9 @@ class Settings(BaseSettings):
     # Заголовок с IP посетителя, если его ставит сам хостинг (Render за Cloudflare — CF-Connecting-IP).
     client_ip_header: str | None = None
     # Цены в звёздах Telegram: золотой пост и подписка на 30 дней.
-    price_post: int = Field(1, ge=1, le=10_000)
-    price_subscription: int = Field(1, ge=1, le=10_000)
-    price_brand: int = Field(1, ge=1, le=10_000)  # «Свои чернила»: золотой месяц и оформление под бренд
+    price_post: int = Field(50, ge=1, le=10_000)
+    price_subscription: int = Field(150, ge=1, le=10_000)
+    price_brand: int = Field(450, ge=1, le=10_000)  # «Свои чернила»: золотой месяц и оформление под бренд
     # Подарки Telegram победителям: комиссия сервиса в процентах и предел одного счёта в звёздах.
     gifts_enabled: bool = True
     gift_fee_percent: int = Field(10, ge=0, le=100)
