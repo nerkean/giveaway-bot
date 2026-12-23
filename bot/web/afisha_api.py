@@ -13,6 +13,7 @@ from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
+from bot.services import brand
 from bot.services.antifraud import client_ip, giveaway_code, parse_giveaway_code
 from bot.services.card import SIZES, results_card
 from bot.services.gifts import gift_for
@@ -43,7 +44,7 @@ async def poster_json(
         "channel": channel.title if channel else "", "username": channel.username if channel else None,
         "participants": participants, "winners_count": giveaway.winners_count, "golden": giveaway.is_premium,
         "end_at": ensure_utc(giveaway.end_at).isoformat(), "created_at": ensure_utc(giveaway.created_at).isoformat(),
-        "trust": trust, "mode": giveaway.mode,
+        "trust": trust, "mode": giveaway.mode, "brand": brand.look_json(giveaway),
     }
 
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from aiogram.exceptions import TelegramAPIError
 from aiohttp import web
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
@@ -84,8 +84,9 @@ async def overview(request: web.Request) -> web.Response:
             "stars": {"total": await _stars(session, kept), "month": await _stars(session, kept, Payment.created_at >= month),
                       "refunded": await _stars(session, ~kept)},
             "golden": {
-                "subs": await crud.count_rows(session, User.id, User.is_premium.is_(True),
-                                              or_(User.premium_until.is_(None), User.premium_until > now)),
+                # «Свои чернила» включают золотой месяц, поэтому тоже считаются подпиской
+                "subs": await crud.count_rows(session, User.id, or_(User.brand_until > now, and_(
+                    User.is_premium.is_(True), or_(User.premium_until.is_(None), User.premium_until > now)))),
                 "brand": await crud.count_rows(session, User.id, User.brand_until > now),
                 "credits": await crud.count_rows(session, Payment.id, Payment.kind == billing.POST, Payment.status == PayStatus.PAID)},
             "days": [ensure_utc(day).isoformat() for day in edges[:-1]],

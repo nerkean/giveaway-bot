@@ -1,5 +1,5 @@
 /* «Золотые чернила»: жидкое золото на чёрном. */
-:root { --gold: linear-gradient(100deg, #96651A 0%, #D9A441 16%, #FFF0B8 32%, #E5B650 46%, #A9721B 64%, #F0CC77 82%, #B98225 100%); --gold-ink: #211603; --gold-solid: #D9A441; --gold-word: #8F6210; }
+:root { --gold: linear-gradient(100deg, #96651A 0%, #D9A441 16%, #FFF0B8 32%, #E5B650 46%, #A9721B 64%, #F0CC77 82%, #B98225 100%); --gold-ink: #211603; --gold-solid: #D9A441; --gold-word: #8F6210; --gold-soft: #FFE9A8; --gold-splash: #E0AE49; --gold-rim: rgba(33, 22, 3, .36); }
 [data-theme="dark"] { --gold-word: #EBC468; }
 .gilt { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); border-color: transparent; animation: sheen 9s ease-in-out infinite; }
 @keyframes sheen { 0%, 100% { background-position: 0 0; } 50% { background-position: 100% 0; } }
@@ -91,11 +91,11 @@ html:has(.goldroom) { background: #0D0A05; }
 .goldroom .nothing .splat2 { opacity: .1; color: #E5B650; }
 
 /* ---------- золото в остальном приложении */
-.ink.golden { --bg: #211603; --ink: #F0CC77; background: var(--gold); background-size: 230% 100%; color: #211603; animation: sheen 9s ease-in-out infinite; }
+.ink.golden { --bg: var(--gold-ink); --ink: var(--gold-splash); background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); animation: sheen 9s ease-in-out infinite; }
 .ink.golden > .splat2 { opacity: .13; }
-.ink.golden .hero-kick { opacity: .82; } .ink.golden .hero-bar { background: rgba(33, 22, 3, .2); }
-.ink.golden .btn.paper { background: #211603; color: #FFE9A8; border-color: #211603; }
-.tk.golden { border-color: var(--gold-solid); } .tk.golden .tk-stub { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); border-left-color: rgba(33, 22, 3, .5); border-radius: 0 16px 16px 0; } .tk.golden .tk-stub small { color: inherit; opacity: .8; }
+.ink.golden .hero-kick { opacity: .82; } .ink.golden .hero-bar { background: var(--gold-rim); }
+.ink.golden .btn.paper { background: var(--gold-ink); color: var(--gold-soft); border-color: var(--gold-ink); }
+.tk.golden { border-color: var(--gold-solid); } .tk.golden .tk-stub { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); border-left-color: var(--gold-rim); border-radius: 0 16px 16px 0; } .tk.golden .tk-stub small { color: inherit; opacity: .8; }
 .tk.golden .tk-stub::before, .tk.golden .tk-stub::after { border-color: var(--gold-solid); }
 .who.golden .avatar { background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--gold-solid); }
 .plan.golden.on { background: var(--gold); background-size: 230% 100%; border-color: transparent; box-shadow: none; color: var(--gold-ink); animation: sheen 9s ease-in-out infinite; } .plan.golden.on span { color: inherit; opacity: .85; }
@@ -115,12 +115,12 @@ html:has(.goldroom) { background: #0D0A05; }
 .pair:has(> :only-child) { grid-template-columns: 1fr; margin-bottom: 12px; }
 .friends { padding: 16px; border: 1.5px solid var(--gold-solid); border-radius: 22px 20px 23px 19px; background: var(--surface); } .friends > b { font-size: 18px; } .friends p { margin: 3px 0 14px; font-size: 14.5px; color: var(--muted); }
 .friends-row { display: flex; gap: 6px; margin-bottom: 13px; } .friends-row i { flex: 1; display: grid; place-items: center; height: 40px; border: 1.5px dashed var(--line-strong); border-radius: 10px; font-style: normal; font-size: 13.5px; font-weight: 700; color: var(--muted); } .friends-row .on { border: 0; background: var(--gold); color: var(--gold-ink); } .friends-row .paw { width: 21px; height: 21px; }
-.party.golden .splat, .drum.golden .burst { color: #E0AE49; } .party.golden b { color: var(--gold-ink); }
+.party.golden .splat, .drum.golden .burst { color: var(--gold-splash); } .party.golden b { color: var(--gold-ink); }
 .drum.golden.won { color: var(--gold-ink); } .drum.golden.won.flooded, .drum.golden.won:not(:has(.burst)) { background: var(--gold); background-size: 230% 100%; animation: sheen 9s ease-in-out infinite; }
-.drum.golden.won .perch path[fill="#151311"] { fill: #211603; } .drum.golden.won .perch path[fill="#F2EEE5"] { fill: #FFE9A8; }
-.drum.golden.won .drum-win, .drum.golden.won .btn { background: #211603; border-color: #211603; color: #FFE9A8; } .drum.golden.won ol { border-color: #211603; }
+.drum.golden.won .perch path[fill="#151311"] { fill: var(--gold-ink); } .drum.golden.won .perch path[fill="#F2EEE5"] { fill: var(--gold-soft); }
+.drum.golden.won .drum-win, .drum.golden.won .btn { background: var(--gold-ink); border-color: var(--gold-ink); color: var(--gold-soft); } .drum.golden.won ol { border-color: var(--gold-ink); }
 .pagetitle .stroke.golden path { fill: url(#kl-gold-box); }
-.tour.golden .tour-ink { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); --bg: #211603; animation: sheen 9s ease-in-out infinite; } .tour.golden .wave { color: #D9A441; } .tour.golden .tour-btn { color: #FFE9A8; }
+.tour.golden .tour-ink { background: var(--gold); background-size: 230% 100%; color: var(--gold-ink); --bg: var(--gold-ink); animation: sheen 9s ease-in-out infinite; } .tour.golden .wave { color: #D9A441; } .tour.golden .tour-btn { color: var(--gold-soft); }
 
 /* ---------- анализ */
 .gold-lock { position: relative; padding: 22px 18px 16px; border-radius: 26px 22px 28px 24px / 24px 28px 22px 26px; background: #0D0A05; color: #F8E9C2; overflow: hidden; --muted: #B09C70; --line-strong: rgba(235, 196, 104, .4); }
@@ -136,5 +136,13 @@ html:has(.goldroom) { background: #0D0A05; }
 .aud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .aud b { display: block; font: 400 24px/1.2 var(--display); } .aud span { display: block; font-size: 13px; line-height: 1.3; color: var(--muted); } .aud-title { margin: 18px 0 4px; font-size: 14px; color: var(--muted); }
 .count { font: 400 17px/1 var(--display); color: var(--gold-word); }
 .st-rows a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 14px; padding: 11px 2px; } .st-rows a + a { border-top: 1px solid var(--line); } .st-rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .st-rows span i { margin-left: 8px; font-style: normal; font-size: 13px; font-weight: 500; color: var(--gold-word); } .st-rows .hbar { grid-row: 2; align-self: center; } .st-rows b { grid-row: 1 / 3; grid-column: 2; align-self: center; min-width: 48px; text-align: right; font: 400 19px/1.1 var(--display); } .st-rows b small { display: block; margin-top: 3px; font: 600 13px/1 "Golos Text", sans-serif; color: var(--gold-word); }
+/* ---------- «Свои чернила»: золото уступает место цвету канала (переменные ставит fx.js) */
+.inked { --gold-rim: rgba(255, 255, 255, .42); }
+.inked.golden > .drips path, .inked .golden > .drips path, .inked .gold-opts > .drips path { fill: var(--gold-splash); }
+.inked .ticket.golden .stamp { color: var(--gold-word); }
+.pour-plan.wide { grid-column: 1 / -1; padding-right: 132px; } .pour-plan.wide .ink-row { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.ink-row { display: grid; grid-template-columns: repeat(3, 26px); gap: 9px 8px; } .ink-row i { width: 26px; height: 30px; border-radius: 52% 48% 47% 53% / 62% 60% 40% 38%; box-shadow: 0 0 0 2px rgba(255, 255, 255, .14); } .ink-row i:nth-child(4) { margin-left: 17px; } .ink-row i:nth-child(5) { margin-left: 17px; } .pour-plan.on .ink-row i { box-shadow: 0 0 0 2px rgba(33, 22, 3, .3); }
+.art-rub { position: relative; display: grid; place-items: center; height: 74px; margin-bottom: 15px; overflow: hidden; border-radius: 15px 13px 16px 14px; background: #0D0A05; } .art-rub b { font-size: 25px; letter-spacing: .04em; color: #F8E9C2; } .art-rub svg:not(.paw svg) { position: absolute; inset: 0; width: 100%; height: 100%; } .art-rub .paw { position: absolute; right: 12px; bottom: 6px; width: 25px; height: 25px; color: #211603; opacity: .5; }
+.perk.flat { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; } .perk.flat > svg { grid-row: 1 / 3; margin: 2px 0 0; }
 @media (max-width: 350px) { .gold-head h1 { font-size: 29px; } .gold-on.big b { font-size: 21px; } .pour-plan b { font-size: 28px; } .funnel > div { grid-template-columns: 88px 1fr auto; } }
 .ticket-id b { text-align: right; line-height: 1.55; }

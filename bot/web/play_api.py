@@ -107,6 +107,7 @@ async def works_list(request: web.Request) -> web.Response:
     raw = request.query.get("offset", "0")
     offset = int(raw) if raw.isdecimal() and len(raw) < 6 else 0
     over = play.is_over(giveaway)
+    picked: list[dict[str, Any]] = []
     async with session_maker() as session:
         mine = await db.my_votes(session, giveaway.id, user.id)
         own_votes = 0
@@ -115,6 +116,9 @@ async def works_list(request: web.Request) -> web.Response:
             total = len(people)
         else:
             people, total = await db.works_for(session, giveaway.id, user.id, offset, PAGE)
+            # Отданные голоса — отдельно: забрать их можно, не листая всю стопку.
+            chosen = [await db.get_work(session, giveaway.id, work_id) for work_id in sorted(mine)]
+            picked = [{"id": work.id, "text": work.work} for work in chosen if work]
             person = await crud.get_participant(session, giveaway.id, user.id)
             if person and person.work:
                 own_votes = (await db.vote_counts(session, giveaway.id)).get(person.id, 0)
@@ -128,6 +132,7 @@ async def works_list(request: web.Request) -> web.Response:
     return web.json_response({
         "items": [row(p) for p in people], "total": total, "over": over, "open": is_open(giveaway),
         "left": max(0, play.VOTES - len(mine)), "votes": play.VOTES, "own": own_votes, "q": (giveaway.task or {}).get("q", ""),
+        "picked": picked,
     })
 
 

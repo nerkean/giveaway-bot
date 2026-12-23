@@ -1,9 +1,12 @@
 """Итоги может пересчитать кто угодно, и подстроить их нельзя."""
+import asyncio
 import hashlib
 import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from conftest import fake_beacon, make_giveaway
 
 from bot.database import crud
@@ -13,6 +16,8 @@ from bot.services import fairness
 from bot.services import scheduler as gw
 from bot.services.antifraud import giveaway_code
 from bot.utils.time import utcnow
+
+real_fetch = fairness.fetch_beacon  # в остальных тестах маяк ненастоящий (см. conftest.py)
 
 
 async def protocol(api, gid):
@@ -129,3 +134,28 @@ def test_bad_beacon_is_rejected():
     for bad in ({**good, "round": 6}, {**good, "signature": "zz"}, {**good, "randomness": "0" * 64}, [], None):
         with pytest.raises(ValueError):
             fairness.parse_beacon(bad, 5)
+
+
+async def test_one_healthy_beacon_server_is_enough(monkeypatch):
+    """Один сервер завис, второй закэшировал пустой ответ: повторный запрос мимо кэша приносит число."""
+    number = fairness.round_after(utcnow() - timedelta(minutes=1))
+    good, asked = await fake_beacon(number), []
+
+    async def cached(request):
+        asked.append(request.query_string)
+        return web.json_response({"round": number, "signature": good.signature} if request.query_string else {})
+
+    async def frozen(_):
+        await asyncio.sleep(30)
+
+    async with TestServer(app_of(cached)) as first, TestServer(app_of(frozen)) as second:
+        monkeypatch.setattr(fairness, "HOSTS", (str(first.make_url("/")).rstrip("/"), str(second.make_url("/")).rstrip("/")))
+        monkeypatch.setattr(fairness, "round_time", lambda _: 0)
+        beacon = await asyncio.wait_for(real_fetch(number), 6)
+    assert beacon.round == number and beacon.signature == good.signature and asked[:2] == ["", "try=1"]
+
+
+def app_of(handler):
+    app = web.Application()
+    app.router.add_get("/{chain}/public/{round}", handler)
+    return app

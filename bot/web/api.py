@@ -132,6 +132,9 @@ async def _giveaway_json(
     )
     channel = channels.get(giveaway.channel_id)
     others = await team_db.list_partners(session, giveaway.id) if full or giveaway.status == GiveawayStatus.GATHERING else []
+    look = brand.look_json(giveaway)
+    if giveaway.status in WAITING:  # цвет закрепится при выходе, а пока показываем нынешний
+        look = brand.look(brand.snapshot(await crud.get_user(session, giveaway.owner_tg_id), channel))
     data: dict[str, Any] = {
         "id": giveaway.id,
         "status": giveaway.status,
@@ -145,7 +148,7 @@ async def _giveaway_json(
         "drawing": giveaway.is_drawing,
         "mode": giveaway.mode,
         "premium": giveaway.is_premium,
-        "brand": brand.look_json(giveaway),
+        "brand": look,
         "publish_at": _iso(giveaway.publish_at) if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "repeat": giveaway.repeat if giveaway.status == GiveawayStatus.SCHEDULED else None,
         "post_url": post_link(giveaway.channel_id, giveaway.message_id, channel.username if channel else None)
@@ -360,7 +363,8 @@ async def home(request: web.Request) -> web.Response:
             channel = channels.get(giveaway.channel_id)
             rows.append({
                 "code": giveaway_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
-                "end_at": _iso(giveaway.end_at), "won": won, "premium": giveaway.is_premium,
+                "end_at": _iso(giveaway.end_at), "won": won, "premium": giveaway.is_premium, "brand": brand.look_json(giveaway),
+                "on_air": giveaway.live and giveaway.is_drawing,
                 "channel": channel.title if channel else "", "prize": prize_for(giveaway, person.place or 1) if won else None,
                 "claim": won and person.claimed_at is None and claimable(giveaway, person),
                 "claim_until": _iso(person.claim_until) if won and person.claimed_at is None else None,
@@ -370,7 +374,11 @@ async def home(request: web.Request) -> web.Response:
         posters = [g for g in posters if g.id not in mine and g.owner_tg_id != user.id]
         sizes = await crud.count_participants_bulk(session, [g.id for g in posters[:3]])
         shown = [await poster_json(session, g, sizes.get(g.id, 0), None) for g in posters[:3]]
-    return web.json_response({"week": week, "joined": rows, "afisha": shown})
+        # Совместные розыгрыши, куда человек вошёл партнёром.
+        teams = [{"code": partner_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status, "channel": partner.title,
+                  "end_at": _iso(giveaway.end_at), "premium": giveaway.is_premium, "brand": brand.look_json(giveaway)}
+                 for partner, giveaway in await team_db.teams_of(session, user.id)]
+    return web.json_response({"week": week, "joined": rows, "afisha": shown, "teams": teams})
 
 
 @routes.get("/api/giveaways/{gid}")
@@ -614,16 +622,6 @@ async def giveaway_drop_partner(request: web.Request) -> web.Response:
     return web.json_response({"ok": True})
 
 
-@routes.get("/api/teams")
-async def teams(request: web.Request) -> web.Response:
-    """Совместные розыгрыши, куда человек вошёл партнёром."""
-    async with session_maker() as session:
-        rows = await team_db.teams_of(session, _user(request).id)
-        items = [{"code": partner_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
-                  "channel": partner.title, "end_at": _iso(giveaway.end_at), "premium": giveaway.is_premium} for partner, giveaway in rows]
-    return web.json_response(items)
-
-
 @routes.post("/api/giveaways/{gid}/skip")
 async def giveaway_skip(request: web.Request) -> web.Response:
     """Пропустить один выход серии."""
@@ -849,7 +847,9 @@ async def gift_thumb(request: web.Request) -> web.Response:
 
 @routes.post("/api/pay/gifts")
 async def pay_gifts(request: web.Request) -> web.Response:
-    """Счёт за подарки: {gf: по местам, w: победителей, post: нужен ли золотой пост}. Уже оплачено — url пустой."""
+    """Счёт за подарки: {gf: по местам, w: победителей, post: нужен ли золотой пост}. Уже оплачено — url пустой.
+
+    check — только узнать, дошла ли оплата, без нового счёта."""
     lang, user = request["lang"], _user(request)
     try:
         body = await request.json()
@@ -872,6 +872,8 @@ async def pay_gifts(request: web.Request) -> web.Response:
             ready = await billing.gift_credit(session, user.id, parts["gifts"], parts["fee"], post=bool(parts["post"]))
         if ready and (not parts["post"] or (ready.parts or {}).get("post")):
             return web.json_response({"url": None, "paid": True, "parts": parts})
+        if body.get("check"):
+            return web.json_response({"url": None, "paid": False, "parts": parts})
         return web.json_response({"url": await billing.create_gift_invoice(_bot(request), user.id, parts, lang), "paid": False, "parts": parts})
     except gifts.GiftError as error:
         return json_error(400, t(lang, str(error)))

@@ -125,11 +125,10 @@ def snapshot(user: User | None, channel: Channel | None) -> dict[str, Any] | Non
 
 async def refresh_running(session: AsyncSession, user: User, channel: Channel) -> None:
     """Сменили цвет или логотип — идущие розыгрыши этого канала меняются вместе с ним."""
-    look = snapshot(user, channel)
-    if look:
+    if user.has_brand:  # вернул золото и убрал логотип — оформление снимается
         await session.execute(update(Giveaway).where(
             Giveaway.owner_tg_id == user.tg_id, Giveaway.channel_id == channel.channel_id,
-            Giveaway.status == GiveawayStatus.ACTIVE).values(brand=look))
+            Giveaway.status == GiveawayStatus.ACTIVE).values(brand=snapshot(user, channel)))
         await session.commit()
 
 
@@ -137,11 +136,13 @@ def logo_url(key: str | None) -> str | None:
     return f"/logo/{key}.jpg" if key else None
 
 
-def look_json(giveaway: Giveaway) -> dict[str, Any] | None:
+def look(brand: dict[str, Any] | None) -> dict[str, Any] | None:
     """Оформление для страниц: {ink, logo — адрес}."""
-    if not giveaway.brand:
-        return None
-    return {"ink": giveaway.brand.get("ink"), "logo": logo_url(giveaway.brand.get("logo"))}
+    return {"ink": brand.get("ink"), "logo": logo_url(brand.get("logo"))} if brand else None
+
+
+def look_json(giveaway: Giveaway) -> dict[str, Any] | None:
+    return look(giveaway.brand)
 
 
 def is_on() -> bool:

@@ -308,6 +308,7 @@ def render(data: CardData) -> bytes:
     small, bold = _font(MEDIUM, 38 if story else 34), _font(BOLD, 44 if story else 36)
     left = margin
     if data.logo:
+        foot -= 0 if story else 14  # круг ниже строки: оставляем воздух до края
         size = 124 if story else 64
         sheet.logo(data.logo, size, (margin, foot - (8 if story else 46)))
         left += size + (28 if story else 18)

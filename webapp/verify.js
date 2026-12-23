@@ -4,7 +4,8 @@
 (() => {
   "use strict";
   const CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971", GENESIS = 1692803367, PERIOD = 3;
-  const HOSTS = ["https://api.drand.sh", "https://drand.cloudflare.com"];
+  const HOSTS = ["https://api.drand.sh", "https://drand.cloudflare.com", "https://api2.drand.sh", "https://api3.drand.sh"];
+  let answered = HOSTS[0]; // какой сервер маяка ответил: на него и даём ссылку
   const RU = /^(ru|uk|be|kk)/i.test(navigator.language || "");
   document.documentElement.lang = RU ? "ru" : "en";
   document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -22,6 +23,10 @@
       "Дальше берётся число публичного маяка drand, которое появилось уже после закрытия. Предсказать или выбрать его не может ни бот, ни организатор.",
       "Для каждого билета считается SHA-256 от строки «число:билет». По этим значениям билеты выстраиваются в очередь, и побеждают первые, кто выполнил условия: первый в очереди получает первое место.", "Если победителя заменили или он не забрал приз вовремя, его место занимает следующий по той же очереди."],
     limits: "Чего эта проверка не доказывает: что все участники — разные люди и что отметка «нет подписки» верна. Если ты был подписан, а тебя так отметили, напиши организатору.",
+    score_off: (k) => `ошибка: ${k}`, score_votes: (k) => `голосов: ${k}`, order_score: { number: (n) => `Пересчитала ${n} билетов: первыми стоят те, чей ответ ближе к правильному. При равенстве порядок решает маяк.`, contest: (n) => `Пересчитала ${n} билетов: первыми стоят те, у кого больше голосов. При равенстве порядок решает маяк.` },
+    how_score: { number: "Это розыгрыш «Угадай число»: сначала билеты выстраиваются по точности ответа, и только равные делит маяк.", contest: "Это конкурс: сначала билеты выстраиваются по числу голосов, и только равные делит маяк." },
+    seal: "Ответ не подменили", seal_d: (a) => `Правильный ответ: ${a}. Его отпечаток совпал с тем, что показывали до итогов.`, seal_bad: "Отпечаток ответа не совпал с тем, что показывали до итогов.",
+    inst: "Мгновенные призы честные", inst_d: (a, b, k) => `Пересчитала попыток: ${a}, выиграли ${b}. Шанс был один к ${k}.`, inst_bad: "Одна из попыток посчитана неверно.", inst_t: "Попытки мгновенных призов", inst_h: "Номер раунда называется до того, как станет известно его число. Билет выигрывает, если SHA-256 от «число:билет:instant» делится на шанс без остатка.", inst_own: "маяк молчал, число бота", yes: "приз", no: "пусто",
     raw: "Данные для своей проверки", drand: "Число на сайте drand", print: "Отпечаток списка", num: "Случайное число", rnd: "Раунд",
   } : {
     title: "Giveaway check", work: "Recalculating…", ok: "The results match! Paw-checked.", bad: "The results don't match. Ask the organizer.",
@@ -37,6 +42,10 @@
       "Then a number from the public drand beacon is used, one that appeared after closing. Neither the bot nor the organizer can predict or choose it.",
       "For each ticket, SHA-256 of “number:ticket” is calculated. The tickets line up by these values, and the first ones who met the conditions win: the first in the queue takes first place.", "If a winner is replaced or doesn't claim the prize in time, the next one in the same queue takes their place."],
     limits: "What this check doesn't prove: that all participants are different people, or that a “not subscribed” mark is right. If you were subscribed but got that mark, contact the organizer.",
+    score_off: (k) => `off by ${k}`, score_votes: (k) => `votes: ${k}`, order_score: { number: (n) => `I rebuilt the queue of ${n} tickets: those closest to the right answer come first. The beacon settles ties.`, contest: (n) => `I rebuilt the queue of ${n} tickets: those with more votes come first. The beacon settles ties.` },
+    how_score: { number: "This is a “Guess the number” giveaway: tickets first line up by how close the answer is, and the beacon only splits equal ones.", contest: "This is a contest: tickets first line up by votes, and the beacon only splits equal ones." },
+    seal: "The answer wasn't swapped", seal_d: (a) => `The right answer: ${a}. Its fingerprint matches the one shown before the results.`, seal_bad: "The answer's fingerprint doesn't match the one shown before the results.",
+    inst: "Instant prizes are fair", inst_d: (a, b, k) => `I recalculated ${a} attempts, ${b} of them won. The odds were 1 in ${k}.`, inst_bad: "One of the attempts was counted wrong.", inst_t: "Instant prize attempts", inst_h: "The round is named before its number is known. A ticket wins if SHA-256 of “number:ticket:instant” divides evenly by the odds.", inst_own: "the beacon was silent, the bot's number", yes: "prize", no: "nothing",
     raw: "Data for your own check", drand: "The number on drand", print: "List fingerprint", num: "Random number", rnd: "Round",
   };
   const app = document.getElementById("app"), $ = (s) => app.querySelector(s);
@@ -52,16 +61,18 @@
     $("#say").textContent = text; $("#say").classList.toggle("long", text.length > 60);
   }
 
+  // Спрашиваем все серверы сразу и берём первый верный ответ. Повторы обходят кэш: в нём мог застрять пустой ответ.
+  async function askDrand(host, round, attempt) {
+    const res = await fetch(`${host}/${CHAIN}/public/${round}${attempt ? `?try=${attempt}` : ""}`, { signal: AbortSignal.timeout(6000) }), data = await res.json();
+    if (!res.ok || data.round !== round) throw new Error("wrong round");
+    const value = await sha(Uint8Array.from(data.signature.match(/../g), (b) => parseInt(b, 16)));
+    answered = host; return value;
+  }
   async function beaconFromDrand(round) {
-    for (const host of HOSTS) {
-      try {
-        const res = await fetch(`${host}/${CHAIN}/public/${round}`, { signal: AbortSignal.timeout(6000) });
-        const data = await res.json();
-        const bytes = Uint8Array.from(data.signature.match(/../g), (b) => parseInt(b, 16));
-        if (res.ok && data.round === round) return await sha(bytes);
-      } catch (e) {}
-    }
-    return null;
+    let found = false;
+    const later = (ms) => new Promise((done) => setTimeout(done, ms));
+    const tries = [0, 1500, 4000].flatMap((wait, attempt) => HOSTS.map(async (host) => { await later(wait); if (found) throw new Error("done"); return askDrand(host, round, attempt); }));
+    try { return await Promise.any(tries); } catch (e) { return null; } finally { found = true; }
   }
 
   async function check(d) {
@@ -69,7 +80,9 @@
     const round = Math.floor((closed - GENESIS) / PERIOD) + 2;
     const real = d.beacon.signature ? await beaconFromDrand(round) : null;
     const scored = await Promise.all(d.tickets.map(async (t) => [await sha(`${d.beacon.randomness}:${t}`), t]));
-    const queue = scored.sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
+    // В играх сначала смотрим на результат: ошибка — чем меньше, тем лучше, голоса — чем больше. Равных делит маяк.
+    const score = (t) => (d.scores ? (d.mode === "contest" ? -1 : 1) * (d.scores[t] || 0) : 0);
+    const queue = scored.sort((a, b) => score(a[1]) - score(b[1]) || (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
     const winners = new Set(d.winners.map((w) => w.ticket));
     // Идём по очереди: до последнего победителя каждый — либо победитель, либо пропущен с причиной.
     let left = winners.size, orderOk = left === d.winners.length && left <= d.winners_count && new Set(queue).size === queue.length;
@@ -87,30 +100,36 @@
     return { queue, winners, round, print: await sha([...d.tickets].sort().join("\n")),
       roundOk: d.beacon.chain === CHAIN && d.beacon.round === round && closed <= Date.parse(d.end_at) / 1000,
       beacon: !d.beacon.signature ? "bot" : real === null ? "off" : real === d.beacon.randomness ? "ok" : "bad",
-      orderOk: orderOk && left === 0 };
+      orderOk: orderOk && left === 0,
+      seal: d.task && d.task.salt !== undefined ? (await sha(`${d.task.answer}:${d.task.salt}`)) === d.task.seal : null,
+      instant: d.instant && d.instant.log.length ? (await Promise.all(d.instant.log.map(async (s) => s.won === null || (BigInt("0x" + await sha(`${s.randomness}:${s.ticket}:instant`)) % BigInt(d.instant.odds) === 0n) === s.won))).every(Boolean) : null };
   }
 
   function draw(d, r) {
     const loc = RU ? "ru-RU" : "en-GB", when = new Date(d.closed_at).toLocaleString(loc, { dateStyle: "medium", timeStyle: "medium" });
-    const failed = !r.roundOk || r.beacon === "bad" || !r.orderOk;
+    const failed = !r.roundOk || r.beacon === "bad" || !r.orderOk || r.seal === false || r.instant === false;
+    const result = (t) => (d.scores ? (d.mode === "contest" ? T.score_votes : T.score_off)((d.scores[t] || 0).toLocaleString(loc)) : ""), done = d.instant ? d.instant.log.filter((s) => s.won !== null) : [];
     failed ? mood("sad", T.bad) : r.beacon === "ok" ? mood("win", T.ok) : mood("hero", T.part);
     const item = (state, name, text) => `<div class="verdict ${state}"><i aria-label="${state}">${state === "ok" ? "✓" : state === "bad" ? "✕" : "?"}</i><div><b>${esc(name)}</b><p>${esc(text)}</p></div></div>`;
     const title = (t) => `<div class="section-title">${esc(t)}<span class="rule"></span></div>`;
     const place = (t) => r.queue.indexOf(t) + 1;
     const names = Object.fromEntries(d.winners.map((w) => [w.ticket, w.username ? "@" + w.username : T.noname]));
     const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced, silent: T.silent, again: T.again }[d.passed[t]] || "");
-    const row = (t) => `<div class="row ${r.winners.has(t) ? "on" : ""}"><div class="avatar">${place(t)}</div><div class="title mono ticket-no">${esc(t)}</div><span class="${r.winners.has(t) ? "winner-tag" : "meta"}">${esc(reason(t))}</span></div>`;
+    const row = (t) => `<div class="row ${r.winners.has(t) ? "on" : ""}"><div class="avatar">${place(t)}</div><div class="title mono ticket-no">${esc(t)}${d.scores ? `<small>${esc(result(t))}</small>` : ""}</div><span class="${r.winners.has(t) ? "winner-tag" : "meta"}">${esc(reason(t))}</span></div>`;
     const last = Math.max(0, ...d.winners.map((w) => place(w.ticket)));
-    const drandUrl = `${HOSTS[0]}/${CHAIN}/public/${r.round}`;
+    const drandUrl = `${answered}/${CHAIN}/public/${r.round}`;
     $("#body").innerHTML = `<h2 class="gtitle">${esc(d.title)}</h2>
       <div class="section">${title(T.checks)}<div class="card">
         ${item(r.roundOk ? "ok" : "bad", T.round, T.round_d(r.round, when))}
         ${r.beacon === "bot" ? item("unknown", T.beacon_bot, T.beacon_bot_d) : item(r.beacon === "off" ? "unknown" : r.beacon, T.beacon, r.beacon === "off" ? T.beacon_off : T.beacon_d)}
-        ${item(r.orderOk ? "ok" : "bad", T.order, T.order_d(d.tickets.length))}</div></div>
-      <div class="section">${title(T.winners)}<div class="card">${d.winners.map((w, i) => `<div class="row on"><div class="avatar">${i + 1}</div><div class="title">${esc(names[w.ticket])}${d.prizes ? `<small>${esc(d.prizes[Math.min(i, d.prizes.length - 1)])}</small>` : ""}<small class="mono">${esc(w.ticket)}</small></div></div>`).join("") || `<div class="empty">—</div>`}</div></div>
+        ${item(r.orderOk ? "ok" : "bad", T.order, (d.scores ? T.order_score[d.mode] : T.order_d)(d.tickets.length))}
+        ${r.seal === null ? "" : item(r.seal ? "ok" : "bad", T.seal, r.seal ? T.seal_d(d.task.answer.toLocaleString(loc)) : T.seal_bad)}
+        ${r.instant === null ? "" : item(r.instant ? "ok" : "bad", T.inst, r.instant ? T.inst_d(done.length, done.filter((s) => s.won).length, d.instant.odds) : T.inst_bad)}</div></div>
+      <div class="section">${title(T.winners)}<div class="card">${d.winners.map((w, i) => `<div class="row on"><div class="avatar">${i + 1}</div><div class="title">${esc(names[w.ticket])}${d.prizes ? `<small>${esc(d.prizes[Math.min(i, d.prizes.length - 1)])}</small>` : ""}${d.scores ? `<small>${esc(result(w.ticket))}</small>` : ""}<small class="mono">${esc(w.ticket)}</small></div></div>`).join("") || `<div class="empty">—</div>`}</div></div>
       <div class="section">${title(T.find)}<input class="field mono" id="mine" placeholder="${esc(T.find_ph)}" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="answer" aria-live="polite">${esc(T.find_hint)}</p></div>
       <div class="section">${title(T.queue)}<div class="card">${r.queue.slice(0, Math.min(Math.max(last + 3, 10), 100)).map(row).join("")}</div></div>
-      <div class="section">${title(T.how)}<ol class="how">${T.how_t.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="hint">${esc(T.limits)}</p></div>
+      ${done.length ? `<div class="section">${title(T.inst_t)}<div class="card">${done.slice(0, 60).map((s) => `<div class="row ${s.won ? "on" : ""}"><div class="title mono ticket-no">${esc(s.ticket)}<small>${s.round ? `<a href="${answered}/${CHAIN}/public/${s.round}" target="_blank" rel="noopener">${esc(T.rnd)} ${s.round}</a>` : esc(T.inst_own)}</small></div><span class="${s.won ? "winner-tag" : "meta"}">${esc(s.won ? T.yes : T.no)}</span></div>`).join("")}</div><p class="hint">${esc(T.inst_h)}</p></div>` : ""}
+      <div class="section">${title(T.how)}<ol class="how">${[...T.how_t.slice(0, 4), ...(d.scores ? [T.how_score[d.mode]] : []), ...T.how_t.slice(4)].map((x) => `<li>${esc(x)}</li>`).join("")}</ol><p class="hint">${esc(T.limits)}</p></div>
       <dl class="raw"><dt>${esc(T.rnd)}</dt><dd class="mono">${r.round}</dd><dt>${esc(T.num)}</dt><dd class="mono">${esc(d.beacon.randomness)}</dd><dt>${esc(T.print)}</dt><dd class="mono">${r.print}</dd></dl>
       <div class="foot-links"><a href="${drandUrl}" target="_blank" rel="noopener">${esc(T.drand)}</a><a href="/verify/${encodeURIComponent(code)}" target="_blank" rel="noopener">${esc(T.raw)}</a></div>`;
     const input = $("#mine"), answer = $("#answer");

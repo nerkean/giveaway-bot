@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 # Сеть quicknet: https://docs.drand.love — раунд каждые 3 секунды.
 CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
 GENESIS, PERIOD = 1692803367, 3
-HOSTS = ("https://api.drand.sh", "https://drand.cloudflare.com")
+# Официальные адреса из docs.drand.love. Спрашиваем все сразу: ответ у них один и тот же.
+HOSTS = ("https://api.drand.sh", "https://drand.cloudflare.com", "https://api2.drand.sh", "https://api3.drand.sh")
 # Если маяк недоступен дольше, итоги не держим: число придумает бот, и страница проверки честно это покажет.
 GIVE_UP_AFTER = timedelta(minutes=10)
 
@@ -86,18 +87,35 @@ def parse_beacon(data: object, number: int) -> Beacon:
     return Beacon(number, randomness, signature)
 
 
+async def _ask(http: aiohttp.ClientSession, host: str, number: int, attempt: int) -> Beacon:
+    # Со второй попытки обходим кэш сервера: он мог запомнить пустой ответ, если раунд спросили на миг раньше.
+    async with http.get(f"{host}/{CHAIN}/public/{number}" + (f"?try={attempt}" if attempt else "")) as response:
+        response.raise_for_status()
+        return parse_beacon(await response.json(content_type=None), number)
+
+
 async def fetch_beacon(number: int) -> Beacon:
-    """Ждёт выхода раунда и забирает его. BeaconUnavailable — если не ответил ни один сервер."""
+    """Ждёт выхода раунда и берёт первый верный ответ. BeaconUnavailable — если не ответил ни один сервер.
+
+    Зависший сервер никого не задерживает: через пару секунд спрашиваем снова, а его ответ продолжаем ждать."""
     await asyncio.sleep(max(0.0, round_time(number) - utcnow().timestamp()) + 1)
-    timeout = aiohttp.ClientTimeout(total=5)
-    async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
-        for attempt in range(3):
-            for host in HOSTS:
-                try:
-                    async with http.get(f"{host}/{CHAIN}/public/{number}") as response:
-                        response.raise_for_status()
-                        return parse_beacon(await response.json(content_type=None), number)
-                except (aiohttp.ClientError, TimeoutError, ValueError) as error:
-                    logger.info("drand %s: %s", host, type(error).__name__)
-            await asyncio.sleep(1 + attempt)
+    clock = asyncio.get_running_loop().time
+    asked: set[asyncio.Task[Beacon]] = set()
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6), trust_env=True) as http:
+        try:
+            for attempt in range(6):
+                asked |= {asyncio.create_task(_ask(http, host, number, attempt)) for host in HOSTS}
+                until = clock() + 1.5 + attempt / 2
+                while asked and until > clock():
+                    done, asked = await asyncio.wait(asked, timeout=until - clock(), return_when=asyncio.FIRST_COMPLETED)
+                    for task in done:
+                        try:
+                            return task.result()
+                        except (aiohttp.ClientError, TimeoutError, ValueError) as error:
+                            logger.info("drand round %s: %s", number, type(error).__name__)
+                await asyncio.sleep(max(0.0, until - clock()))
+        finally:
+            for task in asked:
+                task.cancel()
+            await asyncio.gather(*asked, return_exceptions=True)
     raise BeaconUnavailable(f"drand round {number} is not available")

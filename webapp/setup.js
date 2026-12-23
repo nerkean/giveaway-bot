@@ -57,7 +57,8 @@ window.KlyaksaSetup = (x) => {
   }
 
   // ---------------------------------------------------------------- строка и шторка
-  const row = (id, icon, name, value, cls = "") => `<button type="button" class="opt-row ${cls}" data-opt="${id}">${icon}<span>${esc(name)}</span><b>${value}</b>${ICON.next}</button>`;
+  // tag — метка рядом с названием («золотой»). Длинному значению оставляем меньше места, чтобы название не рассыпалось.
+  const row = (id, icon, name, value, cls = "", tag = "") => `<button type="button" class="opt-row ${cls} ${value.replace(/<[^>]*>/g, "").length > 15 ? "long" : ""}" data-opt="${id}">${icon}<span>${esc(name)}${tag ? ` <i class="tag gilt">${esc(tag)}</i>` : ""}</span><b>${value}</b>${ICON.next}</button>`;
   const value = (text, before = "") => `${before}<em>${esc(text)}</em>`; // длинное значение обрежется многоточием
   const toggle = (id, icon, name, text, on, off) => `<button type="button" class="switch opt-switch" role="switch" data-opt="${id}" aria-checked="${!!on}" ${off ? "disabled" : ""}>${icon}<span>${esc(name)}<small>${esc(text)}</small></span><i></i></button>`;
   const chips = (name, options, now) => `<div class="chips" role="radiogroup" data-chips="${name}">${Object.entries(options).map(([k, n]) => `<button type="button" role="radio" class="chip ${String(k) === String(now) ? "on" : ""}" aria-checked="${String(k) === String(now)}" data-v="${esc(k)}">${esc(n)}</button>`).join("")}</div>`;
@@ -82,19 +83,6 @@ window.KlyaksaSetup = (x) => {
   };
   const MEDALS = ["🥇", "🥈", "🥉"];
   const prizeLines = (list, winners) => list.map((v, i) => `${i === list.length - 1 && list.length < winners ? `${i + 1}–${winners}.` : MEDALS[i] || `${i + 1}.`} ${esc(v)}`).join("\n");
-  function prizesSheet(state, changed) {
-    const count = Math.min(state.winners, MAX_ROWS), list = Array.from({ length: count }, (_, i) => state.prizes[i] || "");
-    const name = (i) => (state.winners === 1 ? S.p_one : i === MAX_ROWS - 1 && state.winners > MAX_ROWS ? S.rest(MAX_ROWS, state.winners) : S.place(i + 1));
-    const sh = sheet(S.prizes, S.p_hint, `<div class="prize-rows">${list.map((v, i) => `<label><span>${MEDALS[i] || i + 1}</span><input class="field" maxlength="60" data-place="${i}" value="${esc(v)}" aria-label="${esc(name(i))}" autocomplete="off"></label>`).join("")}</div><p class="hint gap" hidden>${esc(S.p_gap)}</p>`,
-      () => { const gap = tidy(list, state.winners).some((v) => !v); $(".gap", sh.el).hidden = !gap; if (gap) x.haptic("error"); return !gap; });
-    const inputs = [...sh.el.querySelectorAll("[data-place]")];
-    const hintUp = () => inputs.forEach((el, i) => { const above = list.slice(0, i).reverse().find((v) => v.trim()); el.placeholder = i && above ? S.p_same(above) : `${name(i)}: ${S.p_ph[i] || S.p_ph[2]}`; });
-    inputs.forEach((el, i) => {
-      el.addEventListener("input", () => { list[i] = el.value; state.prizes = list; hintUp(); changed(); });
-      el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); (inputs[i + 1] || el).focus(); if (!inputs[i + 1]) el.blur(); } });
-    });
-    hintUp();
-  }
 
   // ---------------------------------------------------------------- часовой пояс
   function zoneSheet(now, pick) {
@@ -111,17 +99,19 @@ window.KlyaksaSetup = (x) => {
   }
 
   // ---------------------------------------------------------------- «Забираю!»
-  function claimSheet(state, changed) {
+  // needed — без кнопки «Забираю!» не обойтись: по ней вручаются подарки Telegram.
+  function claimSheet(state, changed, needed) {
     const hint = () => { $(".sheet-hint", sh.el).textContent = state.claim ? S.c_hint : S.c_off; };
-    const sh = sheet(S.claim, S.c_hint, chips("claim", S.claims, state.claim));
+    const sh = sheet(S.claim, state.claim ? S.c_hint : S.c_off, chips("claim", S.claims, state.claim));
+    if (needed) $('[data-v="0"]', sh.el).disabled = true;
     bindChips(sh.el, "claim", (v) => { state.claim = Number(v); hint(); changed(); });
   }
 
   // ---------------------------------------------------------------- расписание
   const local = (d) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   function nextHour(hours) { const d = new Date(Date.now() + hours * 36e5); d.setMinutes(0, 0, 0); return d; }
-  // sub — действует ли подписка: повтор работает только с ней.
-  function planSheet(state, sub, changed) {
+  // block — почему нельзя включить повтор (нет подписки, розыгрыш одноразовый); пусто — можно.
+  function planSheet(state, block, changed) {
     const sh = sheet(S.plan, S.pl_hint, `${chips("when", { now: S.pl_now, later: S.pl_later }, state.publishAt ? "later" : "now")}
       <div class="plan-more"><label class="opt-field"><span>${esc(S.pl_at)}</span><input class="field" type="datetime-local" data-at></label><p class="hint" data-end></p>
         <div class="opt-field"><span>${esc(S.repeat)}</span>${chips("repeat", S.reps, state.repeat || "")}</div><p class="hint" data-rep></p></div>`);
@@ -130,8 +120,8 @@ window.KlyaksaSetup = (x) => {
       more.hidden = !state.publishAt;
       if (!state.publishAt) return;
       at.value = local(state.publishAt); at.min = local(new Date(Date.now() + 2 * 6e4)); at.max = local(new Date(Date.now() + 31 * 864e5));
-      $("[data-end]", sh.el).textContent = S.pl_end(x.fmtShort(state.endAt)); $("[data-rep]", sh.el).textContent = sub ? S.r_hint : S.r_sub;
-      $("[data-rep]", sh.el).hidden = sub && !state.repeat;
+      $("[data-end]", sh.el).textContent = S.pl_end(x.fmtShort(state.endAt)); $("[data-rep]", sh.el).textContent = block || S.r_hint;
+      $("[data-rep]", sh.el).hidden = !block && !state.repeat;
     };
     const move = (to) => { // длительность розыгрыша не меняется: итоги едут вместе с публикацией
       const length = state.endAt - (state.publishAt || Date.now()); state.publishAt = to; state.endAt = x.roundMin(new Date((to ? to.getTime() : Date.now()) + Math.max(length, 6e4)));
@@ -139,7 +129,7 @@ window.KlyaksaSetup = (x) => {
     };
     bindChips(sh.el, "when", (v) => move(v === "later" ? state.publishAt || nextHour(24) : null));
     at.addEventListener("change", () => { const d = new Date(at.value); if (!isNaN(d)) move(x.roundMin(d)); });
-    bindChips(sh.el, "repeat", (v) => { if (v && !sub) { x.haptic("warning"); $("[data-rep]", sh.el).hidden = false; return false; } state.repeat = v; draw(); changed(); });
+    bindChips(sh.el, "repeat", (v) => { if (v && block) { x.haptic("warning"); $("[data-rep]", sh.el).hidden = false; return false; } state.repeat = v; draw(); changed(); });
     draw();
   }
 
@@ -179,7 +169,7 @@ window.KlyaksaSetup = (x) => {
     area.addEventListener("input", () => { count(); if (changed) changed(codes.slice(0, winners)); }); count();
   }
 
-  const defaults = () => ({ bt: "", bs: "", rm: 60, fr: true, kw: "", kh: "", cs: [] });
+  const defaults = () => ({ bt: "", bs: "", rm: 60, fr: true, kw: "", kh: "", cs: [], in: null });
   // Золотые настройки списком: видно всё сразу, а подробности — в шторках.
   function drawGolden(box, state, changed) {
     const go = state.go, hours = (state.endAt - (state.publishAt || Date.now())) / 36e5, fits = (rm) => !rm || hours * 60 > rm * 1.2;
@@ -189,11 +179,12 @@ window.KlyaksaSetup = (x) => {
     box.innerHTML = `<div class="gold-opts">${x.decor("drips")}<h2>${esc(S.golden)}</h2>
       ${row("btn", ICON.edit, S.btn, value(go.bt.trim() || S.btn_ph, color))}${row("remind", ICON.bell, S.remind, value(S.reminds[go.rm]))}
       ${row("word", ICON.key, S.word, value(go.kw.trim() || S.none))}${row("codes", ICON.gift, S.codes, value(go.cs.length ? S.cs_n(go.cs.length, state.winners) : S.none))}
-      ${toggle("friends", ICON.ticket, S.friends, S.friends_t, go.fr)}</div>`;
-    const on = (id, fn) => $(`[data-opt="${id}"]`, box).addEventListener("click", () => { x.haptic(); fn(); });
+      ${row("instant", x.GAMES.icons.bolt, x.GAMES.T.instant, value(go.in ? x.GAMES.T.ins_n(go.in.codes.length) : S.none))}
+      ${state.mode === "random" ? toggle("friends", ICON.ticket, S.friends, S.friends_t, go.fr) : ""}</div>`;
+    const on = (id, fn) => { const el = $(`[data-opt="${id}"]`, box); if (el) el.addEventListener("click", () => { x.haptic(); fn(); }); };
     on("btn", () => buttonSheet(go, changed)); on("remind", () => remindSheet(go, fits, changed)); on("word", () => wordSheet(go, changed));
-    on("codes", () => codesSheet(go.cs, state.winners, (codes) => { go.cs = codes; changed(); })); on("friends", () => { go.fr = !go.fr; changed(); });
+    on("codes", () => codesSheet(go.cs, state.winners, (codes) => { go.cs = codes; changed(); })); on("instant", () => x.GAMES.instantSheet(go, changed)); on("friends", () => { go.fr = !go.fr; changed(); });
   }
 
-  return { S, row, value, toggle, chips, bindChips, sheet, fmtPost, cityOf, local, tidy, prizeLines, prizesSheet, zoneSheet, claimSheet, planSheet, codesSheet, codeList, drawGolden, defaults, letters, MEDALS };
+  return { S, row, value, toggle, chips, bindChips, sheet, fmtPost, cityOf, local, tidy, prizeLines, zoneSheet, claimSheet, planSheet, codesSheet, codeList, drawGolden, defaults, letters, MEDALS };
 };

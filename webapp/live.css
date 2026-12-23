@@ -1,0 +1,80 @@
+/* Прямой эфир: тёмная сцена, цвет которой даёт розыгрыш — обычный, золотой или фирменный. */
+.stage { --night: #0F0E0C; --glow: #F2EEE5; --cream: #F2EEE5; --splash: #2A2824; position: fixed; inset: 0; z-index: 50; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; overflow: clip; background: var(--night); color: var(--cream); isolation: isolate; }
+.stage.golden { --night: #120D05; --glow: #F0CC77; --splash: #7A5416; }
+.stage.inked { --splash: var(--gold-splash); }
+.stage-ink { position: absolute; inset: 0; z-index: -2; color: var(--splash); }
+.stage-ink .splat { position: absolute; left: 50%; top: 40%; width: min(150vw, 1100px); aspect-ratio: 1; opacity: .38; transform: translate(-50%, -50%); animation: stage-drift 46s ease-in-out infinite alternate; transition: opacity .8s, scale .9s var(--spring); }
+.stage-ink .splat2 { position: absolute; right: -90px; bottom: -110px; width: min(80vw, 520px); aspect-ratio: 1; opacity: .3; animation: stage-drift 34s ease-in-out infinite alternate-reverse; }
+.stage-ink svg { display: block; width: 100%; height: 100%; }
+.stage:has(.hit) .stage-ink .splat { opacity: .92; scale: 1.18; }
+@keyframes stage-drift { from { rotate: -14deg; } to { rotate: 22deg; } }
+
+/* имена участников плывут за сценой */
+.stage-crowd { position: absolute; left: 0; right: 0; top: 22%; z-index: -1; display: grid; gap: 34vh; opacity: .13; font: 400 clamp(17px, 3.2vw, 34px)/1.2 var(--display); white-space: nowrap; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.stage-crowd div { display: flex; width: max-content; animation: stage-crowd 60s linear infinite; } .stage-crowd div:last-child { animation-direction: reverse; animation-duration: 74s; }
+.stage-crowd p { display: flex; margin: 0; } .stage-crowd span { padding: 0 .9em; }
+@keyframes stage-crowd { to { transform: translateX(-50%); } }
+
+.stage-top { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 1180px; margin: 0 auto; padding: calc(12px + max(env(safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px))) 16px 8px; }
+.stage-chan { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-size: 16px; } .stage-chan b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.stage-chan img, .stage-chan i { flex: none; width: 34px; height: 34px; border-radius: 53% 47% 46% 54% / 48% 55% 45% 52%; object-fit: cover; } .stage-chan i { display: grid; place-items: center; background: var(--glow); color: var(--night); font-style: normal; font-weight: 700; }
+.stage-eyes { display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 15px; font-variant-numeric: tabular-nums; } .stage-eyes svg { width: 21px; height: 21px; opacity: .8; } .stage-eyes b { font-weight: 600; }
+.stage-icon { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; } .stage-icon svg { width: 23px; height: 23px; }
+
+.stage-main { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; width: 100%; max-width: 900px; margin: 0 auto; padding: 8px 18px; overflow-y: auto; text-align: center; scrollbar-width: none; } .stage-main::-webkit-scrollbar { display: none; }
+.stage-main.in > * { animation: stage-in .55s var(--ease) backwards; } .stage-main.in > *:nth-child(2) { animation-delay: .07s; } .stage-main.in > *:nth-child(3) { animation-delay: .14s; } .stage-main.in > *:nth-child(n + 4) { animation-delay: .21s; }
+@keyframes stage-in { from { opacity: 0; transform: translateY(16px); } }
+.stage-kick { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: clamp(17px, 2.4vw, 24px); font-weight: 600; color: var(--glow); } .stage-kick:empty { display: none; } .stage-kick .crown { width: 32px; height: 24px; } .stage-kick .medal { font-style: normal; font-size: 1.35em; line-height: 1; }
+.stage-title { margin: 0; max-width: 22em; font: 400 clamp(19px, 3.1vw, 34px)/1.25 var(--display); overflow-wrap: anywhere; text-wrap: balance; }
+.stage-text { margin: 0; max-width: 30em; font-size: clamp(15px, 1.9vw, 19px); line-height: 1.45; opacity: .82; text-wrap: balance; }
+.stage-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 0; font-size: clamp(15px, 1.9vw, 19px); } .stage-facts b { font: 400 1.25em/1.2 var(--display); }
+.stage-q { margin: 0; max-width: 26em; font-size: clamp(16px, 2vw, 21px); font-weight: 600; line-height: 1.35; } .stage-q small { display: block; margin-top: 3px; font-size: .84em; font-weight: 400; opacity: .72; }
+.stage-prizes { display: grid; gap: 7px; margin: 4px 0 0; padding: 0; list-style: none; font-size: clamp(15px, 1.9vw, 19px); text-align: left; } .stage-prizes li { display: flex; align-items: baseline; gap: 9px; } .stage-prizes i { min-width: 1.4em; font-style: normal; text-align: center; }
+.stage-btn { min-height: 50px; padding: 12px 22px; background: var(--cream); border-color: var(--cream); color: var(--night); font-size: 16px; } .stage-btn svg { width: 20px; height: 20px; } .stage-btn:hover { background: var(--cream); color: var(--night); }
+.stage-btn.ghost, .stage-btn.ghost:hover { background: none; border-color: color-mix(in srgb, var(--cream) 45%, transparent); color: var(--cream); }
+
+/* отсчёт */
+.clock { display: flex; justify-content: center; gap: clamp(10px, 3vw, 34px); }
+.clock div { min-width: 2ch; } .clock b { display: block; font: 400 min(10.800vw, 20vh, 140px)/1.05 var(--display); font-variant-numeric: tabular-nums; } .clock.n3 b { font-size: min(14.800vw, 24vh, 180px); } .clock.n2 b { font-size: min(22vw, 27vh, 230px); }
+.clock small { font-size: clamp(13px, 1.7vw, 18px); opacity: .7; }
+.stage-count { font: 400 min(58vw, 52vh)/1 var(--display); color: var(--glow); } .stage-count.beat { animation: stage-beat .9s var(--spring); }
+@keyframes stage-beat { from { opacity: 0; transform: scale(1.7); } 45% { opacity: 1; } to { transform: scale(1); } }
+.stage-wait { display: flex; gap: 14px; margin: 8px 0; color: var(--glow); } .stage-wait .paw { width: clamp(40px, 9vw, 72px); height: clamp(40px, 9vw, 72px); opacity: .18; animation: stage-walk 1.8s infinite; } .stage-wait .paw:nth-child(even) { margin-top: 24px; } .stage-wait .paw:nth-child(2) { animation-delay: .3s; } .stage-wait .paw:nth-child(3) { animation-delay: .6s; } .stage-wait .paw:nth-child(4) { animation-delay: .9s; }
+@keyframes stage-walk { 0%, 70%, 100% { opacity: .18; } 18% { opacity: 1; } }
+
+/* число маяка */
+.stage-hex { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); width: min(100%, 640px); gap: 3px 0; font-size: clamp(17px, 4.9vw, 34px); line-height: 1.32; } .stage-hex i { font-style: normal; opacity: .32; } .stage-hex .ok { opacity: 1; color: var(--glow); animation: stage-ok .4s; }
+@keyframes stage-ok { from { transform: translateY(-5px); color: #fff; } }
+.stage-answer { margin-top: 10px; } .stage-answer span { display: block; font-size: clamp(15px, 1.9vw, 19px); opacity: .8; } .stage-answer b { font: 400 clamp(46px, 13vw, 110px)/1.1 var(--display); color: var(--glow); } .stage-main.in .stage-answer { animation-delay: 3.2s; animation-duration: .7s; }
+
+/* барабан */
+.stage-prize { margin: 0; max-width: 20em; font: 400 clamp(20px, 3.4vw, 36px)/1.25 var(--display); overflow-wrap: anywhere; text-wrap: balance; }
+.stage-drum { width: 100%; max-width: 680px; height: 124px; margin: 8px 0; padding: 0 16px; overflow: hidden; background: var(--cream); color: #111; border-radius: 34px 28px 36px 30px / 30px 36px 28px 34px; }
+.stage-drum .reel { height: 100%; padding-top: 30px; will-change: transform; } .stage-drum b { display: block; height: 64px; overflow: hidden; font: 400 clamp(28px, 8vw, 50px)/64px var(--display); text-overflow: ellipsis; white-space: nowrap; } .stage-drum .paw { display: inline-block; width: 46px; height: 46px; margin-top: 9px; }
+.stage-main.hit .stage-drum { animation: hit .55s var(--spring); }
+.stage-note { min-height: 3em; margin: 0; max-width: 32em; font-size: clamp(15px, 1.9vw, 19px); line-height: 1.45; opacity: 0; transition: opacity .4s .25s; } .stage-main.hit .stage-note { opacity: .9; }
+.stage-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 18px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; } .stage-group li, .stage-rest li { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--cream) 18%, transparent); font-size: clamp(15px, 2vw, 20px); } .stage-group li { animation: drop .35s var(--ease) backwards; }
+.stage-group i, .stage-rest i { flex: none; min-width: 1.7em; font: 400 1em/1.3 var(--display); color: var(--glow); } .stage-group b, .stage-rest b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .stage-group[data-many="1"] { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 2px 14px; }
+
+/* пьедестал */
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; width: 100%; max-width: 760px; margin-top: 6px; } .pod { flex: 1 1 0; min-width: 0; max-width: 300px; }
+.pod b { display: block; overflow: hidden; font: 400 clamp(15px, 3.500vw, 27px)/1.25 var(--display); text-overflow: ellipsis; white-space: nowrap; } .pod.p1 b { font-size: clamp(17px, 4.200vw, 34px); } .pod small { display: -webkit-box; margin-top: 3px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: clamp(13px, 1.6vw, 17px); line-height: 1.3; opacity: .8; }
+.pod i { display: grid; place-items: start center; height: clamp(78px, 13vh, 130px); margin-top: 12px; padding-top: 12px; background: var(--cream); color: var(--night); border-radius: 20px 17px 0 0; font: 400 clamp(26px, 5vw, 46px)/1 var(--display); transform-origin: 50% 100%; animation: pod-up .7s var(--spring) .15s backwards; } .pod.p1 i { height: clamp(104px, 19vh, 200px); background: var(--gold, var(--cream)); background-size: 230% 100%; animation: pod-up .7s var(--spring) .45s backwards; } .stage:not(.golden, .inked) .pod.p1 i { background: var(--cream); } .stage.golden .pod.p1 i, .stage.inked .pod.p1 i { color: var(--gold-ink); } .pod.p3 i { height: clamp(60px, 9vh, 92px); animation-delay: 0s; }
+.podium.n1 .pod { max-width: 100%; } .podium.n1 .pod b { font-size: clamp(30px, 9vw, 72px); white-space: normal; overflow-wrap: anywhere; } .podium.n1 .pod small { font-size: clamp(16px, 2.2vw, 22px); } .podium.n1 .pod i { display: none; }
+@keyframes pod-up { from { transform: scaleY(0); } }
+.stage-rest { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 22px; width: 100%; max-width: 760px; margin: 0; padding: 0; list-style: none; text-align: left; } .stage-rest small { overflow: hidden; margin-left: auto; opacity: .72; text-overflow: ellipsis; white-space: nowrap; }
+.stage-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+
+/* Клякса и лапки */
+.stage-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 14px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px))); }
+.stage-cat { display: flex; align-items: flex-end; gap: 4px; min-width: 0; } .stage-cat p { max-width: 13em; margin: 0 0 34px; padding: 9px 14px; background: var(--cream); color: #111; border-radius: 18px 16px 19px 5px; font-size: 15px; font-weight: 600; line-height: 1.25; } .stage-cat p:empty { display: none; } .stage-cat .say { animation: stage-say .4s var(--spring); }
+@keyframes stage-say { from { opacity: 0; transform: scale(.7); transform-origin: 0 100%; } }
+.stage .perch { flex: none; width: 112px; height: 100px; } .stage .perch path[fill="#151311"] { fill: var(--cream) !important; } .stage .perch path[fill="#F2EEE5"] { fill: var(--night) !important; }
+.stage-paw { position: relative; flex: none; display: grid; place-items: center; width: 84px; height: 84px; border: 0; background: none; -webkit-tap-highlight-color: transparent; } .stage-paw .blot { position: absolute; inset: 0; color: var(--glow); } .stage-paw .blot svg { width: 100%; height: 100%; } .stage-paw > .paw { position: relative; width: 36px; height: 36px; margin-top: -8px; color: var(--night); } .stage-paw b { position: absolute; left: 0; right: 0; bottom: 14px; color: var(--night); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; } .stage-paw.tap { animation: stage-tap .3s var(--spring); }
+@keyframes stage-tap { 40% { transform: scale(.86); } }
+.stage-fly { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .stage-fly i { position: absolute; bottom: 70px; width: var(--size); height: var(--size); color: var(--glow); opacity: 0; animation: stage-fly 2.900s ease-out forwards; } .stage-fly svg { width: 100%; height: 100%; }
+@keyframes stage-fly { 0% { opacity: 0; transform: translateY(20px) scale(.5); } 14% { opacity: .95; } 100% { opacity: 0; transform: translate(var(--drift), -62vh) rotate(var(--turn)) scale(1.1); } }
+.stage[data-scene="final"] .stage-crowd, .stage[data-scene="done"] .stage-crowd, .stage[data-scene="group"] .stage-crowd, .stage[data-scene="intro"] .stage-crowd { opacity: .05; }
+@media (max-height: 620px) { .stage-main { gap: 9px; } .stage .perch { width: 88px; height: 78px; } .stage-cat p { margin-bottom: 26px; } .stage-paw { width: 70px; height: 70px; } .stage-prizes li:nth-child(n + 4) { display: none; } }
+@media (min-width: 700px) { .stage-prizes { grid-auto-flow: column; gap: 26px; } }
+@media (min-width: 900px) { .stage .perch { width: 190px; height: 170px; } .stage-cat p { margin-bottom: 78px; font-size: 20px; } .stage-paw { width: 112px; height: 112px; } .stage-paw > .paw { width: 48px; height: 48px; } .stage-paw b { bottom: 20px; font-size: 16px; } .stage-top { padding-top: 22px; } .stage-chan { font-size: 20px; } .stage-chan img, .stage-chan i { width: 46px; height: 46px; } .stage-drum { height: 150px; } .stage-drum .reel { padding-top: 43px; } .pod i { border-radius: 28px 24px 0 0; } }
