@@ -2,9 +2,11 @@
 import base64
 import json
 from collections.abc import Collection, Sequence
+from typing import Any
 
 from aiogram.types import (
     ChatAdministratorRights,
+    InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
     KeyboardButtonRequestChat,
@@ -248,15 +250,21 @@ def confirm_publish_kb(lang: str) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------- participation
 
 
-def participate_kb(lang: str, giveaway_id: int, count: int, url: str | None = None) -> InlineKeyboardMarkup:
-    """url — открыть участие в Mini App; без него кнопка работает прямо в канале."""
-    kb = InlineKeyboardBuilder()
-    text = t(lang, "kb.participate", count=count)
-    if url:
-        kb.button(text=text, url=url)
-    else:
-        kb.button(text=text, callback_data=JoinCb(giveaway_id=giveaway_id))
-    return kb.as_markup()
+def participate_kb(
+    lang: str, giveaway_id: int, count: int, url: str | None = None, *, text: str | None = None, style: str | None = None
+) -> InlineKeyboardMarkup:
+    """url — открыть участие в Mini App; без него кнопка работает прямо в канале. text и style — золотой пост."""
+    caption = f"{text} ({count})" if text else t(lang, "kb.participate", count=count)
+    action: dict[str, Any] = {"url": url} if url else {"callback_data": JoinCb(giveaway_id=giveaway_id).pack()}
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=caption, style=style, **action)]])
+
+
+def insight_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup | None:
+    url = app_url(f"?p=g{giveaway_id}")
+    if not url:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "kb.insight"), web_app=WebAppInfo(url=url))]])
 
 
 def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:

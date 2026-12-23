@@ -9,7 +9,7 @@ from bot.database.engine import session_maker
 from bot.database.models import Participant
 from bot.services import antifraud as af
 from bot.services import scheduler as gw
-from bot.web.api import _plain
+from bot.utils.telegram import headline
 from bot.web.limits import CAPACITY, REFILL, RateLimiter
 
 
@@ -135,6 +135,6 @@ async def test_thousands_of_participants(bot, api, telegram):
 
 
 def test_list_title_is_the_first_line():
-    assert _plain("🎁 <b>Приз дня</b>\n\nРазыгрываем худи") == "🎁 Приз дня"
-    assert _plain("🎁\n\nХуди с котом") == "🎁 Худи с котом"
-    assert _plain("Очень длинно " * 20, 20).endswith("…")
+    assert headline("🎁 <b>Приз дня</b>\n\nРазыгрываем худи") == "🎁 Приз дня"
+    assert headline("🎁\n\nХуди с котом") == "🎁 Худи с котом"
+    assert headline("Очень длинно " * 20, 20).endswith("…")

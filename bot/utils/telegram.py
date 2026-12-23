@@ -76,3 +76,10 @@ async def edit_or_send(
                 return
     if callback.bot is not None:
         await callback.bot.send_message(callback.from_user.id, text, reply_markup=reply_markup)
+
+
+def headline(text: str, limit: int = 120) -> str:
+    """Заголовок для списков — первая строка поста, а если она совсем короткая («🎁»), то весь текст."""
+    lines = [" ".join(line.split()) for line in visible_text(text).splitlines() if line.strip()]
+    plain = lines[0] if lines and len(lines[0]) >= 4 else " ".join(lines)
+    return plain if len(plain) <= limit else plain[: limit - 1] + "…"

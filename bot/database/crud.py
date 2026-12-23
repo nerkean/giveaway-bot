@@ -5,12 +5,24 @@ from collections.abc import Sequence
 from datetime import datetime
 from itertools import pairwise
 
-from sqlalchemy import and_, case, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from bot.database.models import (
     BlockedJoin,
+    BonusTicket,
     Channel,
     Draw,
     Giveaway,
@@ -128,6 +140,7 @@ async def create_giveaway(
     protection: str = "off",
     is_premium: bool = False,
     payment_id: int | None = None,
+    **extra: object,
 ) -> Giveaway:
     giveaway = Giveaway(
         owner_tg_id=owner_tg_id,
@@ -143,6 +156,7 @@ async def create_giveaway(
         protection=protection,
         is_premium=is_premium,
         payment_id=payment_id,
+        **extra,
     )
     session.add(giveaway)
     await session.commit()
@@ -281,7 +295,10 @@ async def freeze_tickets(session: AsyncSession, giveaway_id: int, closed_at: dat
     for participant in missing:  # вступили до появления билетов
         participant.ticket = secrets.token_hex(8)
     await session.flush()
-    tickets = await session.scalars(select(Participant.ticket).where(Participant.giveaway_id == giveaway_id))
+    tickets = [
+        *await session.scalars(select(Participant.ticket).where(Participant.giveaway_id == giveaway_id)),
+        *await session.scalars(select(BonusTicket.ticket).where(BonusTicket.giveaway_id == giveaway_id)),
+    ]
     draw = Draw(giveaway_id=giveaway_id, closed_at=closed_at, beacon_round=beacon_round,
                 tickets=sorted(t for t in tickets if t), winners=[], passed={})
     session.add(draw)
@@ -310,9 +327,73 @@ async def save_beacon(session: AsyncSession, giveaway_id: int, randomness: str, 
 async def participants_by_tickets(
     session: AsyncSession, giveaway_id: int, tickets: Sequence[str]
 ) -> dict[str, Participant]:
+    """Чьи это билеты: и основные, и полученные за друзей."""
     rows = await session.scalars(select(Participant).where(
         Participant.giveaway_id == giveaway_id, Participant.ticket.in_(tickets)))
-    return {p.ticket: p for p in rows if p.ticket}
+    people = {p.ticket: p for p in rows if p.ticket}
+    bonus = await session.execute(
+        select(BonusTicket.ticket, Participant).join(Participant, and_(
+            Participant.giveaway_id == BonusTicket.giveaway_id, Participant.user_tg_id == BonusTicket.user_tg_id))
+        .where(BonusTicket.giveaway_id == giveaway_id, BonusTicket.ticket.in_(tickets))
+    )
+    return {**people, **{ticket: person for ticket, person in bonus.all()}}
+
+
+# ---------------------------------------------------------------- билеты за друзей
+
+
+async def user_by_ticket(session: AsyncSession, giveaway_id: int, ticket: str) -> int | None:
+    return await session.scalar(select(Participant.user_tg_id).where(
+        Participant.giveaway_id == giveaway_id, Participant.ticket == ticket))
+
+
+async def add_bonus_ticket(session: AsyncSession, giveaway_id: int, user_tg_id: int, friend_tg_id: int, limit: int) -> bool:
+    """Билет за друга. Один друг — один билет, не больше limit на человека."""
+    if await count_bonus(session, giveaway_id, user_tg_id) >= limit:
+        return False
+    session.add(BonusTicket(giveaway_id=giveaway_id, user_tg_id=user_tg_id, friend_tg_id=friend_tg_id))
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        return False
+    return True
+
+
+async def bonus_tickets(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> list[str]:
+    return list(await session.scalars(select(BonusTicket.ticket).where(
+        BonusTicket.giveaway_id == giveaway_id, BonusTicket.user_tg_id == user_tg_id).order_by(BonusTicket.id)))
+
+
+async def count_bonus(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> int:
+    return int(await session.scalar(select(func.count(BonusTicket.id)).where(
+        BonusTicket.giveaway_id == giveaway_id, BonusTicket.user_tg_id == user_tg_id)) or 0)
+
+
+async def invites_by_user(session: AsyncSession, giveaway_id: int) -> dict[int, int]:
+    """Сколько друзей привёл каждый (все вступившие по ссылке, а не только давшие билет)."""
+    rows = await session.execute(
+        select(Participant.invited_by, func.count(Participant.id))
+        .where(Participant.giveaway_id == giveaway_id, Participant.invited_by.is_not(None))
+        .group_by(Participant.invited_by).order_by(func.count(Participant.id).desc(), Participant.invited_by)
+    )
+    return {int(user_id): int(n) for user_id, n in rows.all()}
+
+
+# ---------------------------------------------------------------- напоминания
+
+
+async def giveaways_to_remind(session: AsyncSession) -> list[Giveaway]:
+    return list(await session.scalars(select(Giveaway).where(
+        Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.message_id.is_not(None), Giveaway.is_premium.is_(True),
+        Giveaway.remind_before.is_not(None), Giveaway.reminded_at.is_(None), Giveaway.end_at > utcnow())))
+
+
+async def claim_reminder(session: AsyncSession, giveaway_id: int) -> bool:
+    result = await session.execute(update(Giveaway).where(
+        Giveaway.id == giveaway_id, Giveaway.reminded_at.is_(None)).values(reminded_at=utcnow()))
+    await session.commit()
+    return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
 async def save_draw(
@@ -464,12 +545,13 @@ async def find_similar(
 async def add_checked_participant(
     session: AsyncSession, giveaway_id: int, user_tg_id: int, username: str | None, *,
     device_hash: str | None = None, fp_hash: str | None = None, ip_hash: str | None = None,
-    similar_to: int | None = None,
+    similar_to: int | None = None, invited_by: int | None = None,
 ) -> bool:
     """True — добавлен, False — уже участвует. Прежняя запись о блокировке (если была) снимается."""
     session.add(Participant(
         giveaway_id=giveaway_id, user_tg_id=user_tg_id, username=username,
         device_hash=device_hash, fp_hash=fp_hash, ip_hash=ip_hash, similar_to=similar_to,
+        invited_by=invited_by,
     ))
     await session.execute(
         delete(BlockedJoin).where(BlockedJoin.giveaway_id == giveaway_id, BlockedJoin.user_tg_id == user_tg_id)
@@ -546,6 +628,10 @@ async def usernames_by_id(session: AsyncSession, giveaway_id: int, user_ids: Seq
 
 
 async def remove_participant(session: AsyncSession, participant: Participant) -> None:
+    """Вместе с участником пропадают его билеты и билет, который за него получил пригласивший."""
+    await session.execute(delete(BonusTicket).where(
+        BonusTicket.giveaway_id == participant.giveaway_id,
+        or_(BonusTicket.user_tg_id == participant.user_tg_id, BonusTicket.friend_tg_id == participant.user_tg_id)))
     await session.delete(participant)
     await session.commit()
 
@@ -600,26 +686,37 @@ async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]
 shuffle = random.SystemRandom().shuffle
 
 
-async def remember_visit(session: AsyncSession, giveaway_id: int, user_tg_id: int, needed: Sequence[int]) -> None:
-    """Запоминает первое открытие розыгрыша; повторные ничего не меняют."""
-    if await session.get(Visit, (giveaway_id, user_tg_id)) is not None:
+async def remember_visit(
+    session: AsyncSession, giveaway_id: int, user_tg_id: int, needed: Sequence[int], *, ready: bool,
+    lang: str | None = None, tg_premium: bool = False, invited_by: int | None = None,
+) -> None:
+    """Запоминает первое открытие розыгрыша. Потом меняется только отметка «условия выполнены»."""
+    visit = await session.get(Visit, (giveaway_id, user_tg_id))
+    if visit is None:
+        session.add(Visit(giveaway_id=giveaway_id, user_tg_id=user_tg_id, needed=list(needed), ready=ready,
+                          lang=(lang or "")[:8].split("-")[0] or None, tg_premium=tg_premium, invited_by=invited_by))
+    elif ready and not visit.ready:
+        visit.ready = True
+    else:
         return
-    session.add(Visit(giveaway_id=giveaway_id, user_tg_id=user_tg_id, needed=list(needed)))
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
 
 
-async def count_visits(session: AsyncSession, giveaway_id: int) -> tuple[int, int]:
-    """(открыли, из них вступили)."""
-    opened = await session.scalar(select(func.count()).select_from(Visit).where(Visit.giveaway_id == giveaway_id))
-    joined = await session.scalar(
-        select(func.count()).select_from(Visit).join(Participant, and_(
+async def get_visit(session: AsyncSession, giveaway_id: int, user_tg_id: int) -> Visit | None:
+    return await session.get(Visit, (giveaway_id, user_tg_id))
+
+
+async def visits_with_joins(session: AsyncSession, giveaway_id: int) -> list[tuple[Visit, datetime | None]]:
+    """Все посещения и время вступления, если человек вступил."""
+    rows = await session.execute(
+        select(Visit, Participant.joined_at).outerjoin(Participant, and_(
             Participant.giveaway_id == Visit.giveaway_id, Participant.user_tg_id == Visit.user_tg_id))
         .where(Visit.giveaway_id == giveaway_id)
     )
-    return int(opened or 0), int(joined or 0)
+    return [(visit, joined_at) for visit, joined_at in rows.all()]
 
 
 async def joined_visits(session: AsyncSession, giveaway_id: int) -> list[tuple[int, list[int]]]:
@@ -632,6 +729,42 @@ async def joined_visits(session: AsyncSession, giveaway_id: int) -> list[tuple[i
     return [(user_id, needed) for user_id, needed in rows.all() if needed]
 
 
+def _earlier(owner_tg_id: int, giveaway_id: int) -> ColumnElement[bool]:
+    """Участник уже был в прошлых розыгрышах этого организатора."""
+    past = aliased(Participant)
+    return exists().where(
+        past.user_tg_id == Participant.user_tg_id, past.giveaway_id == Giveaway.id,
+        Giveaway.owner_tg_id == owner_tg_id, Giveaway.id < giveaway_id,
+    ).correlate(Participant)
+
+
+async def audience(session: AsyncSession, giveaway: Giveaway) -> tuple[int, int]:
+    """(с @username, участвовали и раньше)."""
+    here = Participant.giveaway_id == giveaway.id
+    named = await session.scalar(select(func.count(Participant.id)).where(here, Participant.username.is_not(None)))
+    back = await session.scalar(select(func.count(Participant.id)).where(here, _earlier(giveaway.owner_tg_id, giveaway.id)))
+    return int(named or 0), int(back or 0)
+
+
+async def owner_join_times(session: AsyncSession, owner_tg_id: int, limit: int = 20_000) -> list[datetime]:
+    return list(await session.scalars(
+        select(Participant.joined_at).join(Giveaway, Giveaway.id == Participant.giveaway_id)
+        .where(Giveaway.owner_tg_id == owner_tg_id).order_by(Participant.id.desc()).limit(limit)))
+
+
+async def owner_people(session: AsyncSession, owner_tg_id: int) -> tuple[int, list[tuple[str | None, int, int]]]:
+    """(сколько разных людей, самые верные: [@username, id, число розыгрышей])."""
+    base = select(Participant.user_tg_id).join(Giveaway, Giveaway.id == Participant.giveaway_id).where(
+        Giveaway.owner_tg_id == owner_tg_id)
+    total = await session.scalar(select(func.count()).select_from(base.distinct().subquery()))
+    times = func.count(Participant.id)
+    rows = await session.execute(
+        select(func.max(Participant.username), Participant.user_tg_id, times)
+        .join(Giveaway, Giveaway.id == Participant.giveaway_id).where(Giveaway.owner_tg_id == owner_tg_id)
+        .group_by(Participant.user_tg_id).having(times > 1).order_by(times.desc(), Participant.user_tg_id).limit(5))
+    return int(total or 0), [(name, int(uid), int(n)) for name, uid, n in rows.all()]
+
+
 async def join_times(session: AsyncSession, giveaway_id: int) -> list[datetime]:
     return list(await session.scalars(select(Participant.joined_at).where(Participant.giveaway_id == giveaway_id)))
 
@@ -639,7 +772,7 @@ async def join_times(session: AsyncSession, giveaway_id: int) -> list[datetime]:
 async def giveaways_for_retention(session: AsyncSession, closed_before: datetime) -> list[Giveaway]:
     return list(await session.scalars(select(Giveaway).where(
         Giveaway.is_premium.is_(True), Giveaway.status == GiveawayStatus.FINISHED, Giveaway.stage.is_(None),
-        Giveaway.closed_at < closed_before, Giveaway.retention_at.is_(None), Giveaway.insight.is_(None),
+        Giveaway.closed_at < closed_before, Giveaway.insight.is_(None),
     ).order_by(Giveaway.id)))
 
 
@@ -675,11 +808,15 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
         select(Participant.giveaway_id).where(Participant.user_tg_id == tg_id, Participant.giveaway_id.in_(active))
     ))
     own = select(Giveaway.id).where(Giveaway.owner_tg_id == tg_id)
-    for table in (Participant, BlockedJoin, Draw, Visit):
+    for table in (Participant, BlockedJoin, Draw, Visit, BonusTicket):
         await session.execute(delete(table).where(table.giveaway_id.in_(own)))
     await session.execute(delete(Giveaway).where(Giveaway.owner_tg_id == tg_id))
     await session.execute(delete(Participant).where(Participant.user_tg_id == tg_id))
     await session.execute(delete(Visit).where(Visit.user_tg_id == tg_id))
+    await session.execute(delete(BonusTicket).where(
+        or_(BonusTicket.user_tg_id == tg_id, BonusTicket.friend_tg_id == tg_id)))
+    await session.execute(update(Participant).where(Participant.invited_by == tg_id).values(invited_by=None))
+    await session.execute(update(Visit).where(Visit.invited_by == tg_id).values(invited_by=None))
     await session.execute(update(Participant).where(Participant.similar_to == tg_id).values(similar_to=None))
     await session.execute(delete(BlockedJoin).where(
         BlockedJoin.user_tg_id == tg_id, BlockedJoin.giveaway_id.not_in(active)))

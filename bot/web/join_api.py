@@ -25,6 +25,7 @@ from bot.services.antifraud import (
     judge,
     make_signals,
     parse_giveaway_code,
+    split_ref,
     valid_device_token,
 )
 from bot.services.giveaway_post import (
@@ -33,6 +34,7 @@ from bot.services.giveaway_post import (
     resolve_channel_refs,
     verify_link,
 )
+from bot.services.golden import MAX_BONUS
 from bot.services.subscription import check_subscriptions
 from bot.utils import mascot
 from bot.utils.telegram import visible_text
@@ -60,12 +62,21 @@ def _device_token(request: web.Request) -> str | None:
 
 
 async def _load(request: web.Request) -> Giveaway | None:
-    giveaway_id = parse_giveaway_code(request.match_info["code"])
+    giveaway_id = parse_giveaway_code(split_ref(request.match_info["code"])[0])
     if giveaway_id is None:
         return None
     async with session_maker() as session:
         giveaway = await crud.get_giveaway(session, giveaway_id)
     return giveaway if giveaway and giveaway.message_id is not None else None
+
+
+async def _inviter(session: AsyncSession, giveaway: Giveaway, request: web.Request, user_id: int) -> int | None:
+    """Кто пригласил: по билету в ссылке. Самого себя пригласить нельзя."""
+    ref = split_ref(request.match_info["code"])[1]
+    if not giveaway.friends or not ref:
+        return None
+    inviter = await crud.user_by_ticket(session, giveaway.id, ref)
+    return inviter if inviter != user_id else None
 
 
 async def _verify_url(session: AsyncSession, giveaway: Giveaway) -> str | None:
@@ -95,6 +106,7 @@ async def join_view(request: web.Request) -> web.Response:
         winners = await crud.list_winners(session, giveaway.id)
         refs = await resolve_channel_refs(bot, session, giveaway.owner_tg_id, giveaway.required_channels)
         verified = await _verify_url(session, giveaway)
+        bonus = await crud.bonus_tickets(session, giveaway.id, user.id) if giveaway.friends else []
 
     conditions: list[dict[str, Any]] = [{"title": r.title, "url": r.url, "ok": None} for r in refs]
     if _is_open(giveaway) and participant is None:
@@ -102,7 +114,9 @@ async def join_view(request: web.Request) -> web.Response:
         for ref, item in zip(refs, conditions, strict=True):
             item["ok"] = None if ref.chat_id in check.unknown else ref.chat_id not in check.missing
         async with session_maker() as session:
-            await crud.remember_visit(session, giveaway.id, user.id, check.missing)
+            await crud.remember_visit(
+                session, giveaway.id, user.id, check.missing, ready=check.ok, lang=user.language_code,
+                tg_premium=bool(user.is_premium), invited_by=await _inviter(session, giveaway, request, user.id))
 
     protected = giveaway.protection != Protection.OFF
     response = web.json_response({
@@ -119,7 +133,9 @@ async def join_view(request: web.Request) -> web.Response:
         "notify": bool(participant and participant.notify_lang),
         "ticket": participant.ticket if participant else None,
         "verify": verified,
-        "link": await join_link(bot, giveaway.id),
+        "link": await join_link(bot, giveaway.id, participant.ticket if participant and giveaway.friends else None),
+        "golden": giveaway.is_premium,
+        "friends": {"tickets": bonus, "max": MAX_BONUS} if giveaway.friends else None,
         "won": bool(participant and participant.is_winner),
         "removed": bool(block and block.reason == Reason.OWNER and not block.allowed),
         "winners": [{"username": w.username, "me": w.user_tg_id == user.id} for w in winners],
@@ -150,7 +166,7 @@ async def verify_data(request: web.Request) -> web.Response:
         draw = await crud.get_draw(session, giveaway.id)
         if draw is None or giveaway.is_drawing:
             return json_error(404, "not drawn")
-        names = {p.ticket: p.username for p in await crud.list_winners(session, giveaway.id)}
+        names = {number: p.username for number, p in (await crud.participants_by_tickets(session, giveaway.id, draw.winners)).items()}
         channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
     channel = channels.get(giveaway.channel_id)
     response = web.json_response({
@@ -265,13 +281,18 @@ async def join_submit(request: web.Request) -> web.Response:
                 logger.info("Giveaway #%s: blocked a second account (%s)", giveaway.id, verdict.reason)
                 return _fail(403, "blocked", t(lang, "join.blocked_twin"))
             similar_to = verdict.match_user_id
-        await crud.add_checked_participant(
-            session, giveaway.id, user.id, user.username,
+        # Пригласивший — тот, чья ссылка была первой: перехватить чужого друга своей ссылкой нельзя.
+        visit = await crud.get_visit(session, giveaway.id, user.id)
+        invited_by = visit.invited_by if visit and giveaway.friends else None
+        added = await crud.add_checked_participant(
+            session, giveaway.id, user.id, user.username, invited_by=invited_by,
             device_hash=signals.device_hash if signals else None,
             fp_hash=signals.fp_hash if signals else None,
             ip_hash=signals.ip_hash if signals else None,
             similar_to=similar_to,
         )
+        if added and invited_by and similar_to != invited_by:  # за похожий на свой аккаунт билет не даём
+            await crud.add_bonus_ticket(session, giveaway.id, invited_by, user.id, MAX_BONUS)
     counter_updater.request(bot, giveaway.id)
     return web.json_response({"ok": True})
 

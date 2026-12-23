@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     use_webhook: bool = False
     # Заголовок с IP посетителя, если его ставит сам хостинг (Render за Cloudflare — CF-Connecting-IP).
     client_ip_header: str | None = None
-    # Цены в звёздах Telegram: один розыгрыш с Premium и подписка на 30 дней.
+    # Цены в звёздах Telegram: золотой пост и подписка на 30 дней.
     price_post: int = Field(50, ge=1, le=10_000)
     price_subscription: int = Field(150, ge=1, le=10_000)
     # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.

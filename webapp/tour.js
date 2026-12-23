@@ -17,9 +17,9 @@
       twins_no: "Это честный участник. Ищи одинаковые чехлы.", twins_yes: "Попался! Так я делаю сама, тебе ловить никого не нужно.",
       drum: ["Честный барабан", "В назначенный час я выберу победителя. Случайное число даёт публичный маяк drand, а не я, поэтому итог может пересчитать любой."], spin: "Крутить", again: "Ещё раз",
       results: ["Итоги без тебя", "Победителей объявлю ответом на твой пост и напишу тебе. Приз не забрали? Нажми «Переиграть», и он уйдёт следующему в очереди."],
-      insight: ["Узнай, что это дало", (p) => `Сколько людей подписалось ради приза и сколько осталось через неделю. Это часть Premium: ${p.post} ⭐ за розыгрыш или ${p.sub} ⭐ в месяц.`], insight_free: (n) => `Всё, что было до этого шага, бесплатно${n ? `, до ${n} каналов в условиях` : ""}.`,
+      insight: ["Узнай, что это дало", (p) => `А это уже «Золотые чернила»: кто остался через месяц, сколько стоил подписчик, билеты за друзей и своя кнопка. ${p.post} ⭐ за розыгрыш или ${p.sub} ⭐ в месяц.`], insight_free: (n) => `Всё, что было до этого шага, бесплатно${n ? `, до ${n} каналов в условиях` : ""}.`,
       map: ["Всё под лапой", "Пять вкладок внизу. Нажми на любую, и я расскажу, что там."],
-      map_t: { home: "Самое важное сейчас: ближайшие итоги и что делать дальше.", list: "Все розыгрыши: идущие, завершённые и те, где участвуешь ты.", add: "Новый розыгрыш. Четыре коротких шага.", channels: "Твои каналы. Здесь их подключают и отключают.", me: "Premium, звуки, поддержка. И этот туториал, если захочешь повторить." },
+      map_t: { home: "Самое важное сейчас: ближайшие итоги и что делать дальше.", list: "Все розыгрыши: идущие, завершённые и те, где участвуешь ты.", add: "Новый розыгрыш. Четыре коротких шага.", channels: "Твои каналы. Здесь их подключают и отключают.", me: "Золотые чернила, звуки, поддержка. И этот туториал, если захочешь повторить." },
       ready: ["Готово! Начнём?", "Первый шаг — подключить канал. Это одно касание."], ready_join: ["Готово! Удачи", "Мои розыгрыши узнаешь по кнопке «Участвовать». Всё, где ты участвуешь, собрано во вкладке «Розыгрыши»."],
       sounds: "Включить звуки", sounds_t: "Тихие: барабан, печать и мяу", go: "Подключить канал", look: "Сначала осмотрюсь", done: "Поехали",
       find: ["Нажми «Участвовать»", "Кнопка живёт под постом в канале. Она откроет меня прямо поверх чата, выходить никуда не нужно."],
@@ -39,9 +39,9 @@
       twins_no: "That's an honest participant. Look for matching cases.", twins_yes: "Gotcha! I do this myself, you don't have to catch anyone.",
       drum: ["A fair drum", "At the set time I pick the winner. The random number comes from the public drand beacon, not from me, so anyone can recalculate it."], spin: "Spin", again: "Once more",
       results: ["Results without you", "I announce the winners as a reply to your post and message you. Prize not claimed? Tap “Reroll” and it goes to the next in line."],
-      insight: ["See what it brought", (p) => `How many people subscribed for the prize and how many stayed after a week. It's part of Premium: ${p.post} ⭐ per giveaway or ${p.sub} ⭐ a month.`], insight_free: (n) => `Everything before this step is free${n ? `, with up to ${n} required channels` : ""}.`,
+      insight: ["See what it brought", (p) => `This is Golden Ink: who stayed after a month, the price of a subscriber, friend tickets and your own button. ${p.post} ⭐ per giveaway or ${p.sub} ⭐ a month.`], insight_free: (n) => `Everything before this step is free${n ? `, with up to ${n} required channels` : ""}.`,
       map: ["Everything at paw", "Five tabs at the bottom. Tap any of them and I'll explain."],
-      map_t: { home: "What matters now: the next results and what to do next.", list: "All giveaways: running, finished and the ones you joined.", add: "A new giveaway. Four short steps.", channels: "Your channels. Connect and disconnect them here.", me: "Premium, sounds, support. And this tour, if you want it again." },
+      map_t: { home: "What matters now: the next results and what to do next.", list: "All giveaways: running, finished and the ones you joined.", add: "A new giveaway. Four short steps.", channels: "Your channels. Connect and disconnect them here.", me: "Golden Ink, sounds, support. And this tour, if you want it again." },
       ready: ["Ready! Shall we?", "The first step is to connect a channel. It takes one tap."], ready_join: ["Ready! Good luck", "You'll know my giveaways by the “Join” button. Everything you've joined is in the “Giveaways” tab."],
       sounds: "Turn sounds on", sounds_t: "Quiet ones: drum, stamp and a meow", go: "Connect a channel", look: "I'll look around first", done: "Let's go",
       find: ["Tap “Join”", "The button lives under the post in the channel. It opens me right over the chat, no need to leave."],
@@ -167,7 +167,7 @@
     function show(i) {
       stop(); at = i;
       const key = path[i], scene = SCENES[key], [title, body] = T[key], full = !!scene.full;
-      root.classList.toggle("full", full); root.classList.toggle("first", i === 0);
+      root.classList.toggle("full", full); root.classList.toggle("golden", key === "insight"); root.classList.toggle("first", i === 0);
       root.style.setProperty("--fill", path.length > 1 ? i / (path.length - 1) : 0);
       $("#tourBar").innerHTML = path.slice(1).map((_, n) => `<i class="${n < i ? "on" : ""}">${decor("stroke")}</i>`).join("");
       $("#tourBar").setAttribute("aria-label", i ? T.step(i, path.length - 1) : "");

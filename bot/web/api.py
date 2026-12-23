@@ -40,8 +40,9 @@ from bot.services.giveaway_post import (
     resolve_channel_refs,
     verify_link,
 )
+from bot.services.golden import participants_csv
 from bot.utils.html_sanitize import sanitize_telegram_html
-from bot.utils.telegram import post_link, visible_len, visible_text
+from bot.utils.telegram import headline, post_link, visible_len, visible_text
 from bot.utils.time import ensure_utc, fmt_dt, utcnow
 from bot.web.auth import json_error
 
@@ -66,13 +67,6 @@ def _bot(request: web.Request) -> Bot:
 
 def _iso(value: datetime | None) -> str | None:
     return ensure_utc(value).isoformat() if value else None
-
-
-def _plain(text: str, limit: int = 120) -> str:
-    """Заголовок для списков — первая строка поста, а если она совсем короткая («🎁»), то весь текст."""
-    lines = [" ".join(line.split()) for line in visible_text(text).splitlines() if line.strip()]
-    plain = lines[0] if lines and len(lines[0]) >= 4 else " ".join(lines)
-    return plain if len(plain) <= limit else plain[: limit - 1] + "…"
 
 
 async def _own_giveaway(session: AsyncSession, request: web.Request) -> Giveaway | None:
@@ -114,7 +108,7 @@ async def _giveaway_json(
     data: dict[str, Any] = {
         "id": giveaway.id,
         "status": giveaway.status,
-        "preview": _plain(giveaway.text),
+        "preview": headline(giveaway.text),
         "channel": {"title": channel.title if channel else str(giveaway.channel_id), "username": channel.username if channel else None},
         "participants": participants,
         "winners_count": giveaway.winners_count,
@@ -143,6 +137,8 @@ async def _giveaway_json(
             if not giveaway.is_drawing and await crud.has_draw(session, giveaway.id) else None,
             "timeline": await _timeline(session, giveaway),
             "protection": giveaway.protection,
+            "options": {"bt": giveaway.button_text or "", "bs": giveaway.button_style or "", "rm": giveaway.remind_before or 0,
+                        "fr": giveaway.friends},
             "blocked": blocked,
             "flagged": flagged,
             "text_limit": text_limit(bool(giveaway.photo_file_id)),
@@ -279,8 +275,8 @@ async def home(request: web.Request) -> web.Response:
             channels = await crud.get_channels_by_chat_ids(session, giveaway.owner_tg_id, [giveaway.channel_id])
             channel = channels.get(giveaway.channel_id)
             rows.append({
-                "code": giveaway_code(giveaway.id), "preview": _plain(giveaway.text, 80), "status": giveaway.status,
-                "end_at": _iso(giveaway.end_at), "won": won, "channel": channel.title if channel else "",
+                "code": giveaway_code(giveaway.id), "preview": headline(giveaway.text, 80), "status": giveaway.status,
+                "end_at": _iso(giveaway.end_at), "won": won, "premium": giveaway.is_premium, "channel": channel.title if channel else "",
             })
     return web.json_response({"week": week, "joined": rows})
 
@@ -364,7 +360,7 @@ async def giveaway_create(request: web.Request) -> web.Response:
             publish_giveaway, bot, session,
             owner_tg_id=user.id, lang=lang, channel_chat_id=form.channel.channel_id, text=form.text,
             winners=form.winners, end_at=form.end_at, required=required, photo=photo or reused,
-            protection=form.protection,
+            protection=form.protection, options=form.options,
         )
         try:
             if premium:
@@ -651,21 +647,98 @@ async def giveaway_insight(request: web.Request) -> web.Response:
         if not giveaway.is_premium:
             return json_error(402, t(lang, "pay.locked"))
         data = await insight.collect(session, giveaway)
-        times = await crud.join_times(session, giveaway.id)
+        times = [ensure_utc(moment) for moment in await crud.join_times(session, giveaway.id)]
+        named, returning = await crud.audience(session, giveaway)
+        invites = await crud.invites_by_user(session, giveaway.id)
+        names = await crud.usernames_by_id(session, giveaway.id, list(invites)[:5])
+        blocked, _ = await crud.protection_counts(session, giveaway.id)
+        past = [g for g in await crud.list_owner_giveaways(session, giveaway.owner_tg_id, limit=12)
+                if g.id != giveaway.id and g.status == GiveawayStatus.FINISHED][:10]
+        sizes = await crud.count_participants_bulk(session, [g.id for g in past])
         refs = await resolve_channel_refs(_bot(request), session, giveaway.owner_tg_id, giveaway.required_channels)
-    hours = [0] * 24
-    for moment in times:
-        hours[(ensure_utc(moment) - offset).hour] += 1
-    retention = giveaway.retention or {}
+    measured = insight.stages(giveaway)
+    started = ensure_utc(giveaway.created_at)
+    next_day = next((d for d in insight.RETENTION_DAYS if str(d) not in measured and giveaway.closed_at
+                     and ensure_utc(giveaway.closed_at) + timedelta(days=d) > utcnow()), None)
     return web.json_response({
-        "opened": data["opened"], "joined": data["joined"], "hours": hours,
+        "opened": data["opened"], "ready": data.get("ready", data["joined"]), "joined": data["joined"], "blocked": blocked,
+        "participants": len(times),
+        "heat": _heat(times, offset),
+        "first_day": sum(moment - started <= timedelta(days=1) for moment in times),
+        "median_sec": data.get("median_sec"),
         "channels": [{"title": r.title, "gained": data["gained"].get(str(r.chat_id), 0),
-                      "checked": retention.get(str(r.chat_id), [0, 0])[0],
-                      "stayed": retention.get(str(r.chat_id), [0, 0])[1]} for r in refs],
-        "retention_at": _iso(giveaway.retention_at),
-        "retention_due": _iso(giveaway.closed_at + insight.RETENTION_AFTER)
-        if giveaway.closed_at and giveaway.status == GiveawayStatus.FINISHED and not giveaway.retention_at
-        and giveaway.insight is None else None,
+                      "stages": {day: value[str(r.chat_id)] for day, value in measured.items() if str(r.chat_id) in value}}
+                     for r in refs],
+        "next_check": _iso(giveaway.closed_at + timedelta(days=next_day)) if next_day and giveaway.closed_at
+        and giveaway.status == GiveawayStatus.FINISHED and giveaway.insight is None else None,
+        "audience": {"langs": data.get("langs", {}), "tg_premium": data.get("tg_premium"), "named": named, "returning": returning},
+        "friends": {"on": giveaway.friends, "invited": sum(invites.values()),
+                    "top": [{"username": names.get(uid), "user_id": uid, "count": n} for uid, n in list(invites.items())[:5]]},
+        "past": {"count": len(past), "participants": round(sum(sizes.values()) / len(past)) if past else 0},
         # Розыгрыш вышел до появления анализа — посещения не записывались.
         "partial": data["joined"] < len(times) and data["opened"] == 0,
+    })
+
+
+def _heat(times: list[datetime], offset: timedelta) -> list[list[int]]:
+    """Вступления по дням недели (с понедельника) и часам — по местному времени."""
+    grid = [[0] * 24 for _ in range(7)]
+    for moment in times:
+        local = ensure_utc(moment) - offset
+        grid[local.weekday()][local.hour] += 1
+    return grid
+
+
+@routes.post("/api/giveaways/{gid}/export")
+async def giveaway_export(request: web.Request) -> web.Response:
+    """Присылает владельцу таблицу участников файлом в чат."""
+    bot, lang = _bot(request), request["lang"]
+    async with session_maker() as session:
+        giveaway = await _own_giveaway(session, request)
+        if giveaway is None:
+            return json_error(404, t(lang, "manage.not_found"))
+        if not giveaway.is_premium:
+            return json_error(402, t(lang, "pay.locked"))
+        table = await participants_csv(session, giveaway)
+    try:
+        await bot.send_document(
+            giveaway.owner_tg_id, BufferedInputFile(table, f"klyaksa-{giveaway.id}.csv"),
+            caption=t(lang, "csv.caption", title=html.escape(headline(giveaway.text, 80))))
+    except TelegramAPIError as error:
+        logger.info("Cannot send the table: %s", error)
+        return json_error(409, t(lang, "api.start_first"))
+    return web.json_response({"ok": True})
+
+
+@routes.get("/api/stats")
+async def stats(request: web.Request) -> web.Response:
+    """Сводка по всем розыгрышам — для подписчиков «Золотых чернил»."""
+    lang, user = request["lang"], _user(request)
+    try:
+        offset = timedelta(minutes=max(-840, min(840, int(request.query.get("tz", 0)))))
+    except ValueError:
+        return json_error(400, "bad tz")
+    async with session_maker() as session:
+        db_user = await crud.get_user(session, user.id)
+        if not (db_user and db_user.has_active_premium):
+            return json_error(402, t(lang, "pay.stats_locked"))
+        giveaways = [g for g in await crud.list_owner_giveaways(session, user.id, limit=50)
+                     if g.status != GiveawayStatus.CANCELLED]
+        sizes = await crud.count_participants_bulk(session, [g.id for g in giveaways])
+        people, loyal = await crud.owner_people(session, user.id)
+        times = await crud.owner_join_times(session, user.id)
+        rows, week = [], [0, 0]
+        for giveaway in giveaways[:12]:
+            data = await insight.collect(session, giveaway)
+            after = insight.stages(giveaway).get("7", {})
+            week[0] += sum(value[0] for value in after.values())
+            week[1] += sum(value[1] for value in after.values())
+            rows.append({"id": giveaway.id, "title": headline(giveaway.text, 60), "participants": sizes.get(giveaway.id, 0),
+                         "gained": sum(data["gained"].values()), "opened": data["opened"], "joined": data["joined"],
+                         "end_at": _iso(giveaway.end_at), "active": giveaway.status == GiveawayStatus.ACTIVE})
+    return web.json_response({
+        "giveaways": len(giveaways), "people": people, "participants": sum(sizes.values()),
+        "gained": sum(row["gained"] for row in rows), "checked": week[0], "stayed": week[1],
+        "rows": rows, "heat": _heat(times, offset),
+        "loyal": [{"username": name, "user_id": uid, "count": n} for name, uid, n in loyal],
     })

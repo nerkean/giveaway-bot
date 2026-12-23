@@ -29,6 +29,7 @@ from bot.services.giveaway_post import (
     render_post,
     resolve_channel_refs,
 )
+from bot.services.golden import send_reminders
 from bot.services.insight import update_insights
 from bot.services.notify import send_letter, send_result_letters
 from bot.services.subscription import check_subscriptions
@@ -132,17 +133,24 @@ async def _prepare_draw(bot: Bot, giveaway: Giveaway) -> Draw:
         return await crud.save_beacon(session, giveaway.id, randomness, signature)
 
 
-async def _walk(
-    bot: Bot, giveaway: Giveaway, draw: Draw, count: int
-) -> tuple[list[Participant], dict[str, str]]:
+Picked = tuple[Participant, str]  # человек и билет, который выиграл
+
+
+async def _walk(bot: Bot, giveaway: Giveaway, draw: Draw, count: int) -> tuple[list[Picked], dict[str, str]]:
     """Идёт по очереди билетов и берёт первых `count` подписанных. Уже выбранных и пройденных пропускает.
 
+    У одного человека билетов может быть несколько (за друзей), но приз он получит только один.
     Если подписку проверить не удалось (проблема у бота), человека не штрафуем.
     """
     assert draw.randomness
     done = {*draw.winners, *draw.passed}
+    chosen = [*draw.winners, *(ticket for ticket, reason in draw.passed.items() if reason == "replaced")]
+    async with session_maker() as session:
+        people = await crud.participants_by_tickets(session, giveaway.id, chosen)
+    taken = {person.user_tg_id for person in people.values()}
+    lost: set[int] = set()  # уже проверили: не подписан
     queue = [ticket for ticket in fairness.draw_order(draw.tickets, draw.randomness) if ticket not in done]
-    winners: list[Participant] = []
+    winners: list[Picked] = []
     passed: dict[str, str] = {}
     for start in range(0, len(queue), 200):
         batch = queue[start:start + 200]
@@ -155,12 +163,18 @@ async def _walk(
             if participant is None:
                 passed[ticket] = "gone"  # человек удалил свои данные
                 continue
-            check = await check_subscriptions(bot, participant.user_tg_id, giveaway.required_channels)
-            if check.missing:
-                passed[ticket] = "unsubscribed"
-            else:
-                winners.append(participant)
-            await asyncio.sleep(CHECK_DELAY)
+            if participant.user_tg_id in taken:
+                passed[ticket] = "again"
+                continue
+            if participant.user_tg_id not in lost:
+                check = await check_subscriptions(bot, participant.user_tg_id, giveaway.required_channels)
+                await asyncio.sleep(CHECK_DELAY)
+                if not check.missing:
+                    winners.append((participant, ticket))
+                    taken.add(participant.user_tg_id)
+                    continue
+                lost.add(participant.user_tg_id)
+            passed[ticket] = "unsubscribed"
     return winners, passed
 
 
@@ -247,8 +261,8 @@ async def _complete_steps(bot: Bot, giveaway_id: int) -> FinishResult | None:
         disqualified = sum(reason == "unsubscribed" for reason in passed.values())
         async with session_maker() as session:
             if not await crud.save_draw(
-                session, giveaway_id, [w.user_tg_id for w in picked], disqualified,
-                [w.ticket for w in picked if w.ticket], passed,
+                session, giveaway_id, [person.user_tg_id for person, _ in picked], disqualified,
+                [ticket for _, ticket in picked], passed,
             ):
                 logger.info("Giveaway #%s was drawn by another process", giveaway_id)
                 return None
@@ -323,6 +337,11 @@ async def resume_unfinished(bot: Bot) -> None:
         for giveaway_id in await crud.claim_unfinished(session, utcnow() - LEASE):
             logger.info("Resuming giveaway #%s", giveaway_id)
             _in_background(_complete(bot, giveaway_id))
+    try:
+        await send_reminders(bot)
+    except Exception:  # напоминание не должно мешать итогам
+        logger.exception("Cannot send reminders")
+    async with session_maker() as session:
         # Таймер мог сработать, когда база была недоступна, — тогда розыгрыш остался активным.
         for giveaway in await crud.list_active_giveaways(session):
             if giveaway.message_id and giveaway.end_at < utcnow() - LEASE:
@@ -395,11 +414,13 @@ async def reroll_winner(bot: Bot, giveaway_id: int, old_winner_tg_id: int) -> Pa
         new_winner = await _random_eligible(bot, giveaway)
     else:
         picked, passed = await _walk(bot, giveaway, draw, 1)
-        new_winner = picked[0] if picked else None
-        if new_winner:
-            assert old_winner.ticket and new_winner.ticket
-            draw.passed = {**draw.passed, **passed, old_winner.ticket: "replaced"}
-            draw.winners = [new_winner.ticket if t == old_winner.ticket else t for t in draw.winners]
+        new_winner = picked[0][0] if picked else None
+        if picked:
+            async with session_maker() as session:
+                holders = await crud.participants_by_tickets(session, giveaway_id, draw.winners)
+            old_ticket = next(ticket for ticket, p in holders.items() if p.user_tg_id == old_winner_tg_id)
+            draw.passed = {**draw.passed, **passed, old_ticket: "replaced"}
+            draw.winners = [picked[0][1] if ticket == old_ticket else ticket for ticket in draw.winners]
     if new_winner is None:
         return None
 

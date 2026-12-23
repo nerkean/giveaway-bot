@@ -173,7 +173,9 @@ async def test_insight(bot, api, telegram):
     await pay()
     assert (await api("POST", f"/api/giveaways/{gid}/upgrade"))[0] == 200
     _, data, _ = await api("GET", f"/api/giveaways/{gid}/insight?tz=0")
-    assert (data["opened"], data["joined"], data["channels"][0]["gained"], sum(data["hours"])) == (6, 5, 3, 5)
+    assert (data["opened"], data["ready"], data["joined"], data["channels"][0]["gained"]) == (6, 5, 5, 3)
+    assert sum(map(sum, data["heat"])) == data["first_day"] == 5
+    assert data["audience"]["langs"] == {"ru": 5} and data["audience"]["named"] == 5
     assert (await api("GET", f"/api/giveaways/{gid}/insight", 200))[0] == 404
 
     await gw.finish_now(bot, gid)
@@ -181,19 +183,24 @@ async def test_insight(bot, api, telegram):
     async with session_maker() as session:
         await crud.update_giveaway(session, gid, stage=None)
     await insight.update_insights(bot)
-    assert (await api("GET", f"/api/giveaways/{gid}/insight"))[1]["retention_at"] is None  # рано
+    assert (await api("GET", f"/api/giveaways/{gid}/insight"))[1]["channels"][0]["stages"] == {}  # рано
     async with session_maker() as session:
         await crud.update_giveaway(session, gid, closed_at=utcnow() - timedelta(days=8))
     telegram.subscribers -= {2}
     await insight.update_insights(bot)
     _, data, _ = await api("GET", f"/api/giveaways/{gid}/insight")
-    assert (data["channels"][0]["checked"], data["channels"][0]["stayed"]) == (3, 2)
+    assert data["channels"][0]["stages"] == {"7": [3, 2]}  # замер на следующий день уже не наверстать
+    assert "67%" in telegram.sent(OWNER)[-1] and "+3" in telegram.sent(OWNER)[-1]  # отчёт пришёл сам
+    before = len(telegram.sent(OWNER))
+    await insight.update_insights(bot)
+    assert len(telegram.sent(OWNER)) == before
 
     # через месяц личные записи стёрты, числа остались
     async with session_maker() as session:
-        await crud.update_giveaway(session, gid, closed_at=utcnow() - timedelta(days=31))
+        await crud.update_giveaway(session, gid, closed_at=utcnow() - timedelta(days=32))
     await insight.update_insights(bot)
     async with session_maker() as session:
-        assert await crud.count_visits(session, gid) == (0, 0)
+        assert await crud.visits_with_joins(session, gid) == []
     _, later, _ = await api("GET", f"/api/giveaways/{gid}/insight")
-    assert later["opened"] == 6 and later["channels"] == data["channels"]
+    assert later["opened"] == 6 and later["audience"] == data["audience"]
+    assert later["channels"][0]["gained"] == 3 and later["channels"][0]["stages"] == {"7": [3, 2], "30": [3, 2]}

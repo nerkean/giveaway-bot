@@ -131,9 +131,15 @@ class Giveaway(Base):
     # Premium-розыгрыш и оплата, за счёт которой он вышел (пусто — по подписке).
     is_premium: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     payment_id: Mapped[int | None] = mapped_column(Integer)
+    # Настройки золотого поста (services/golden.py).
+    button_text: Mapped[str | None] = mapped_column(String(32))
+    button_style: Mapped[str | None] = mapped_column(String(8))
+    remind_before: Mapped[int | None] = mapped_column(Integer)  # минут до итогов
+    reminded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    friends: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Анализ: итоговые числа после удаления Visit и [проверено, осталось] подписчиков через неделю.
     insight: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
-    retention: Mapped[dict[str, list[int]] | None] = mapped_column(JSON(none_as_null=True))
+    retention: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     retention_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     disqualified: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -164,7 +170,21 @@ class Participant(Base):
     similar_to: Mapped[int | None] = mapped_column(BigInteger)
     # Язык личного сообщения об итогах; пусто — человек о нём не просил.
     notify_lang: Mapped[str | None] = mapped_column(String(8))
+    invited_by: Mapped[int | None] = mapped_column(BigInteger)  # чья ссылка привела
     notified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class BonusTicket(Base):
+    """Дополнительный билет за друга, который вступил по ссылке. Участвует наравне с основным."""
+
+    __tablename__ = "bonus_tickets"
+    __table_args__ = (Index("ix_bonus_friend", "giveaway_id", "friend_tg_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger)
+    friend_tg_id: Mapped[int] = mapped_column(BigInteger)
+    ticket: Mapped[str] = mapped_column(String(16), default=lambda: secrets.token_hex(8))
 
 
 class Draw(Base):
@@ -180,7 +200,8 @@ class Draw(Base):
     randomness: Mapped[str | None] = mapped_column(String(64))
     signature: Mapped[str | None] = mapped_column(String(96))  # пусто — маяк не ответил, число придумал бот
     winners: Mapped[list[str]] = mapped_column(JSON, default=list)
-    # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced.
+    # Кто стоял в очереди раньше, но не получил приз: билет -> unsubscribed | gone | replaced | again
+    # (again — ещё один билет человека, который уже был выбран).
     passed: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
 
 
@@ -216,6 +237,10 @@ class Visit(Base):
     giveaway_id: Mapped[int] = mapped_column(ForeignKey("giveaways.id", ondelete="CASCADE"), primary_key=True)
     user_tg_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     needed: Mapped[list[int]] = mapped_column(JSON, default=list)
+    ready: Mapped[bool | None] = mapped_column(Boolean)  # выполнил все условия
+    lang: Mapped[str | None] = mapped_column(String(8))
+    tg_premium: Mapped[bool | None] = mapped_column(Boolean)
+    invited_by: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

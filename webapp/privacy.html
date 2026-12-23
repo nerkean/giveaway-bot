@@ -23,7 +23,10 @@
 </ul>
 <p>В базу попадают только хэши, отдельные для каждого розыгрыша. Они нужны, чтобы заметить второй аккаунт, и удаляются, когда розыгрыш завершён или отменён. Организатор видит только вывод: «то же устройство» или «похожее устройство», а ещё с чьим аккаунтом оно совпало.</p>
 <h2>Анализ розыгрыша</h2>
-<p>Когда ты открываешь розыгрыш, бот запоминает время и каналы из условий, на которые ты ещё не был подписан. Через неделю после окончания он может проверить, остался ли ты подписан. Организатор видит только общие числа, без имён. Сами записи стираются через 30 дней после окончания.</p>
+<p>Когда ты открываешь розыгрыш, бот запоминает время, выполнены ли условия, на какие каналы из условий ты ещё не был подписан, язык твоего Telegram и есть ли у тебя Telegram Premium. Через день, неделю и месяц после окончания он может проверить, остался ли ты подписан. Из этих записей организатор видит только общие числа, без имён. Сами записи стираются через 31 день после окончания.</p>
+<p>Организатор может получить таблицу участников: ID, @username, время участия, номер билета и сколько друзей ты привёл. Ещё он видит, кто участвует у него чаще других.</p>
+<h2>Билеты за друзей</h2>
+<p>Если в розыгрыше есть билеты за друзей, бот запоминает, по чьей ссылке ты пришёл. Организатор видит, кто привёл больше людей. В твоей личной ссылке есть номер твоего билета.</p>
 <h2>Оплата</h2>
 <p>О покупках бот хранит твой Telegram ID, сумму, дату и номер оплаты. Данные карт к нему не попадают: платёж проводит Telegram. Эти записи остаются и после удаления данных, без них нельзя вернуть деньги.</p>
 <h2>Создание розыгрышей</h2>
@@ -50,7 +53,10 @@
 </ul>
 <p>Only hashes reach the database, separate for every giveaway. They are used to notice a second account and are deleted once the giveaway ends or is cancelled. The organizer only sees the conclusion, “same device” or “similar device”, and which account it matched.</p>
 <h2>Giveaway analysis</h2>
-<p>When you open a giveaway, the bot remembers the time and which of the required channels you hadn't subscribed to yet. A week after the end it may check whether you are still subscribed. The organizer only sees totals, no names. The records are erased 30 days after the end.</p>
+<p>When you open a giveaway, the bot remembers the time, whether you met the conditions, which of the required channels you hadn't subscribed to yet, your Telegram language and whether you have Telegram Premium. A day, a week and a month after the end it may check whether you are still subscribed. From these records the organizer only sees totals, no names. The records are erased 31 days after the end.</p>
+<p>The organizer can get a table of participants: ID, @username, the time you joined, your ticket number and how many friends you brought. They also see who joins their giveaways most often.</p>
+<h2>Tickets for friends</h2>
+<p>If a giveaway has tickets for friends, the bot remembers whose link you came by. The organizer sees who brought the most people. Your personal link contains your ticket number.</p>
 <h2>Payments</h2>
 <p>For purchases the bot stores your Telegram ID, the amount, the date and the payment number. It never gets card details: Telegram handles the payment. These records stay after you delete your data, because refunds are impossible without them.</p>
 <h2>Creating giveaways</h2>

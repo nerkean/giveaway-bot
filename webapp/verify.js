@@ -16,9 +16,9 @@
     beacon_bot: "Маяк не работал, число придумал бот", beacon_bot_d: "Такое бывает редко. Итоги посчитаны по правилам, но случайность проверить нельзя.",
     order: "Победители — первые в очереди", order_d: (n) => `Пересчитала очередь из ${n} билетов. Все, кто стоял раньше победителей, отмечены причиной.`,
     winners: "Победители", place: "место", find: "Найди свой билет", find_ph: "Например, 7f3a91c2…", find_hint: "Номер билета виден в приложении на странице розыгрыша.",
-    found: (p, n) => `Билет участвовал: ${p}-е место в очереди из ${n}.`, missing: "Такого билета в списке нет. Проверь номер.",
-    queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", noname: "без @username",
-    how: "Как это устроено", how_t: ["Каждый участник получает случайный анонимный билет.", "Когда приём закрыт, список билетов замораживается.",
+    found: (p, n) => `Билет участвовал: ${p}-е место в очереди из ${n}.`, best: "Лучший из твоих билетов.", missing: "Такого билета в списке нет. Проверь номер.",
+    queue: "Начало очереди", won: "победа", unsubscribed: "нет подписки", gone: "удалил данные", replaced: "приз передан другому", again: "ещё один билет того же человека", noname: "без @username",
+    how: "Как это устроено", how_t: ["Каждый участник получает случайный анонимный билет. В золотых розыгрышах за приглашённых друзей дают ещё, до пяти, но приз один человек получает только один.", "Когда приём закрыт, список билетов замораживается.",
       "Дальше берётся число публичного маяка drand, которое появилось уже после закрытия. Предсказать или выбрать его не может ни бот, ни организатор.",
       "Для каждого билета считается SHA-256 от строки «число:билет». По этим значениям билеты выстраиваются в очередь, и побеждают первые, кто выполнил условия."],
     limits: "Чего эта проверка не доказывает: что все участники — разные люди и что отметка «нет подписки» верна. Если ты был подписан, а тебя так отметили, напиши организатору.",
@@ -31,9 +31,9 @@
     beacon_bot: "The beacon was down, so the bot made up the number", beacon_bot_d: "This is rare. The results follow the rules, but the randomness can't be verified.",
     order: "The winners are first in the queue", order_d: (n) => `I rebuilt the queue of ${n} tickets. Everyone ahead of the winners has a reason next to them.`,
     winners: "Winners", place: "place", find: "Find your ticket", find_ph: "For example, 7f3a91c2…", find_hint: "Your ticket number is on the giveaway page in the app.",
-    found: (p, n) => `The ticket took part: place ${p} of ${n} in the queue.`, missing: "This ticket isn't on the list. Check the number.",
-    queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", noname: "no @username",
-    how: "How it works", how_t: ["Every participant gets a random anonymous ticket.", "When entries close, the list of tickets is frozen.",
+    found: (p, n) => `The ticket took part: place ${p} of ${n} in the queue.`, best: "The best of your tickets.", missing: "This ticket isn't on the list. Check the number.",
+    queue: "Front of the queue", won: "won", unsubscribed: "not subscribed", gone: "deleted their data", replaced: "prize passed on", again: "another ticket of the same person", noname: "no @username",
+    how: "How it works", how_t: ["Every participant gets a random anonymous ticket. Golden giveaways give up to five more for invited friends, but one person wins only one prize.", "When entries close, the list of tickets is frozen.",
       "Then a number from the public drand beacon is used, one that appeared after closing. Neither the bot nor the organizer can predict or choose it.",
       "For each ticket, SHA-256 of “number:ticket” is calculated. The tickets line up by these values, and the first ones who met the conditions win."],
     limits: "What this check doesn't prove: that all participants are different people, or that a “not subscribed” mark is right. If you were subscribed but got that mark, contact the organizer.",
@@ -92,7 +92,7 @@
     const title = (t) => `<div class="section-title">${esc(t)}<span class="rule"></span></div>`;
     const place = (t) => r.queue.indexOf(t) + 1;
     const names = Object.fromEntries(d.winners.map((w) => [w.ticket, w.username ? "@" + w.username : T.noname]));
-    const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced }[d.passed[t]] || "");
+    const reason = (t) => (r.winners.has(t) ? T.won : { unsubscribed: T.unsubscribed, gone: T.gone, replaced: T.replaced, again: T.again }[d.passed[t]] || "");
     const row = (t) => `<div class="row ${r.winners.has(t) ? "on" : ""}"><div class="avatar">${place(t)}</div><div class="title mono ticket-no">${esc(t)}</div><span class="${r.winners.has(t) ? "winner-tag" : "meta"}">${esc(reason(t))}</span></div>`;
     const last = Math.max(0, ...d.winners.map((w) => place(w.ticket)));
     const drandUrl = `${HOSTS[0]}/${CHAIN}/public/${r.round}`;
@@ -109,8 +109,9 @@
       <div class="foot-links"><a href="${drandUrl}" target="_blank" rel="noopener">${esc(T.drand)}</a><a href="/verify/${encodeURIComponent(code)}" target="_blank" rel="noopener">${esc(T.raw)}</a></div>`;
     const input = $("#mine"), answer = $("#answer");
     const look = () => {
-      const t = input.value.trim().toLowerCase(), p = place(t);
-      answer.textContent = !t ? T.find_hint : p ? `${T.found(p, r.queue.length)} ${reason(t) ? "(" + reason(t) + ")" : ""}` : T.missing;
+      const all = input.value.toLowerCase().split(/[\s,]+/).filter(Boolean), known = all.filter(place).sort((a, b) => place(a) - place(b));
+      const t = known.find((x) => r.winners.has(x)) || known[0]; // у человека может быть несколько билетов: показываем лучший
+      answer.textContent = !all.length ? T.find_hint : t ? `${all.length > 1 ? T.best + " " : ""}${T.found(place(t), r.queue.length)} ${reason(t) ? "(" + reason(t) + ")" : ""}` : T.missing;
     };
     input.addEventListener("input", look);
     input.value = params.get("t") || ""; look();

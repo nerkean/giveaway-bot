@@ -4,7 +4,7 @@
 поэтому правила одни и те же, где бы ни заполняли форму.
 """
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -31,6 +31,7 @@ from bot.services.giveaway_post import (
     render_post,
     resolve_channel_refs,
 )
+from bot.services.golden import Options, can_remind, parse_options
 from bot.services.scheduler import schedule_finish
 from bot.utils.html_sanitize import sanitize_telegram_html
 from bot.utils.telegram import CAPTION_MAX_LEN, TEXT_MAX_LEN, visible_len, visible_text
@@ -60,6 +61,7 @@ class GiveawayForm:
     winners: int
     end_at: datetime
     protection: str
+    options: Options
 
 
 def text_limit(with_photo: bool) -> int:
@@ -117,8 +119,14 @@ async def validate_form(
     if protection not in list(Protection):
         raise FormError(t(lang, "wa.outdated"))
 
+    try:
+        options = parse_options(payload.get("go")) if premium else Options()
+    except ValueError:
+        raise FormError(t(lang, "wa.outdated")) from None
+
     return GiveawayForm(
-        channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection
+        channel=channel, required_db_ids=required, text=text, winners=winners, end_at=end_at, protection=protection,
+        options=options,
     )
 
 
@@ -141,6 +149,7 @@ async def publish_giveaway(
     photo: str | InputFile | None = None,
     protection: str = Protection.STANDARD,
     hold: CreditHold | None = None,
+    options: Options | None = None,
 ) -> Giveaway:
     """Создаёт запись, публикует пост в канал и ставит таймер. При ошибке Telegram — PublishError."""
     db_user = await crud.get_user(session, owner_tg_id)
@@ -160,7 +169,11 @@ async def publish_giveaway(
         lang=lang,
         # Проверка идёт в Mini App: без публичного адреса её негде показать.
         protection=protection if settings.public_url else Protection.OFF,
+        **(asdict(options) if options and premium else {}),
     )
+    if giveaway.remind_before and not can_remind(giveaway):
+        giveaway.remind_before = None
+        await crud.update_giveaway(session, giveaway.id, remind_before=None)
     refs = await resolve_channel_refs(bot, session, owner_tg_id, required)
     post_text = render_post(giveaway, refs, (await bot.me()).username or "")
     if visible_len(post_text) > post_limit(giveaway) or (photo and visible_len(post_text) > CAPTION_MAX_LEN):

@@ -1,4 +1,4 @@
-"""Premium в чате: оплата звёздами, /premium, /paysupport, /terms и возврат командой /refund."""
+"""«Золотые чернила» в чате: оплата звёздами, /gold (раньше /premium), /paysupport, /terms и возврат командой /refund."""
 import html
 import logging
 
@@ -71,7 +71,7 @@ async def on_subscription(event: BotSubscriptionUpdated, session: AsyncSession, 
         await mascot.send(bot, event.user.id, "sad", t(lang, "pay.sub_failed"), premium_kb(lang))
 
 
-@router.message(Command("premium"))
+@router.message(Command("gold", "premium"))
 async def cmd_premium(message: Message, bot: Bot, lang: str) -> None:
     keyboard = premium_kb(lang)
     if keyboard is None:

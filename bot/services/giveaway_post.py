@@ -108,6 +108,8 @@ def render_post(
         t(lang, "post.conditions", channels=conditions),
         t(lang, "post.summary", winners=giveaway.winners_count, end=fmt_dt(giveaway.end_at)),
     ]
+    if giveaway.friends and giveaway.status == GiveawayStatus.ACTIVE:
+        parts.insert(2, t(lang, "post.friends"))
     if giveaway.status == GiveawayStatus.FINISHED:
         parts.append(results or t(lang, "post.finished"))
     elif giveaway.status == GiveawayStatus.CANCELLED:
@@ -125,7 +127,7 @@ def verify_link(giveaway_id: int) -> str | None:
     return f"{settings.public_url.rstrip('/')}/app/verify.html?g={giveaway_code(giveaway_id)}"
 
 
-async def join_link(bot: Bot, giveaway_id: int) -> str:
+async def join_link(bot: Bot, giveaway_id: int, ref: str | None = None) -> str:
     """Ссылка, открывающая участие в Mini App.
 
     Если в BotFather включён Main App, приложение открывается сразу поверх канала. Если нет —
@@ -133,13 +135,15 @@ async def join_link(bot: Bot, giveaway_id: int) -> str:
     """
     me = await bot.me()
     param = "startapp" if me.has_main_web_app else "start"
-    return f"https://t.me/{me.username}?{param}=j_{giveaway_code(giveaway_id)}"
+    invite = f"-r{ref}" if ref else ""  # билет пригласившего: за друга он получит ещё один
+    return f"https://t.me/{me.username}?{param}=j_{giveaway_code(giveaway_id)}{invite}"
 
 
 async def join_markup(bot: Bot, giveaway: Giveaway, count: int) -> InlineKeyboardMarkup:
     """Кнопка «Участвовать (N)»: в Mini App, если у бота есть публичный адрес, иначе — прямо в канале."""
     url = await join_link(bot, giveaway.id) if settings.public_url else None
-    return participate_kb(giveaway.lang or "ru", giveaway.id, count, url)
+    return participate_kb(
+        giveaway.lang or "ru", giveaway.id, count, url, text=giveaway.button_text, style=giveaway.button_style)
 
 
 async def publish_post(bot: Bot, giveaway: Giveaway, text: str, photo: str | InputFile | None = None) -> Message:
@@ -186,7 +190,7 @@ async def edit_post(
     return False
 
 
-async def _reply_in_channel(
+async def reply_in_channel(
     bot: Bot, giveaway: Giveaway, text: str, markup: InlineKeyboardMarkup | None = None
 ) -> int | None:
     """Новое сообщение ответом на пост розыгрыша. None — если Telegram не дал отправить."""
@@ -227,7 +231,7 @@ async def publish_results(
     lang = giveaway.lang or "ru"
     bot_username = (await bot.me()).username or ""
     text = results_text(lang, winners, participants)
-    results_id = await _reply_in_channel(bot, giveaway, text, await _results_markup(bot, giveaway))
+    results_id = await reply_in_channel(bot, giveaway, text, await _results_markup(bot, giveaway))
     if results_id:
         link = post_link(giveaway.channel_id, results_id, channel_username)
         status = t(lang, "post.finished_link", link=link)
@@ -257,7 +261,7 @@ async def publish_reroll(
         old=user_mention(old.user_tg_id, old.username, lang), new=user_mention(new.user_tg_id, new.username, lang),
     )
     try:
-        return await _reply_in_channel(bot, giveaway, text) is not None
+        return await reply_in_channel(bot, giveaway, text) is not None
     except TelegramAPIError as error:
         logger.warning("Cannot announce the new winner of giveaway #%s: %s", giveaway.id, error)
         return False

@@ -58,6 +58,12 @@ def giveaway_code(giveaway_id: int) -> str:
     return f"{giveaway_id}-{_sign('code', str(giveaway_id))[:12]}"
 
 
+def split_ref(code: str) -> tuple[str, str | None]:
+    """«1-abc-r<билет>» → («1-abc», билет пригласившего)."""
+    match = re.fullmatch(r"(.+)-r([0-9a-f]{16})", code)
+    return (match[1], match[2]) if match else (code, None)
+
+
 def parse_giveaway_code(code: str) -> int | None:
     head = code.split("-", 1)[0]
     if not re.fullmatch(r"[0-9]{1,12}", head):

@@ -12,7 +12,7 @@ from bot.handlers.channels import start_adding
 from bot.i18n import t
 from bot.keyboards.callbacks import MenuCb
 from bot.keyboards.inline import app_url, join_app_kb, main_menu_kb
-from bot.services.antifraud import parse_giveaway_code
+from bot.services.antifraud import parse_giveaway_code, split_ref
 from bot.utils import mascot
 from bot.utils.telegram import edit_or_send
 
@@ -38,7 +38,7 @@ async def cmd_start(
     if command.args and command.args.startswith("j_"):
         code = command.args.removeprefix("j_")
         url = app_url(f"?p=j_{code}")
-        if url and parse_giveaway_code(code) is not None:
+        if url and parse_giveaway_code(split_ref(code)[0]) is not None:
             await mascot.send(bot, user.id, "wave", t(lang, "join.open_app"), join_app_kb(lang, url))
         else:
             await mascot.send(bot, user.id, "sad", t(lang, "join.unavailable"))
