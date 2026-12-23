@@ -155,7 +155,7 @@ async def test_failed_launch_keeps_the_team(bot, api, telegram):
         assert item.status == GiveawayStatus.GATHERING and item.required_channels == [CHANNEL]
     await edit(gid, end_at=utcnow() + timedelta(minutes=2))
     status, answer, _ = await api("POST", f"/api/giveaways/{gid}/publish")
-    assert status == 409 and "Время итогов" in answer["error"]
+    assert status == 409 and "До итогов меньше" in answer["error"]
     later = (utcnow() + timedelta(days=1)).isoformat()
     assert (await api("PATCH", f"/api/giveaways/{gid}", json={"e": later, "t": "Новый"}))[0] == 200
     assert (await api("POST", f"/api/giveaways/{gid}/publish"))[0] == 200

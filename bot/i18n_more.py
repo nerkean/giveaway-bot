@@ -76,7 +76,7 @@ MORE: dict[str, dict[str, str]] = {
         "ru": "Совместный розыгрыш выходит по твоей кнопке, поэтому расписание для него не нужно.",
         "en": "A joint giveaway goes out when you tap the button, so it doesn't need a schedule."},
     "team.yourself": {"ru": "Это твой собственный розыгрыш. Отправь ссылку партнёру.", "en": "This is your own giveaway. Send the link to a partner."},
-    "team.end_past": {"ru": "Время итогов уже близко или прошло. Измени его и публикуй.", "en": "The end time is too close or has passed. Change it, then publish."},
+    "team.end_past": {"ru": "До итогов меньше пяти минут, или их время уже прошло. Нажми «Изменить», выбери время попозже и выпускай.", "en": "The results are less than five minutes away or already past. Tap “Edit”, pick a later time, then publish."},
     "team.joined": {"ru": "🤝 <b>{channel}</b> с нами! Каналов-партнёров теперь: {count}.", "en": "🤝 <b>{channel}</b> is in! Partner channels now: {count}."},
     "team.left": {"ru": "<b>{channel}</b> больше не участвует в совместном розыгрыше.", "en": "<b>{channel}</b> has left the joint giveaway."},
     "team.started": {

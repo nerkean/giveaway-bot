@@ -333,11 +333,33 @@
     el.textContent = text; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
   }
-  const confirmBox = (text) => new Promise((resolve) => {
-    if (tg && tg.showConfirm && inTelegram) tg.showConfirm(text, (ok) => resolve(!!ok));
-    else resolve(window.confirm(text));
-  });
-  const alertBox = (text) => (tg && tg.showAlert && inTelegram ? tg.showAlert(text) : window.alert(text));
+  // Свои окна вместо окон Telegram: второе окно сразу после первого Telegram теряет, а потом считает открытым и не показывает новых.
+  let asking = null; // открытое окно; сообщения ждут своей очереди, а второй вопрос поверх первого не задаём
+  function dialog(text, confirm) {
+    const last = document.activeElement, bg = document.createElement("div"); bg.className = "dlg-bg";
+    bg.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-describedby="dlgText"><p id="dlgText">${renderUserHtml(String(text))}</p><div class="dlg-btns">${confirm ? `<button type="button" class="btn ghost" data-no>${LANG === "ru" ? "Отмена" : "Cancel"}</button>` : ""}<button type="button" class="btn" data-ok>${confirm ? "OK" : LANG === "ru" ? "Понятно" : "Got it"}</button></div></div>`;
+    asking = new Promise((resolve) => {
+      let done = false;
+      const close = (ok) => {
+        if (done) return;
+        done = true; asking = null; document.removeEventListener("keydown", key, true); bg.classList.remove("show"); setTimeout(() => bg.remove(), 200);
+        if (last && last.isConnected && last.focus) last.focus({ preventScroll: true });
+        resolve(ok);
+      };
+      const key = (ev) => {
+        if (ev.key === "Escape") { ev.stopPropagation(); close(false); }
+        if (ev.key === "Tab") { ev.preventDefault(); const all = [...bg.querySelectorAll("button")]; all[(all.indexOf(document.activeElement) + 1) % all.length].focus(); }
+      };
+      bg.dismiss = () => close(false);
+      bg.addEventListener("click", (ev) => { if (ev.target === bg || ev.target.closest("[data-no]")) close(false); else if (ev.target.closest("[data-ok]")) close(true); });
+      document.addEventListener("keydown", key, true);
+      if (confirm) onLeave(() => close(false)); // ушли со страницы — вопрос больше не нужен, а сообщение дочитают
+    });
+    document.body.append(bg); $("[data-ok]", bg).focus({ preventScroll: true }); requestAnimationFrame(() => bg.classList.add("show"));
+    return asking;
+  }
+  const confirmBox = async (text) => (asking ? false : dialog(text, true));
+  const alertBox = async (text) => { while (asking) await asking; return dialog(text, false); };
   function openTg(url) {
     if (tg && tg.openTelegramLink && inTelegram && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else window.open(url, "_blank", "noopener");
@@ -520,6 +542,8 @@
   let backHandler = null; // экран может перехватить «Назад» (шаги создания)
   let trail = []; // путь по экранам: вкладка начинает его заново
   function goBack() {
+    const box = document.querySelector(".dlg-bg.show");
+    if (box) { box.dismiss(); return; }
     const sheet = [...document.querySelectorAll(".sheet.show")].pop();
     if (sheet) { sheet.dismiss(); return; }
     if (backHandler && backHandler()) return;
