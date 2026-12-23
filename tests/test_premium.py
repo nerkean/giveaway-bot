@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import StarTransaction, TransactionPartnerUser, User
 from conftest import CHANNEL, OWNER, make_giveaway
 
+from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.database.models import Payment, PayStatus
@@ -129,7 +130,7 @@ async def test_subscription(api, telegram, form):
     code, reply, _ = await api("POST", "/api/pay/sub")
     assert code == 200 and reply["url"]
     invoice = telegram.calls[-1]
-    assert (invoice.currency, invoice.prices[0].amount, invoice.subscription_period) == ("XTR", 150, 2592000)
+    assert (invoice.currency, invoice.prices[0].amount, invoice.subscription_period) == ("XTR", settings.price_subscription, 2592000)
     await pay("sub", "s1")
     assert (await api("POST", "/api/pay/sub"))[0] == 409  # второй раз не продаём
     assert (await api("POST", "/api/giveaways", json=form))[1]["premium"] is True
