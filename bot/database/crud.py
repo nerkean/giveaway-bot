@@ -946,7 +946,7 @@ async def list_afisha(session: AsyncSession, limit: int = 60) -> list[Giveaway]:
     return list(await session.scalars(
         select(Giveaway).where(
             Giveaway.listed == Listing.APPROVED, Giveaway.status == GiveawayStatus.ACTIVE, Giveaway.message_id.is_not(None),
-            Giveaway.end_at > utcnow() + timedelta(minutes=2),
+            Giveaway.end_at > utcnow(),
         ).order_by(Giveaway.is_premium.desc(), Giveaway.end_at).limit(limit)))
 
 

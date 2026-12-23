@@ -278,3 +278,12 @@ async def test_long_list_goes_as_text(bot, telegram):
 
 def test_reputation_window():
     assert prizes.ASK_AFTER < timedelta(days=7) < prizes.ASK_UNTIL
+
+
+async def test_listed_until_the_very_end(bot, api):
+    """Одобренный розыгрыш виден до самых итогов, даже если до них осталась минута."""
+    gid = await make_giveaway(bot)
+    await edit(gid, listed="approved", end_at=utcnow() + timedelta(seconds=40))
+    assert len((await api("GET", "/api/afisha", 555))[1]) == 1
+    await edit(gid, end_at=utcnow() - timedelta(seconds=1))
+    assert (await api("GET", "/api/afisha", 555))[1] == []
