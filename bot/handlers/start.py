@@ -16,7 +16,7 @@ from bot.keyboards.inline import (
     app_url,
     join_app_kb,
     main_menu_kb,
-    open_app_kb,
+    screen_kb,
 )
 from bot.services import invites, menu
 from bot.services.antifraud import (
@@ -72,8 +72,8 @@ async def cmd_start(
         return
 
     # Прямой эфир, приглашение партнёра и приглашение организатора: открываются в приложении
-    if command.args and (screen := _screen(command.args)) and (url := app_url(f"?p={command.args}")):
-        await mascot.send(bot, user.id, "wave", t(lang, screen), open_app_kb(lang, url))
+    if command.args and (screen := _screen(command.args)) and (keyboard := screen_kb(lang, f"?p={command.args}", "kb.open_app")):
+        await mascot.send(bot, user.id, "wave", t(lang, screen), keyboard)
         return
 
     # t.me/бот?start=afisha — ссылка на афишу, которой можно делиться

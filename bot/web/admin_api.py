@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
-from bot.database import crud
+from bot.database import crud, growth
 from bot.database import gifts as gift_db
 from bot.database.engine import session_maker
 from bot.database.models import (
@@ -95,6 +95,7 @@ async def overview(request: web.Request) -> web.Response:
                 "stars": await crud.sum_by_period(session, Payment.created_at, edges, Payment.stars, kept),
                 "people": await crud.sum_by_period(session, User.created_at, edges),
                 "joins": await crud.sum_by_period(session, Participant.joined_at, edges)},
+            "path": {name: await growth.path(session, since, settings.admin_ids) for name, since in (("week", week), ("month", month), ("all", None))},
             "review": len(await crud.list_to_review(session)),
             "errors": await crud.count_rows(session, ErrorNote.id, ErrorNote.last_at >= week),
             "owed": await gifts.owed_stars(session),  # столько звёзд нельзя выводить: они ждут победителей

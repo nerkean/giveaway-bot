@@ -1,6 +1,25 @@
 """Тексты новых возможностей: игры, эфир, партнёры, подарки, оформление. Вливаются в общий словарь bot/i18n.py."""
 
 MORE: dict[str, dict[str, str]] = {
+    # ------------------------------------------------------------ «Что-то не так?»
+    "care.new": {
+        "ru": "💬 <b>Что-то не так?</b>\n\n{text}\n\n{who} · <code>{id}</code>\nЭкран: {page}\nТелефон: {device}{error}\n\n<i>Ответь на это сообщение, и я передам.</i>",
+        "en": "💬 <b>Something's wrong?</b>\n\n{text}\n\n{who} · <code>{id}</code>\nScreen: {page}\nPhone: {device}{error}\n\n<i>Reply to this message and I'll pass it on.</i>"},
+    "care.error": {"ru": "\nПеред этим: <code>{text}</code>", "en": "\nJust before: <code>{text}</code>"},
+    "care.reply": {"ru": "Ответить", "en": "Reply"},
+    "care.write": {
+        "ru": "Напиши ответ следующим сообщением: можно текст, фото или видео. Передумать — /cancel.",
+        "en": "Write the answer in your next message: text, a photo or a video. Changed your mind? /cancel."},
+    "care.answer": {"ru": "💌 <b>Ответ на твоё сообщение</b>", "en": "💌 <b>An answer to your message</b>"},
+    "care.more": {"ru": "Написать ещё", "en": "Write again"},
+    "care.passed": {"ru": "Передала. Мур!", "en": "Passed it on. Purr!"},
+    "care.not_passed": {
+        "ru": "Не получилось: этот человек не начинал чат со мной или заблокировал меня. Попробуй написать напрямую: {who}.",
+        "en": "It didn't work: this person never started a chat with me or has blocked me. Try writing directly: {who}."},
+    "care.empty": {"ru": "Напиши хотя бы пару слов, что случилось.", "en": "Write at least a couple of words about what happened."},
+    "care.enough": {"ru": "Сообщений уже много. Дай мне немного времени, чтобы передать их.", "en": "That's a lot of messages. Give me a little time to pass them on."},
+    "care.failed": {"ru": "Не получилось передать. Попробуй ещё раз чуть позже.", "en": "I couldn't pass it on. Please try again a bit later."},
+
     "menu.app": {"ru": "Розыгрыши", "en": "Giveaways"},  # кнопка у поля ввода
     # ------------------------------------------------------------ викторина, число, конкурс
     "play.bad_question": {

@@ -93,7 +93,7 @@ window.KlyaksaSetup = (x) => {
       x.haptic("select"); sh.close(); pick(b.dataset.zone);
       if (API.me.tz === b.dataset.zone) return;
       API.me.tz = b.dataset.zone; // запоминаем и для следующих розыгрышей
-      try { await x.api("POST", "/api/me", { tz: b.dataset.zone }); x.toast(S.z_saved); } catch (e) { x.alertBox(e.message); }
+      try { await x.api("POST", "/api/me", { tz: b.dataset.zone }); x.toast(S.z_saved); } catch (e) { x.failBox(e); }
     }));
     const chosen = $('[aria-checked="true"]', sh.el); if (chosen && chosen.offsetTop > 420) chosen.scrollIntoView({ block: "center" });
   }
@@ -163,7 +163,7 @@ window.KlyaksaSetup = (x) => {
   function codesSheet(list, winners, changed, save) {
     let codes = [...list];
     const sh = sheet(S.codes, S.cs_hint, `<textarea class="field codes" rows="5" placeholder="${esc(S.cs_ph)}" spellcheck="false" autocapitalize="off">${esc(codes.join("\n"))}</textarea><p class="hint" data-n></p>`,
-      () => { if (!save) return true; save(codes.slice(0, winners)).then(sh.close).catch((e) => x.alertBox(e.message)); return false; });
+      () => { if (!save) return true; save(codes.slice(0, winners)).then(sh.close).catch((e) => x.failBox(e)); return false; });
     const area = $("textarea", sh.el), note = $("[data-n]", sh.el);
     const count = () => { codes = codeList(area.value); note.textContent = codes.length > winners ? S.cs_many(winners) : S.cs_n(codes.length, winners); area.style.height = "auto"; area.style.height = Math.max(120, area.scrollHeight + 2) + "px"; };
     area.addEventListener("input", () => { count(); if (changed) changed(codes.slice(0, winners)); }); count();

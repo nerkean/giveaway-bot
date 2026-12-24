@@ -61,7 +61,7 @@ window.KlyaksaAfisha = (x) => {
       if (JSON.stringify(fresh) === JSON.stringify(items) && items.length) return;
       items = fresh; cat.setMood(items.length ? "hero" : "sad", $("#say", el), A.say(items.length)); draw();
     }
-    await load().catch((e) => { $("#list", el).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+    await load().catch((e) => { $("#list", el).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); });
     x.tick(el); x.every(30000, () => load().catch(() => {}));
   }
 
@@ -85,7 +85,7 @@ window.KlyaksaAfisha = (x) => {
     el.querySelectorAll("[data-got]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { await api("POST", `${url}/received`, { ok: b.dataset.got === "1" }); x.haptic("success"); if (b.dataset.got === "1") x.sound.play("meow", 0.5); await reload(); }
-      catch (e) { b.disabled = false; x.alertBox(e.message); }
+      catch (e) { b.disabled = false; x.failBox(e); }
     }));
   }
 
@@ -103,7 +103,7 @@ window.KlyaksaAfisha = (x) => {
     $("#toStory", el).addEventListener("click", () => toStory(card, x.L.pic_text(channel)));
     $("#toChat", el).addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { await send(); x.haptic("success"); x.toast(x.L.pic_sent); } catch (err) { x.haptic("error"); x.alertBox(err.message); }
+      try { await send(); x.haptic("success"); x.toast(x.L.pic_sent); } catch (err) { x.haptic("error"); x.failBox(err); }
       b.disabled = false;
     });
   }
@@ -113,7 +113,7 @@ window.KlyaksaAfisha = (x) => {
     const sh = x.openSheet(`<h2>${esc(A.report)}</h2><p class="sheet-hint">${esc(A.report_t)}</p><div class="menu">${Object.entries(A.reasons).map(([k, t]) => `<button type="button" data-reason="${k}">${ICON.flag}<span>${esc(t)}</span></button>`).join("")}</div>`, A.report);
     sh.el.querySelectorAll("[data-reason]").forEach((b) => b.addEventListener("click", async () => {
       sh.close();
-      try { const { message } = await api("POST", `${url}/report`, { reason: b.dataset.reason }); x.haptic("success"); x.toast(message); } catch (e) { x.alertBox(e.message); }
+      try { const { message } = await api("POST", `${url}/report`, { reason: b.dataset.reason }); x.haptic("success"); x.toast(message); } catch (e) { x.failBox(e); }
     }));
   }
 

@@ -2,6 +2,7 @@ from aiogram import Router
 
 from bot.handlers import (
     broadcast,
+    care,
     channels,
     giveaway_create,
     giveaway_manage,
@@ -19,6 +20,7 @@ def get_routers() -> list[Router]:
         start.router,
         privacy.router,
         payments.router,
+        care.router,
         giveaway_participate.router,
         moderation.router,
         channels.router,

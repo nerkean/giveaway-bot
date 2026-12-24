@@ -62,6 +62,7 @@ from bot.utils.telegram import headline, post_link, visible_len, visible_text
 from bot.utils.time import DEFAULT_TZ, ZONES, ensure_utc, fmt_dt, utcnow
 from bot.web.afisha_api import card_link, claimable, draw_card, poster_json
 from bot.web.auth import json_error
+from bot.web.limits import read_part
 
 logger = logging.getLogger(__name__)
 routes = web.RouteTableDef()
@@ -234,6 +235,7 @@ async def me(request: web.Request) -> web.Response:
         "signature": not premium,
         "credits": credits,
         "tour": bool(db_user and not db_user.tour_seen),
+        "steps": {"new": bool(db_user and db_user.new_at), "look": bool(db_user and db_user.look_at)},
         "support": settings.support_contact,
         "prices": {"post": settings.price_post, "sub": settings.price_subscription, "brand": settings.price_brand},
         "brand": bool(db_user and db_user.has_brand),
@@ -428,10 +430,10 @@ async def giveaway_create(request: web.Request) -> web.Response:
                 ctype = part.headers.get("Content-Type", "")
                 if ctype not in PHOTO_TYPES:
                     return json_error(400, t(lang, "api.bad_photo"))
-                data = await part.read(decode=False)
-                if len(data) > MAX_PHOTO_BYTES:
+                data = await read_part(part, MAX_PHOTO_BYTES)
+                if data is None:
                     return json_error(400, t(lang, "api.photo_too_big"))
-                photo = BufferedInputFile(bytes(data), filename=part.filename or "photo.jpg")
+                photo = BufferedInputFile(data, filename=part.filename or "photo.jpg")
         try:
             payload = json.loads(form_raw or "")
         except ValueError:

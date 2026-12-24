@@ -45,7 +45,7 @@ window.KlyaksaTeam = (x) => {
           <p class="team-note">${esc(d.me.post ? C.mine_post : C.mine_nopost)}</p>${terms()}<button type="button" class="quiet danger" id="leave">${esc(C.leave)}</button>`;
         $("#leave", el).addEventListener("click", async () => {
           if (!(await x.confirmBox(C.leave_ask))) return;
-          try { await api("DELETE", url); x.haptic("warning"); x.toast(C.left); await load(); } catch (e) { x.alertBox(e.message); }
+          try { await api("DELETE", url); x.haptic("warning"); x.toast(C.left); await load(); } catch (e) { x.failBox(e); }
         });
         return undefined;
       }
@@ -67,7 +67,7 @@ window.KlyaksaTeam = (x) => {
       if (busy) return;
       busy = true; x.mainProgress(true);
       try { await api("POST", url, { ch: chosen, post }); x.haptic("success"); x.sound.play("thud", 0.5); }
-      catch (e) { x.haptic("error"); x.alertBox(e.message); }
+      catch (e) { x.haptic("error"); x.failBox(e); }
       busy = false; x.mainProgress(false); await load().catch(() => {});
     }
     function results(names) {
@@ -81,7 +81,7 @@ window.KlyaksaTeam = (x) => {
       const post_ = $("#myPost", el); if (post_) post_.addEventListener("click", () => x.openTg(d.me.post_url));
     }
     async function load() { d = await api("GET", url); draw(); }
-    await load().catch((e) => { cat.setMood("sad", say, e.message); $("#body", el).innerHTML = ""; });
+    await load().catch((e) => { cat.setMood("sad", say, x.explain(e)); $("#body", el).innerHTML = ""; });
     const refresh = () => { if (!document.hidden && d && !d.me && !busy) load().catch(() => {}); }; // вернулся после подключения канала
     document.addEventListener("visibilitychange", refresh); x.onLeave(() => document.removeEventListener("visibilitychange", refresh));
   }
@@ -101,7 +101,7 @@ window.KlyaksaTeam = (x) => {
       <div class="recap still">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
       <div class="section">${x.heading(x.L.pl_text)}<div class="card pad plan-text">${x.renderUserHtml(g.text)}</div></div><p class="hint center">${esc(C.g_wait)}</p>`;
     const cat = x.klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood(fresh ? "win" : g.partners.length ? "hero" : "wave", say, fresh ? C.g_new : C.g_say); cat.tips(say);
-    const act = async (question, work) => { if (!(await x.confirmBox(question))) return; try { await work(); } catch (e) { x.haptic("error"); x.alertBox(e.message); await reload(); } };
+    const act = async (question, work) => { if (!(await x.confirmBox(question))) return; try { await work(); } catch (e) { x.haptic("error"); x.failBox(e); await reload(); } };
     ["#call", "#callHero"].forEach((sel) => { const b = $(sel, page); if (b) b.addEventListener("click", () => { x.haptic(); share(g.invite); }); });
     $("#launch", page).addEventListener("click", async () => {
       if (new Date(g.end_at) - Date.now() < 5 * 6e4) { x.haptic("warning"); if (await x.confirmBox(C.g_soon)) edit(); return; }

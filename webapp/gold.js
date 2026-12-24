@@ -5,16 +5,21 @@ window.KlyaksaGold = (x) => {
   const { $, esc, ICON, decor, LANG } = x;
   const RU = LANG === "ru", loc = RU ? "ru-RU" : "en-GB";
   const G = RU ? {
-    name: "Золотые чернила", lead: "Тот же розыгрыш, только в нём есть игра, он сам зовёт людей, раздаёт призы и показывает, кто остался с тобой.",
-    side: ["Обычный", "Золотой"], d_channel: "Котики и Ко", d_text: "Разыгрываем худи с Кляксой!", d_cond: ["Подписка на 2 канала", "Подписка на 6 каналов"], d_friends: "Позови друга и получи ещё один билет", d_sign: "Розыгрыш создан через @klyaksaa_app", d_btn: ["Участвовать (128)", "Хочу худи! (128)"], d_remind: "Скоро итоги! Осталось 1 ч",
-    choose: "Выбери, сколько залить", post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Все розыгрыши золотые, повторы и общая статистика", best: (n) => `по цене ${n} постов`,
-    brand: "Свои чернила", brand_t: "Золотой месяц, и всё в цвете твоего канала, с логотипом", month: "в месяц",
+    name: "Золотые чернила",
+    side: ["Обычный", "Золотой"], d_channel: "Котики и Ко", d_text: "Разыгрываем худи с Кляксой!", d_cond: ["Подписка на 2 канала", "Подписка на 6 каналов"], d_friends: "Позови друга и получи ещё один билет", d_sign: "Розыгрыш создан через @klyaksaa_app", d_btn: ["Участвовать (128)", "Хочу худи! (128)"], d_remind: "Скоро итоги! Осталось 1 ч",
+    choose: "Сколько залить", get: { post: ["Не пригодится — верну звёзды"], sub: ["Повторы, советник и общая картина", "Продлевается сам, отключить можно в любой день"], brand: ["Всё из золотого месяца", "Цвет и логотип на страницах, в эфире и на картинке с итогами"] }, post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Все розыгрыши золотые", best: (n) => `по цене ${n} постов`,
+    brand: "Свои чернила", brand_t: "Месяц в цвете канала", month: "в месяц",
     buy_post: (n) => `Золотой пост · ${n} ⭐`, buy_sub: (n) => `Золотой месяц · ${n} ⭐`, buy_brand: (n) => `Свои чернила · ${n} ⭐`, on_brand: "Твои чернила льются", brand_open: "Цвет и логотип", brand_open_t: "Поменять оформление", up: "Добавь свой цвет", up_t: (n) => `«Свои чернила» за ${n} ⭐ в месяц, золотой месяц внутри`,
-    perks: "Что превращается в золото",
-    p: { instant: ["Мгновенные призы", "Участник стирает чернила пальцем и сразу видит, выиграл ли код. Главный приз при этом разыграется как обычно."], contest: ["Конкурс", "Люди присылают идеи, а победителя выбирают голосованием"], quiz: ["Викторина", "До трёх вопросов на входе вместо одного"], advisor: ["Советник", "Подскажет день, час и приз по твоим прошлым розыгрышам"], friends: ["Билеты за друзей", "Участник зовёт друзей по своей ссылке и получает до пяти лишних билетов. Розыгрыш растёт сам."], word: ["Кодовое слово", "Вступит тот, кто досмотрел видео или дочитал пост"], codes: ["Промокоды сами", "Победитель нажал «Забираю!» и сразу получил код"], plan: ["Выход по расписанию", "Подготовь розыгрыш днём, а выйдет он в лучший час. Можно на месяц вперёд."], again: ["Повторы", "Розыгрыш каждую пятницу, без твоего участия"], button: ["Своя кнопка", "Любая надпись и цвет вместо «Участвовать»"], remind: ["Напоминание", "За час или за сутки, ответом на твой пост"], channels: ["Каналы без лимита", "И до десяти партнёров в совместном розыгрыше"], sign: ["Без моей подписи", "Ни в посте, ни на золотой картинке с итогами"], top: ["Первым в афише", "Золотые розыгрыши стоят выше остальных"], insight: ["Глубокий анализ", "Не просто цифры, а выводы: что сработало и что исправить."], table: ["Таблица участников", "Файлом в чат, откроется в Excel"], stats: ["Общая статистика", "Все розыгрыши вместе и самые верные участники"] },
-    in_sub: "в подписке", chips: ["кто остался через день, неделю и месяц", "сколько стоил подписчик", "лучший день и час", "откуда аудитория", "кто привёл больше друзей", "сравнение с прошлыми"], sample: "пример", a_days: ["пт", "18:00"],
+    inside: "Что внутри", topics: { play: ["Игра", "Скучно не будет"], people: ["Люди", "Людей всё больше"], self: ["Сама", "Всё сделаю сама"], style: ["Стиль", "Выглядит как твоё"], data: ["Цифры", "Видно, что сработало"] },
+    p: { instant: ["Мгновенные призы", "Участник стирает чернила пальцем и сразу видит, выиграл ли промокод."], contest: ["Конкурс", "Люди присылают свои идеи, а победителя выбирают голосованием."], quiz: ["Викторина", "До трёх вопросов на входе вместо одного."], word: ["Кодовое слово", "Вступит только тот, кто досмотрел видео или дочитал пост."],
+      friends: ["Билеты за друзей", "За каждого друга участник получает ещё один билет, до пяти. Розыгрыш растёт сам."], channels: ["Без лимитов", "Сколько угодно каналов в условиях и до десяти партнёров вместе с тобой."], top: ["Первым в афише", "Золотые розыгрыши стоят в афише выше остальных."], remind: ["Напоминание", "За час или за сутки до итогов отвечу на твой пост, чтобы успели все."],
+      plan: ["По расписанию", "Подготовь розыгрыш днём, а выйдет он в лучший час. Можно на месяц вперёд."], again: ["Повторы", "Например, каждую пятницу. Настроить нужно только один раз."], codes: ["Раздача промокодов", "Победитель нажал «Забираю!» и сразу получил код. Тебе писать не нужно."],
+      button: ["Своя кнопка", "Любая надпись и цвет вместо обычного «Участвовать»."], sign: ["Без моей подписи", "Ни слова обо мне: ни в посте, ни на картинке с итогами."], ink: ["Цвет и логотип", "Страницы, эфир и картинка с итогами в цвете твоего канала."],
+      insight: ["Глубокий анализ", "Кто остался через неделю, сколько стоил подписчик и что исправить в следующий раз."], advisor: ["Советник", "По твоим прошлым розыгрышам подскажу день, час и приз."], stats: ["Общая картина", "Все розыгрыши вместе и твои самые верные участники."], table: ["Таблица", "Список участников файлом в чат, откроется в Excel."] },
+    tier: { month: "входит в месяц", brand: "входит в «Свои чернила»" }, art: { promo: "SKIDKA-20", works: ["Пушок", "Барон Мяу", "Уголёк"], ask: "Как зовут кота?", opts: ["Барсик", "Клякса", "Пушок"], word: "мурлыка", mine: "Забираю!", code: "Твой код", btns: ["Хочу худи!", "Мне повезёт", "Участвую"], best: "Пятница, 18:00", fans: ["@evelyn", "@mark", "@lina"], cols: ["Имя", "Билет", "Откуда"], first: "твой" },
+    lock: ["Кто остался через неделю и месяц", "Сколько стоил один подписчик", "Лучший день и час для следующего"], sample: "пример", a_days: ["пт", "18:00"],
     faq: [["Когда спишутся звёзды?", "Сразу при покупке, один раз. Месяц продлевается сам каждые 30 дней, отключить продление можно здесь же."], ["А если пост не выйдет?", "Золотой пост останется у тебя. Его можно использовать снова или вернуть звёзды одной кнопкой."], ["Можно позолотить уже вышедший розыгрыш?", "Да. Открой его вкладку «Анализ»: появится статистика и исчезнет моя подпись. Кнопку, расписание, кодовое слово, напоминание и билеты за друзей настраивают при создании."], ["А если передумаю после того, как запланирую?", "Убери розыгрыш из расписания, и золотой пост вернётся к тебе. Звёзды за него можно вернуть."], ["Билеты за друзей — это честно?", "Да. Каждый билет участвует в розыгрыше на равных, их видно на странице проверки, а приз один человек получит только один."]],
-    free: "Прямой эфир, «Угадай число», вопрос на входе, защита от твинков и проверка честности бесплатны для всех.",
+    free: "Эфир, «Угадай число», вопрос на входе, защита и проверка честности бесплатны всегда.",
     on: "Чернила льются", until: (d) => `до ${d}`, renews: "Продлятся сами", norenew: "Продление отключено", off: "Отключить продление", back_on: "Включить продление", off_ask: "Отключить продление? Оплаченные дни останутся.",
     have: (n) => n > 1 ? `Золотых постов: ${n}` : "Золотой пост готов", have_t: "Он сработает, когда опубликуешь розыгрыш", make: "Создать золотой розыгрыш", stats_open: "Общая статистика", stats_t: "Все твои розыгрыши вместе",
     history: "Покупки", kind: { post: "Золотой пост", sub: "Золотой месяц", brand: "Свои чернила", gifts: "Подарки победителям" }, present: "подарок", status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, refund: "Вернуть", refund_ask: "Вернуть звёзды за неиспользованный золотой пост?", refund_gifts: "Вернуть звёзды за подарки? Розыгрыш с ними ещё не вышел.", refunded: "Звёзды возвращены", terms: "Условия и возврат", yours: "Золото твоё!",
@@ -29,16 +34,21 @@ window.KlyaksaGold = (x) => {
     st_people: "разных людей", st_joins: "участий", st_gained: "новых подписок", st_stay: "остались через неделю", st_each: "По розыгрышам", st_loyal: "Самые верные", st_loyal_n: (n) => `${n} ${x.plural(n, "розыгрыш", "розыгрыша", "розыгрышей")}`, st_empty: "Проведи пару розыгрышей, и здесь появится общая картина.", st_running: "идёт", st_locked: "Общая статистика входит в золотой месяц",
     fr_title: (n, m) => `Билетов: ${n} из ${m}`, fr_text: "Друг вступит по твоей ссылке, и у тебя станет на билет больше.", fr_full: "Максимум билетов! Держу лапки изо всех сил.", fr_share: "Позвать друга", golden: "золотой", sec: ["с", "мин", "ч"],
   } : {
-    name: "Golden Ink", lead: "The same giveaway, only there's a game in it, it brings people in, hands out prizes and shows who stayed with you.",
-    side: ["Regular", "Golden"], d_channel: "Cats & Co", d_text: "Win a Klyaksa hoodie!", d_cond: ["Subscribe to 2 channels", "Subscribe to 6 channels"], d_friends: "Invite a friend and get one more ticket", d_sign: "Giveaway made with @klyaksaa_app", d_btn: ["Join (128)", "I want it! (128)"], d_remind: "Results are coming! 1 h left",
-    choose: "How much to pour", post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden, repeats and overall statistics", best: (n) => `price of ${n} posts`,
-    brand: "Your own ink", brand_t: "The golden month, all in your channel's colour, with your logo", month: "a month",
+    name: "Golden Ink",
+    side: ["Regular", "Golden"], d_channel: "Cats & Co", d_text: "Win a Klyaksa hoodie!", d_cond: ["Subscribe to 2 channels", "Subscribe to 6 channels"], d_friends: "Invite a friend and get one more ticket", d_sign: "Giveaway made with @klyaksaa_app", d_btn: ["Join (128)", "I want it! (128)"], d_remind: "Results are coming! 1 h left",
+    choose: "How much to pour", get: { post: ["Not used? I'll return the stars"], sub: ["Repeats, the advisor and the big picture", "Renews by itself, turn it off any day"], brand: ["Everything from the golden month", "Your colour and logo on the pages, in the live show and on the results picture"] }, post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden", best: (n) => `price of ${n} posts`,
+    brand: "Your own ink", brand_t: "A month in your colour", month: "a month",
     buy_post: (n) => `Golden post · ${n} ⭐`, buy_sub: (n) => `Golden month · ${n} ⭐`, buy_brand: (n) => `Your own ink · ${n} ⭐`, on_brand: "Your ink is flowing", brand_open: "Colour and logo", brand_open_t: "Change the look", up: "Add your colour", up_t: (n) => `Your own ink for ${n} ⭐ a month, golden month included`,
-    perks: "What turns to gold",
-    p: { instant: ["Instant prizes", "People rub off the ink and see at once if they've won a code. The main prize is still drawn as usual."], contest: ["Contest", "People send ideas and the winner is chosen by vote"], quiz: ["Quiz", "Up to three questions to join instead of one"], advisor: ["Advisor", "Suggests the day, the hour and the prize from your past giveaways"], friends: ["Tickets for friends", "Participants invite friends with their own link and get up to five extra tickets. The giveaway grows by itself."], word: ["Code word", "Only those who watched the video or read the post can join"], codes: ["Promo codes by themselves", "The winner taps “It's mine!” and gets the code at once"], plan: ["Goes out on schedule", "Prepare it during the day, and it comes out at the best hour. Up to a month ahead."], again: ["Repeats", "A giveaway every Friday, without you"], button: ["Your own button", "Any text and colour instead of “Join”"], remind: ["A reminder", "An hour or a day before, as a reply to your post"], channels: ["Unlimited channels", "And up to ten partners in a joint giveaway"], sign: ["No signature of mine", "Neither in the post nor on the golden results picture"], top: ["First in the directory", "Golden giveaways stand above the rest"], insight: ["Deep analysis", "Not just numbers but conclusions: what worked and what to fix."], table: ["Participant table", "A file in the chat, opens in Excel"], stats: ["Overall statistics", "All giveaways together and your most loyal people"] },
-    in_sub: "with the month", chips: ["who stayed after a day, a week and a month", "the price of a subscriber", "the best day and hour", "where the audience is from", "who invited the most friends", "comparison with the past"], sample: "sample",
+    inside: "What's inside", topics: { play: ["Play", "Never boring"], people: ["Reach", "More people come"], self: ["Auto", "I'll do it myself"], style: ["Style", "It looks like yours"], data: ["Insight", "You see what worked"] },
+    p: { instant: ["Instant prizes", "People rub off the ink and see at once if they've won a promo code."], contest: ["Contest", "People send their ideas and the winner is chosen by vote."], quiz: ["Quiz", "Up to three questions to join instead of one."], word: ["Code word", "Only those who watched the video or read the post can join."],
+      friends: ["Friend tickets", "Every friend brings the participant one more ticket, up to five. The giveaway grows by itself."], channels: ["No limits", "Any number of channels in the conditions and up to ten partners with you."], top: ["First in line", "In the directory golden giveaways stand above the rest."], remind: ["Reminder", "An hour or a day before the results I reply to your post so that nobody misses out."],
+      plan: ["On schedule", "Prepare it during the day and it goes out at the best hour. Up to a month ahead."], again: ["Repeats", "Every Friday, for example. You only set it up once."], codes: ["Promo codes", "The winner taps “It's mine!” and gets the code at once. You don't have to write."],
+      button: ["Your own button", "Any text and colour instead of the usual “Join”."], sign: ["No signature", "Not a word about me, neither in the post nor on the results picture."], ink: ["Colour and logo", "The pages, the live show and the results picture in your channel's colour."],
+      insight: ["Deep analysis", "Who stayed after a week, what a subscriber cost and what to fix next time."], advisor: ["Advisor", "I'll suggest the day, the hour and the prize from your past giveaways."], stats: ["The big picture", "All your giveaways together and your most loyal people."], table: ["Table", "The list of participants as a file in the chat, opens in Excel."] },
+    tier: { month: "comes with the month", brand: "comes with “Your own ink”" }, art: { promo: "SALE-20", works: ["Fluffy", "Baron Meow", "Ember"], ask: "What's the cat's name?", opts: ["Felix", "Klyaksa", "Fluffy"], word: "purring", mine: "It's mine!", code: "Your code", btns: ["I want it!", "Feeling lucky", "I'm in"], best: "Friday, 18:00", fans: ["@evelyn", "@mark", "@lina"], cols: ["Name", "Ticket", "From"], first: "yours" },
+    lock: ["Who stayed after a week and a month", "What one subscriber cost", "The best day and hour for the next one"], sample: "sample",
     faq: [["When are the stars charged?", "Right at purchase, once. The month renews itself every 30 days; you can turn renewal off right here."], ["What if the post doesn't go out?", "The golden post stays yours. Use it again or get the stars back with one button."], ["Can I gild a giveaway that's already out?", "Yes. Open its “Analysis” tab: the statistics appear and my signature goes away. The button, the schedule, the code word, the reminder and friend tickets are set when you create it."], ["What if I change my mind after scheduling?", "Remove the giveaway from the schedule and the golden post comes back to you. You can get its stars refunded."], ["Are friend tickets fair?", "Yes. Every ticket takes part equally, they are visible on the check page, and one person can win only one prize."]],
-    free: "The live show, “Guess the number”, a question to join, alt protection and the fairness check are free for everyone.", a_days: ["Fri", "18:00"],
+    free: "The live show, “Guess the number”, a question to join, protection and the fairness check are always free.", a_days: ["Fri", "18:00"],
     on: "The ink is flowing", until: (d) => `until ${d}`, renews: "Renews by itself", norenew: "Renewal is off", off: "Turn renewal off", back_on: "Turn renewal on", off_ask: "Turn renewal off? You keep the days you paid for.",
     have: (n) => n > 1 ? `Golden posts: ${n}` : "Your golden post is ready", have_t: "It applies when you publish a giveaway", make: "Create a golden giveaway", stats_open: "Overall statistics", stats_t: "All your giveaways together",
     history: "Purchases", kind: { post: "Golden post", sub: "Golden month", brand: "Your own ink", gifts: "Gifts for winners" }, present: "present", status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, refund: "Refund", refund_ask: "Get the stars back for the unused golden post?", refund_gifts: "Get the stars back for the gifts? The giveaway with them isn't out yet.", refunded: "Stars refunded", terms: "Terms and refunds", yours: "The gold is yours!",
@@ -74,6 +84,63 @@ window.KlyaksaGold = (x) => {
     document.body.appendChild(el); setTimeout(() => el.remove(), 2300);
   }
 
+  // ================================================================ «Что внутри»: пять тем, и на экране всегда одна мысль
+  const PEOPLE = x.svgIcon('<circle cx="9" cy="8.500" r="3.200"/><path d="M3.500 19c0-3.400 2.400-5.500 5.500-5.500s5.500 2.100 5.500 5.500M15.500 5.700a3 3 0 0 1 0 5.600M17 13.900c2.200.600 3.500 2.500 3.500 5.100"/>');
+  const TOPICS = { play: ["instant", "contest", "quiz", "word"], people: ["friends", "channels", "top", "remind"], self: ["plan", "again", "codes"], style: ["button", "sign", "ink"], data: ["insight", "advisor", "stats", "table"] };
+  const TIER = { again: "month", advisor: "month", stats: "month", ink: "brand" };
+  const A = G.art, week = (time) => `<i><b>${esc(G.a_days[0])}</b><span>${time ? esc(G.a_days[1]) : decor("paw")}</span></i>`;
+  const ART = {
+    instant: () => `<div class="art-rub"><b class="mono">${A.promo}</b><svg viewBox="0 0 300 74" preserveAspectRatio="none"><defs><mask id="rub"><rect width="300" height="74" fill="#fff"/><path class="rubbing" pathLength="1" d="M58 24 236 17 66 37 246 35 60 53 228 57" fill="none" stroke="#000" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><rect width="300" height="74" fill="url(#kl-gold-box)" mask="url(#rub)"/></svg>${decor("paw")}</div>`,
+    contest: () => `<div class="ga-works">${[9, 14, 7].map((n, i) => `<i class="${i === 1 ? "best" : ""}"><b>${esc(A.works[i])}</b><span>${decor("paw")}${n}</span></i>`).join("")}</div>`,
+    quiz: () => `<div class="ga-quiz"><b>${esc(A.ask)}</b><div>${A.opts.map((t, i) => `<i class="${i === 1 ? "yes" : ""}">${esc(t)}${i === 1 ? ICON.check : ""}</i>`).join("")}</div></div>`,
+    word: () => `<div class="ga-word">${[...A.word].map((c, i) => `<i style="--i:${i}">${esc(c)}</i>`).join("")}</div>`,
+    friends: () => `<div class="art-tickets">${["", "+1", "+1", "+1"].map((t) => `<i>${t || decor("paw")}</i>`).join("")}</div>`,
+    channels: () => `<div class="ga-crew">${[...(RU ? "КНМДА" : "CBMHA")].map((c) => `<i>${c}</i>`).join("")}<b>∞</b></div>`,
+    top: () => `<div class="ga-top"><i>${decor("paw")}</i><i class="first">${decor("crown")}${decor("paw")}<b>${esc(A.first)}</b></i><i>${decor("paw")}</i></div>`,
+    remind: () => `<div class="ga-chat"><i class="in"><em></em>⏰ <b>${esc(G.d_remind)}</b></i></div>`,
+    plan: () => `<div class="ga-page"><b>${esc(G.a_days[0])}</b><span>${esc(G.a_days[1])}</span></div>`,
+    again: () => `<div class="art-days">${[1, 0, 0, 0].map(week).join("")}</div>`,
+    codes: () => `<div class="ga-chat"><i class="out">${esc(A.mine)}</i><i class="in">${esc(A.code)}: <b class="mono">${A.promo}</b></i></div>`,
+    button: () => `<div class="ga-btns">${A.btns.map((t, i) => `<i class="${["green", "blue", "red"][i]}">${esc(t)}</i>`).join("")}</div>`,
+    sign: () => `<div class="ga-sign"><i>${esc(G.d_sign)}</i>${decor("stroke")}</div>`,
+    ink: () => `<div class="ga-inks">${["#9B1B3B", "#C2412D", "#1E6B4A", "#2348B8", "#5B34B1"].map((c) => `<i style="background:${c}"></i>`).join("")}</div>`,
+    insight: () => `<div class="art-stats"><div class="art-bars">${[26, 38, 31, 55, 49, 72, 94].map((h, i) => `<i style="height:${h}%;--i:${i}"></i>`).join("")}</div><div><b>82%</b><small>${esc(G.st_stay)}</small><em>${esc(G.sample)}</em></div></div>`,
+    advisor: () => `<div class="ga-best"><b>${esc(A.best)}</b><div>${Array.from({ length: 24 }, (_, i) => `<i class="${i === 18 ? "now" : i > 18 && i < 22 ? "hot" : ""}"></i>`).join("")}</div></div>`,
+    stats: () => `<div class="ga-fans">${A.fans.map((n, i) => `<i><em>${i + 1}</em><b>${n}</b><span>${[9, 7, 6][i]} ${decor("paw")}</span></i>`).join("")}</div>`,
+    table: () => `<div class="ga-table">${A.cols.map((c) => `<b>${esc(c)}</b>`).join("")}${Array.from({ length: 9 }, (_, i) => `<i style="--w:${[70, 52, 84, 58, 64, 44, 78, 46, 60][i]}%"></i>`).join("")}</div>`,
+  };
+  function inside(box) {
+    const icons = { play: x.GAMES.icons.bolt, people: PEOPLE, self: ICON.clock, style: ICON.drop, data: ICON.bars }, all = Object.values(TOPICS).flat();
+    let now = all[0];
+    const topicOf = (key) => Object.keys(TOPICS).find((t) => TOPICS[t].includes(key));
+    box.innerHTML = `<div class="topics" role="tablist">${Object.keys(TOPICS).map((t) => `<button type="button" role="tab" data-topic="${t}"><i>${icons[t]}</i><span>${esc(G.topics[t][0])}</span></button>`).join("")}</div>
+      <div class="stage-gold"><h3 id="topicName"></h3><div class="ga" id="topicArt" aria-hidden="true"></div>
+        <div class="says" aria-live="polite">${all.map((k) => `<p data-says="${k}"><b>${esc(G.p[k][0])}.</b> ${esc(G.p[k][1])}${TIER[k] ? ` <i class="tag">${esc(G.tier[TIER[k]])}</i>` : ""}</p>`).join("")}</div>
+        <div class="picks">${Object.keys(TOPICS).map((t) => `<div data-picks="${t}">${TOPICS[t].map((k) => `<button type="button" data-pick="${k}">${esc(G.p[k][0])}</button>`).join("")}</div>`).join("")}</div></div>`;
+    const art = $("#topicArt", box), stage = $(".stage-gold", box);
+    function show(key, quiet) {
+      const topic = topicOf(key); now = key;
+      $("#topicName", box).textContent = G.topics[topic][1]; art.innerHTML = ART[key]();
+      box.querySelectorAll("[data-topic]").forEach((b) => { const on = b.dataset.topic === topic; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+      box.querySelectorAll("[data-picks]").forEach((el) => { el.classList.toggle("on", el.dataset.picks === topic); });
+      box.querySelectorAll("[data-pick]").forEach((b) => { const on = b.dataset.pick === key; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+      box.querySelectorAll("[data-says]").forEach((p) => p.classList.toggle("on", p.dataset.says === key));
+      if (!quiet) x.haptic("select");
+    }
+    box.querySelectorAll("[data-topic]").forEach((b) => b.addEventListener("click", () => show(TOPICS[b.dataset.topic][0])));
+    box.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => show(b.dataset.pick)));
+    // Можно и листать пальцем: мысль за мыслью, тема за темой.
+    let from = null;
+    stage.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      if (!from) return;
+      const dx = e.changedTouches[0].clientX - from[0], dy = e.changedTouches[0].clientY - from[1]; from = null;
+      if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const next = all[all.indexOf(now) + (dx < 0 ? 1 : -1)]; if (next) show(next);
+    }, { passive: true });
+    show(now, true);
+  }
+
   // ================================================================ страница покупки
   async function pageGold() {
     const { tg } = x;
@@ -89,7 +156,7 @@ window.KlyaksaGold = (x) => {
           <p class="only">🎟 ${esc(G.d_friends)}</p><p class="gone"><i>${esc(G.d_sign)}</i></p>
           <div class="demo-btn two"><span>${esc(G.d_btn[0])}</span><span>${esc(G.d_btn[1])}</span></div></div>
         <div class="demo-remind only">⏰ <b>${esc(G.d_remind)}</b></div></div>
-      <p class="gold-lead">${esc(G.lead)}</p><div id="body"><div class="skel"></div></div>
+      <div id="body"><div class="skel"></div></div>
       <button type="button" class="btn block" id="fallbackMain" hidden></button>`);
     const cat = x.klyaksa(); cat.classList.add("gold"); $("#cat", page).appendChild(cat); cat.setMood("hero");
 
@@ -101,25 +168,10 @@ window.KlyaksaGold = (x) => {
     page.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => { clearTimeout(reveal); x.haptic("select"); side(b.dataset.side === "1"); }));
 
     let choice = "post", busy = false;
-    const perk = (key, art, cls = "", tag = "") => `<div class="perk ${cls}">${art}<b>${esc(G.p[key][0])}${tag ? ` <i class="tag">${esc(tag)}</i>` : ""}</b><span>${esc(G.p[key][1])}</span></div>`;
-    const perks = () => `${x.heading(G.perks)}<div class="perks-grid">
-        ${perk("instant", `<div class="art-rub" aria-hidden="true"><b class="mono">SKIDKA-20</b><svg viewBox="0 0 300 74" preserveAspectRatio="none"><defs><mask id="rub"><rect width="300" height="74" fill="#fff"/><path d="M58 24 236 17 66 37 246 35 60 53 228 57" fill="none" stroke="#000" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><rect width="300" height="74" fill="url(#kl-gold-box)" mask="url(#rub)"/></svg>${decor("paw")}</div>`, "wide")}
-        ${perk("contest", x.GAMES.icons.mode.contest)}${perk("quiz", x.GAMES.icons.quiz)}
-        ${perk("friends", `<div class="art-tickets" aria-hidden="true">${["", "+1", "+1", "+1"].map((t) => `<i>${t || decor("paw")}</i>`).join("")}</div>`, "wide")}
-        ${perk("word", ICON.key)}${perk("codes", ICON.gift)}
-        ${perk("plan", `<div class="art-days" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<i><b>${esc(G.a_days[0])}</b><span>${i ? decor("paw") : esc(G.a_days[1])}</span></i>`).join("")}</div>`, "wide")}
-        ${perk("button", `<div class="art-pills" aria-hidden="true"><i></i><i></i><i></i></div>`)}${perk("remind", ICON.bell)}
-        ${perk("insight", `<div class="art-stats" aria-hidden="true"><div class="art-bars">${[26, 38, 31, 55, 49, 72, 94].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><div><b>82%</b><small>${esc(G.st_stay)}</small><em>${esc(G.sample)}</em></div></div>`, "wide")}
-        <div class="chips-list">${G.chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
-        ${perk("sign", ICON.edit)}${perk("top", ICON.poster)}
-        ${perk("channels", `<div class="art-inf" aria-hidden="true">∞</div>`)}${perk("table", ICON.doc)}
-        ${perk("again", ICON.repeat, "", G.in_sub)}${perk("advisor", ICON.bulb, "", G.in_sub)}
-        ${perk("stats", ICON.star, "wide flat", G.in_sub)}</div>
-        <p class="gold-free">${ICON.shield}<span>${esc(G.free)}</span></p>`;
     const act = async (work) => {
       if (busy) return;
       busy = true; x.mainProgress(true);
-      try { await work(); } catch (e) { x.haptic("error"); x.alertBox(e.message); }
+      try { await work(); } catch (e) { x.haptic("error"); x.failBox(e); }
       busy = false; x.mainProgress(false);
       if (page.isConnected) await load().catch(() => {});
     };
@@ -127,20 +179,25 @@ window.KlyaksaGold = (x) => {
       const d = await x.api("GET", "/api/premium");
       if (!page.isConnected) return;
       const posts = d.prices.sub / d.prices.post, deal = Number.isInteger(posts) && posts > 1 ? G.best(posts) : ""; // только если это точная правда
-      const plan = (kind, name, text, badge, art = "") => `<button type="button" class="pour-plan ${art ? "wide" : ""} ${choice === kind ? "on" : ""}" role="radio" aria-checked="${choice === kind}" data-plan="${kind}">${badge ? `<i class="tag">${esc(badge)}</i>` : ""}<span>${esc(name)}</span><b>${d.prices[kind]} <small>⭐</small></b><em>${esc(text)}</em>${art}</button>`;
-      const inks = `<div class="ink-row" aria-hidden="true">${["#9B1B3B", "#C2412D", "#1E6B4A", "#2348B8", "#5B34B1"].map((c) => `<i style="background:${c}"></i>`).join("")}</div>`;
+      const plan = (kind, name, text, badge = "") => `<button type="button" class="pour-row ${choice === kind ? "on" : ""}" role="radio" aria-checked="${choice === kind}" data-plan="${kind}">
+          <i class="pr-mark"></i><span class="pr-name"><b>${esc(name)}</b><small>${esc(text)}</small></span><span class="pr-cost">${d.prices[kind]} <small>⭐</small></span>
+          <span class="pr-more"><span>${badge ? `<i class="tag">${esc(badge)}</i>` : ""}${G.get[kind].map((t) => `<em>${ICON.check}${esc(t)}</em>`).join("")}</span></span></button>`;
       const own = d.brand.active, paid = own ? d.brand : d; // «Свои чернила» включают золотой месяц, поэтому показываем их
       const link = (href, icon, name, text) => `<a class="proof" href="${href}">${icon}<span><b>${esc(name)}</b><small>${esc(text)}</small></span>${ICON.next}</a>`;
       const status = d.active ? `<div class="gold-on gilt"><div><b>${esc(own ? G.on_brand : G.on)}</b><span>${paid.until ? esc(G.until(day(paid.until))) : ""}${paid.manageable ? ` · ${esc(paid.renewing ? G.renews : G.norenew)}` : ""}</span></div></div>
           ${own ? link("#/brand", ICON.drop, G.brand_open, G.brand_open_t) : link("#/brand", ICON.drop, G.up, G.up_t(d.prices.brand))}${link("#/stats", ICON.star, G.stats_open, G.stats_t)}`
         : `${d.credits ? `<div class="gold-on gilt"><div><b>${esc(G.have(d.credits))}</b><span>${esc(G.have_t)}</span></div></div>` : ""}
-          ${x.heading(G.choose)}<div class="pour-plans" role="radiogroup">${plan("post", G.post, G.post_t)}${plan("sub", G.sub, G.sub_t, deal)}${plan("brand", G.brand, G.brand_t, "", inks)}</div>`;
-      $("#body", page).innerHTML = `${status}${perks()}
+          ${x.heading(G.choose)}<div class="pour-list" role="radiogroup">${plan("post", G.post, G.post_t)}${plan("sub", G.sub, G.sub_t, deal)}${plan("brand", G.brand, G.brand_t)}</div>`;
+      const window_ = `${x.heading(G.inside)}<div id="inside"></div>`;
+      demo.hidden = d.active; // кто уже купил, тому показывать «было — стало» незачем
+      $("#body", page).innerHTML = `${d.active ? status + window_ : window_ + status}
+        <p class="gold-free">${ICON.shield}<span>${esc(G.free)}</span></p>
         <div class="faq">${G.faq.map(([q, a]) => `<details><summary>${esc(q)}${ICON.plus}</summary><p>${esc(a)}</p></details>`).join("")}</div>
         ${d.payments.length ? `${x.heading(G.history)}<div class="card">${d.payments.map((p) => `<div class="row"><div class="title">${esc(G.kind[p.kind])}<small>${esc(x.fmtShort(new Date(p.date)))} · ${p.stars ? `${p.stars} ⭐` : esc(G.present)}</small></div>
           ${["post", "gifts"].includes(p.kind) && p.status === "paid" && p.stars ? `<button type="button" class="btn sm ghost" data-refund="${p.id}" data-kind="${p.kind}">${esc(G.refund)}</button>` : ["post", "gifts"].includes(p.kind) || p.status === "refunded" ? `<span class="meta">${esc(G.status[p.status])}</span>` : ""}</div>`).join("")}</div>` : ""}
         ${paid.manageable ? `<button type="button" class="btn ghost block renew" id="renew">${esc(paid.renewing ? G.off : G.back_on)}</button>` : ""}
-        <p class="hint center"><a href="terms.html" target="_blank" rel="noopener">${esc(G.terms)}</a></p>`;
+        <p class="hint center"><a href="terms.html" target="_blank" rel="noopener">${esc(G.terms)}</a></p>${x.CARE.line()}`;
+      inside($("#inside", page));
       const purchase = () => act(async () => { if (await x.buy(choice)) celebrate(); });
       const button = () => {
         if (d.active || (d.credits && choice === "post")) x.setMain(G.make, () => x.navigate("#/new"), true);
@@ -160,7 +217,7 @@ window.KlyaksaGold = (x) => {
         act(() => x.api("POST", `/api/premium/renewal/${paid.renewing ? "off" : "on"}?kind=${own ? "brand" : "sub"}`));
       });
     }
-    await load().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+    await load().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); });
   }
 
   // ================================================================ анализ
@@ -195,11 +252,11 @@ window.KlyaksaGold = (x) => {
   function lockedInsight(box, onOpen) {
     const me = x.API.me, have = me.premium || me.credits;
     box.innerHTML = `<div class="gold-lock">${decor("splat2")}<div class="art-stats" aria-hidden="true"><div class="art-bars">${[26, 38, 31, 55, 49, 72, 94].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><div><b>82%</b><small>${esc(G.st_stay)}</small><em>${esc(G.sample)}</em></div></div>
-      <h2 class="gilt-text">${esc(G.t_locked)}</h2><p>${esc(G.t_locked_t)}</p><div class="chips-list">${G.chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
+      <h2 class="gilt-text">${esc(G.t_locked)}</h2><p>${esc(G.t_locked_t)}</p><ul class="lock-list">${G.lock.map((c) => `<li>${ICON.check}${esc(c)}</li>`).join("")}</ul>
       <button type="button" class="btn block gilt" id="unlock">${esc(me.premium ? G.open_sub : have ? G.open_have : G.open(me.prices.post))}</button><a class="more-gold" href="#/gold">${esc(G.name)} ${ICON.next}</a></div>`;
     $("#unlock", box).addEventListener("click", async (e) => {
       e.currentTarget.disabled = true;
-      try { if (have || await x.buy("post")) { await onOpen(); celebrate(); return; } } catch (err) { x.haptic("error"); x.alertBox(err.message); }
+      try { if (have || await x.buy("post")) { await onOpen(); celebrate(); return; } } catch (err) { x.haptic("error"); x.failBox(err); }
       if (box.isConnected) lockedInsight(box, onOpen);
     });
   }
@@ -207,7 +264,7 @@ window.KlyaksaGold = (x) => {
   async function insight(box, g) {
     let d;
     try { d = await x.api("GET", `/api/giveaways/${g.id}/insight?tz=${new Date().getTimezoneOffset()}`); }
-    catch (e) { box.innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
+    catch (e) { box.innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; return; }
     if (!box.isConnected) return;
     const total = d.channels.reduce((sum, c) => sum + c.gained, 0), top = Math.max(1, ...d.channels.map((c) => c.gained));
     const stage = (key) => d.channels.reduce(([a, b], c) => { const s = c.stages[key] || [0, 0]; return [a + s[0], b + s[1]]; }, [0, 0]);
@@ -240,7 +297,7 @@ window.KlyaksaGold = (x) => {
     }
     $("#export", box).addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { await x.api("POST", `/api/giveaways/${g.id}/export`); x.haptic("success"); x.toast(G.exported); } catch (err) { x.haptic("error"); x.alertBox(err.message); }
+      try { await x.api("POST", `/api/giveaways/${g.id}/export`); x.haptic("success"); x.toast(G.exported); } catch (err) { x.haptic("error"); x.failBox(err); }
       b.disabled = false;
     });
   }
@@ -251,7 +308,7 @@ window.KlyaksaGold = (x) => {
     let d;
     try { d = await x.api("GET", `/api/stats?tz=${new Date().getTimezoneOffset()}`); }
     catch (e) {
-      if (e.status !== 402) { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
+      if (e.status !== 402) { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; return; }
       $("#body", page).innerHTML = `<div class="nothing">${decor("splat2")}<div id="cat"></div><b>${esc(G.st_locked)}</b><p>${esc(G.p.stats[1])}</p><a class="btn gilt" href="#/gold">${esc(G.name)}</a></div>`;
       const cat = x.klyaksa(); cat.classList.add("gold"); $("#cat", page).appendChild(cat); cat.setMood("hero"); return;
     }

@@ -3,7 +3,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
-from aiohttp import web
+from aiohttp import BodyPartReader, web
 
 from bot.i18n import t
 from bot.web.auth import json_error
@@ -62,3 +62,13 @@ async def limit_middleware(request: web.Request, handler: Handler) -> web.Stream
         response.headers["Retry-After"] = "5"
         return response
     return await handler(request)
+
+
+async def read_part(part: BodyPartReader, limit: int) -> bytes | None:
+    """Содержимое файла из формы. None — больше limit: дальше не читаем, чтобы огромный файл не занял память."""
+    data = bytearray()
+    while chunk := await part.read_chunk(64 * 1024):
+        data += chunk
+        if len(data) > limit:
+            return None
+    return bytes(data)

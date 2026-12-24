@@ -192,7 +192,7 @@ window.KlyaksaGames = (x) => {
       const box = $("[data-shop]", sh.el);
       box.innerHTML = `<h3 class="shop-t">${esc(T.premium)}</h3><div class="shop three">${items.map((g, i) => (g.premium ? cell(g, i) : "")).join("")}</div><h3 class="shop-t">${esc(T.gifts)}</h3><div class="shop">${items.map((g, i) => (g.premium ? "" : cell(g, i))).join("")}</div>`;
       box.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => set(items[b.dataset.g])));
-    }).catch((e) => { $("[data-shop]", sh.el).innerHTML = `<div class="errors">${esc(e.message)}</div>`; });
+    }).catch((e) => { $("[data-shop]", sh.el).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; });
   }
 
   // ---------------------------------------------------------------- вышедший розыгрыш: что в нём за игра

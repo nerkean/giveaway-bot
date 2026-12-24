@@ -121,6 +121,9 @@ class User(Base):
     digest_lang: Mapped[str | None] = mapped_column(String(8))
     # Адрес в личной кнопке меню (services/menu.py); пусто — у человека общая кнопка.
     menu_url: Mapped[str | None] = mapped_column(String(300))
+    # Впервые открыл создание розыгрыша и впервые дошёл до готового поста (database/growth.py).
+    new_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    look_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     @property
     def has_brand(self) -> bool:

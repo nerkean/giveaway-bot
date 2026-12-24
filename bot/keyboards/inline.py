@@ -20,6 +20,7 @@ from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.callbacks import (
     BroadcastCb,
+    CareCb,
     ChannelCb,
     CreateCb,
     GotCb,
@@ -287,6 +288,12 @@ def review_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup:
         kb.button(text=t(lang, "kb.panel"), web_app=WebAppInfo(url=url))
     kb.adjust(2, 1)
     return kb.as_markup()
+
+
+def care_kb(lang: str, user_id: int, user_lang: str) -> InlineKeyboardMarkup:
+    """Ответить человеку, который написал через «Что-то не так?». Язык нужен, чтобы ответ пришёл на его языке."""
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "care.reply"), callback_data=CareCb(user_id=user_id, lang=user_lang).pack())]])
 
 
 def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:

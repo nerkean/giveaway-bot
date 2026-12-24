@@ -43,7 +43,7 @@
       hm_own: "Проведи свой розыгрыш", hm_own_t: "Подключи канал, и я помогу", hm_week: (n) => `${plural(n, "новый участник", "новых участника", "новых участников")} за неделю`, cat_tap: "Клякса. Нажми, чтобы получить совет",
       ls_run: "Идут", ls_done: "Завершены", ls_mine: "Участвую", ls_empty_run: "Сейчас ничего не идёт", ls_empty_run_t: "Нажми «Создать» внизу, и я прослежу за всем.", ls_empty_done: "Итогов пока не было", ls_empty_done_t: "Здесь останутся все завершённые розыгрыши и победители.",
       ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
-      me_free: "Бесплатный тариф", me_pm_t: "Мгновенные призы, конкурсы, расписание и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_support: "Написать в поддержку", me_total: "Розыгрышей",
+      me_free: "Бесплатный тариф", me_pm_t: "Мгновенные призы, конкурсы, расписание и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_total: "Розыгрышей",
       ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
       me_work: "Инструменты", me_set: "Настройки", me_help: "Помощь", me_on: "включены", me_digest: "Письма по пятницам", me_digest_t: "Новые розыгрыши из афиши", me_digest_on: "По пятницам буду писать", me_digest_off: "Больше не присылаю", hm_adv: "Когда публиковать и что разыгрывать, по твоим же розыгрышам", hm_air: "Скорее, началось!",
       inv_hello: "Тебя позвал организатор! После первого розыгрыша вас обоих ждёт золотой пост.", ls_gather: "сбор", ls_air: "в эфире", ls_empty_team: "", ls_empty_team_t: "", air_now: "Начать эфир сейчас", air_ask: "Начать прямой эфир? Приём участников закроется, и победителей увидят все одновременно.",
@@ -167,6 +167,7 @@
       g_allow: "Допустить", g_allowed: "допущен", g_exclude: "Исключить", g_flag: "похож",
       g_confirm_exclude: (n) => `Исключить ${n} из розыгрыша?`, g_allow_toast: "Теперь может участвовать", g_exclude_toast: "Участник исключён",
       offline_title: "Нет связи с ботом", offline_text: "Открой приложение кнопкой в чате с ботом.", retry: "Повторить",
+      no_net: "Нет связи. Проверь интернет и попробуй ещё раз.", no_server: "Не могу ответить прямо сейчас. Попробуй через минуту.", broke: "Ой, у меня что-то сломалось. Я уже записала, что именно, и мы это починим.",
     },
     en: {
       brand: "Klyaksa", channels: "Channels", back: "Back",
@@ -179,7 +180,7 @@
       hm_own: "Run your own giveaway", hm_own_t: "Connect a channel and I'll help", hm_week: (n) => `new participant${n === 1 ? "" : "s"} this week`, cat_tap: "Klyaksa. Tap for a tip",
       ls_run: "Running", ls_done: "Finished", ls_mine: "Joined", ls_empty_run: "Nothing is running", ls_empty_run_t: "Tap “Create” below and I'll look after everything.", ls_empty_done: "No results yet", ls_empty_done_t: "Finished giveaways and their winners will stay here.",
       ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
-      me_free: "Free plan", me_pm_t: "Instant prizes, contests, a schedule and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_support: "Contact support", me_total: "Giveaways",
+      me_free: "Free plan", me_pm_t: "Instant prizes, contests, a schedule and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_total: "Giveaways",
       ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
       me_work: "Tools", me_set: "Settings", me_help: "Help", me_on: "on", me_digest: "Friday letters", me_digest_t: "New giveaways from the directory", me_digest_on: "I'll write on Fridays", me_digest_off: "No more letters", hm_adv: "When to post and what to give away, based on your own giveaways", hm_air: "Quick, it's starting!",
       inv_hello: "An organizer invited you! After your first giveaway you both get a golden post.", ls_gather: "gathering", ls_air: "live", ls_empty_team: "", ls_empty_team_t: "", air_now: "Go live now", air_ask: "Start the live show? Entries will close and everyone will see the winners at the same time.",
@@ -298,6 +299,7 @@
       g_allow: "Let in", g_allowed: "let in", g_exclude: "Remove", g_flag: "similar",
       g_confirm_exclude: (n) => `Remove ${n} from the giveaway?`, g_allow_toast: "They can join now", g_exclude_toast: "Participant removed",
       offline_title: "Can't reach the bot", offline_text: "Open the app with the button in the bot chat.", retry: "Retry",
+      no_net: "No connection. Check the internet and try again.", no_server: "I can't answer right now. Try again in a minute.", broke: "Oops, something broke on my side. I've already noted what it was, and we'll fix it.",
     },
   };
   const L = I18N[LANG] || I18N.en;
@@ -335,9 +337,9 @@
   }
   // Свои окна вместо окон Telegram: второе окно сразу после первого Telegram теряет, а потом считает открытым и не показывает новых.
   let asking = null; // открытое окно; сообщения ждут своей очереди, а второй вопрос поверх первого не задаём
-  function dialog(text, confirm) {
+  function dialog(text, confirm, help = false) {
     const last = document.activeElement, bg = document.createElement("div"); bg.className = "dlg-bg";
-    bg.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-describedby="dlgText"><p id="dlgText">${renderUserHtml(String(text))}</p><div class="dlg-btns">${confirm ? `<button type="button" class="btn ghost" data-no>${LANG === "ru" ? "Отмена" : "Cancel"}</button>` : ""}<button type="button" class="btn" data-ok>${confirm ? "OK" : LANG === "ru" ? "Понятно" : "Got it"}</button></div></div>`;
+    bg.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-describedby="dlgText"><p id="dlgText">${renderUserHtml(String(text))}</p><div class="dlg-btns">${confirm ? `<button type="button" class="btn ghost" data-no>${LANG === "ru" ? "Отмена" : "Cancel"}</button>` : ""}<button type="button" class="btn" data-ok>${confirm ? "OK" : LANG === "ru" ? "Понятно" : "Got it"}</button></div>${help ? `<button type="button" class="quiet" data-help>${esc(CARE.C.title)}</button>` : ""}</div>`;
     asking = new Promise((resolve) => {
       let done = false;
       const close = (ok) => {
@@ -351,7 +353,7 @@
         if (ev.key === "Tab") { ev.preventDefault(); const all = [...bg.querySelectorAll("button")]; all[(all.indexOf(document.activeElement) + 1) % all.length].focus(); }
       };
       bg.dismiss = () => close(false);
-      bg.addEventListener("click", (ev) => { if (ev.target === bg || ev.target.closest("[data-no]")) close(false); else if (ev.target.closest("[data-ok]")) close(true); });
+      bg.addEventListener("click", (ev) => { if (ev.target === bg || ev.target.closest("[data-no]")) close(false); else if (ev.target.closest("[data-ok]")) close(true); else if (ev.target.closest("[data-help]")) { close(false); haptic(); CARE.open(); } });
       document.addEventListener("keydown", key, true);
       if (confirm) onLeave(() => close(false)); // ушли со страницы — вопрос больше не нужен, а сообщение дочитают
     });
@@ -359,7 +361,12 @@
     return asking;
   }
   const confirmBox = async (text) => (asking ? false : dialog(text, true));
-  const alertBox = async (text) => { while (asking) await asking; return dialog(text, false); };
+  const alertBox = async (text, help) => { while (asking) await asking; return dialog(text, false, help); };
+  // Отказ сервера показываем его словами, обрыв связи — по-человечески, а сбой в самом приложении записываем и не пугаем английским текстом.
+  const refused = (e) => !!e && (!!e.status || e.code === "offline");
+  function explain(e) { if (refused(e)) return e.message; window.KlyaksaOops.report(e); return L.broke; }
+  // Участникам помощь предлагаем только при настоящем сбое: «подпишись на канал» — не повод писать владельцу бота.
+  const failBox = (e) => alertBox(explain(e), !refused(e) || e.status >= 500 || !["j", "w", "live"].includes(window.KlyaksaOops.screen()));
   function openTg(url) {
     if (tg && tg.openTelegramLink && inTelegram && /^https:\/\/t\.me\//.test(url)) tg.openTelegramLink(url);
     else window.open(url, "_blank", "noopener");
@@ -508,12 +515,13 @@
     if (isJoin && device.get()) headers["X-Klyaksa-Device"] = device.get();
     if (body instanceof FormData) opts.body = body;
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-    const res = await fetch(path, opts);
+    let res;
+    try { res = await fetch(path, opts); } catch (e) { throw Object.assign(new Error(L.no_net), { code: "offline" }); }
     if (isJoin && res.headers.get("X-Klyaksa-Device")) device.set(res.headers.get("X-Klyaksa-Device"));
     if (res.ok && /^image\//.test(res.headers.get("Content-Type") || "")) return res.blob();
     let data = null;
     try { data = await res.json(); } catch (e) {}
-    if (!res.ok) { const err = new Error((data && data.error) || `HTTP ${res.status}`); err.status = res.status; err.code = data && data.code; throw err; }
+    if (!res.ok) { const err = new Error((data && data.error) || (res.status >= 500 ? L.no_server : `HTTP ${res.status}`)); err.status = res.status; err.code = data && data.code; throw err; }
     return data;
   }
 
@@ -762,7 +770,7 @@
       if (page.dataset.html !== html) { page.dataset.html = html; $("#hero", page).innerHTML = hero; $("#rest", page).innerHTML = rest + paws; }
       cat.setMood(mood, say, text);
     }
-    await load().catch((e) => { $("#hero", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+    await load().catch((e) => { $("#hero", page).innerHTML = `<div class="errors">${esc(explain(e))}</div>`; cat.setMood("sad"); });
     tick(page);
     every(15000, () => load().catch(() => {}));
   }
@@ -794,7 +802,7 @@
       if (page.dataset.data === fresh) return;
       page.dataset.data = fresh; items = gs; joined = extra.joined; teams = extra.teams; draw();
     }
-    await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; });
+    await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(explain(e))}</div>`; });
     tick(page);
     every(15000, () => load().catch(() => {}));
   }
@@ -814,7 +822,7 @@
         ...(API.me.afisha ? [[ICON.poster, L.hm_afisha, () => navigate("#/afisha")]] : [])]],
       [L.me_set, [[ICON.globe, L.me_zone, () => SETUP.zoneSheet(API.me.tz, (tz) => { $("#menu .zone-now", page).textContent = SETUP.cityOf(tz); }), false, `<span class="zone-now">${esc(SETUP.cityOf(API.me.tz))}</span>`],
         [ICON.sound, L.sounds, flipSound, false, null, sound.on, L.sounds_t], ...(API.me.afisha ? [[ICON.bell, L.me_digest, flipDigest, false, null, API.me.digest, L.me_digest_t]] : [])]],
-      [L.me_help, [[ICON.cat, L.me_tour, () => startTour()], [ICON.paw, L.me_tips, showTips], ...(API.me.support ? [[ICON.chat, L.me_support, contact]] : []),
+      [L.me_help, [[ICON.cat, L.me_tour, () => startTour()], [ICON.paw, L.me_tips, showTips], [ICON.chat, CARE.C.title, () => CARE.open()],
         [ICON.lock, L.data_link, () => openPage(new URL("privacy.html", location.href).href)], [ICON.doc, L.pm_terms, () => openPage(new URL("terms.html", location.href).href)],
         [ICON.trash, L.data_del, wipe, true]]],
     ];
@@ -825,17 +833,13 @@
     page.querySelectorAll("#menu [data-i]").forEach((b) => b.addEventListener("click", () => { const [n, i] = b.dataset.i.split("."); haptic(); groups[n][1][i][2](b); }));
     function flipSound(b) { sound.set(!sound.on); b.setAttribute("aria-checked", sound.on); if (sound.on) setTimeout(() => sound.play("meow", 0.5), 250); }
     async function flipDigest(b) { if (await setDigest(!API.me.digest)) b.setAttribute("aria-checked", API.me.digest); }
-    function contact() {
-      const c = API.me.support;
-      if (c.startsWith("@")) openTg(`https://t.me/${c.slice(1)}`); else alertBox(c);
-    }
     function showTips() {
       openSheet(`<h2>${esc(L.me_tips)}</h2><ul class="tips">${L.tips.map((x) => `<li>${decor("paw")}<span>${esc(x)}</span></li>`).join("")}</ul>`, L.me_tips);
     }
     async function wipe() {
       if (!(await confirmBox(L.data_ask))) return;
       try { await api("DELETE", "/api/me"); DRAFT.clear(); haptic("success"); toast(L.data_done); setTimeout(() => tg && tg.close && tg.close(), 1200); }
-      catch (e) { haptic("error"); alertBox(e.message); }
+      catch (e) { haptic("error"); failBox(e); }
     }
     try {
       const [gs, chans] = await Promise.all([api("GET", "/api/giveaways"), api("GET", "/api/channels")]);
@@ -868,6 +872,12 @@
     return canPay() && payInvoice(bill.url, async () => (await api("POST", "/api/pay/gifts", { ...order, check: true })).paid);
   }
 
+  // Докуда человек дошёл в создании: отмечаем по одному разу, чтобы владелец бота видел, где люди бросают.
+  function reach(step) {
+    const seen = API.me && API.me.steps;
+    if (!seen || seen[step]) return;
+    seen[step] = true; api("POST", `/api/steps/${step}`).catch(() => { seen[step] = false; });
+  }
   // Письмо с новинками афиши по пятницам. Разрешение писать первым даёт сам Telegram.
   async function writeAccess() {
     if (!(tg && inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9"))) return true;
@@ -877,7 +887,7 @@
     try {
       if (on && !(await writeAccess())) { toast(L.j_no_access); return false; }
       await api("POST", "/api/me/digest", { on }); API.me.digest = on; haptic("success"); toast(on ? L.me_digest_on : L.me_digest_off); return true;
-    } catch (e) { haptic("error"); alertBox(e.message); return false; }
+    } catch (e) { haptic("error"); failBox(e); return false; }
   }
 
   // Небольшие JPG/PNG/WebP отправляем как есть. Крупные снимки и другие форматы, которые умеет
@@ -920,6 +930,7 @@
       setMain(L.hm_connect, () => navigate("#/channels", true));
       return;
     }
+    if (online) reach("new");
     const label = (text, aside = "") => `<div class="heading"><h2>${esc(text)}</h2>${aside}</div>`;
     const only = online && channels.length === 1 ? channels[0].title : ""; // выбирать не из чего
     const page = mount(`${sceneHtml(only ? `<span class="lite">${esc(DRAFT.D.into(only))}</span><span class="full">${esc(L.new_giveaway)}</span>` : esc(L.new_giveaway))}
@@ -966,7 +977,7 @@
         ${online ? `<div class="opts section full" id="moreRows"></div><button type="button" class="proof more-set lite" data-more-set="3"></button>` : ""}
         <div class="recap full" id="recap"></div></div>
       <div class="errors" id="errors" hidden></div>
-      <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>`);
+      <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>${online ? CARE.line() : ""}`);
     const cat = klyaksa(); $("#cat", page).appendChild(cat);
     const say = $("#say", page), ta = $("#text", page);
     const state = {
@@ -1246,6 +1257,7 @@
     }
     function showStep(i) {
       if (lite && i !== LAST) i = 0;
+      if (online && i === LAST) reach("look");
       step = i; lastAct = 0; clearTimeout(moodTimer);
       page.classList.toggle("lite-on", lite);
       page.querySelectorAll("[data-panel]").forEach((el) => { const n = Number(el.dataset.panel); el.hidden = lite && !i ? n === LAST : n !== i; });
@@ -1380,7 +1392,7 @@
       } catch (e) {
         sending = false; mainProgress(false); haptic("error");
         me = API.me = await api("GET", "/api/me").catch(() => API.me); setStepButton(); render(false);
-        const box = $("#errors", page); box.textContent = e.message; box.hidden = false;
+        const box = $("#errors", page); box.textContent = explain(e); box.hidden = false;
         cat.setMood("sad", say, L.say.sad); box.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
@@ -1521,7 +1533,7 @@
           <div class="facts"><div><b id="cnt">${g.participants}</b><span>${esc(L.stat_people)}</span></div><div><b>${g.winners_count}</b><span>${esc(L.stat_winners)}</span></div><div><b>${g.required.length}</b><span>${esc(L.stat_channels)}</span></div></div>
           ${finished && g.card ? AFISHA.pictureHtml(g.card) : ""}
           <div id="chartBox">${chartBox()}</div><div class="opts" id="gwRows"></div>${TEAM.statsHtml(g)}
-          <p class="hint center">${esc(active ? L.gw_at(fmtShort(end)) : L.gw_was(fmtShort(end)))} · ${esc(L.gw_guard(L.guard[g.protection]))}</p></div>
+          <p class="hint center">${esc(active ? L.gw_at(fmtShort(end)) : L.gw_was(fmtShort(end)))} · ${esc(L.gw_guard(L.guard[g.protection]))}</p>${CARE.line()}</div>
         <div data-pane="people">${guard ? `<div id="guardBox"></div>` : ""}<div class="card"><label class="search">${ICON.search}<input id="q" type="search" placeholder="${esc(L.search_ph)}" value="${esc(query)}"></label>
             <div id="people"><div class="empty">…</div></div><button class="more" id="morePeople" hidden>${esc(L.load_more)}</button></div>
           ${guard ? `<p class="hint">${esc(L.guard[g.protection])}: ${esc(L.guard_hint[g.protection])}</p>` : ""}</div>
@@ -1546,7 +1558,7 @@
       const finishNow = async () => {
         if (!(await confirmBox(g.live ? L.air_ask : L.confirm_finish))) return;
         if (g.live) { // эфир: победителей увидим вместе со всеми
-          try { await api("POST", `/api/giveaways/${id}/finish`); haptic("success"); navigate(`#/live/${g.code}`); } catch (e) { haptic("error"); alertBox(e.message); await load(); }
+          try { await api("POST", `/api/giveaways/${id}/finish`); haptic("success"); navigate(`#/live/${g.code}`); } catch (e) { haptic("error"); failBox(e); await load(); }
           return;
         }
         cat.setMood("check", $("#say", page), L.say.check);
@@ -1554,17 +1566,17 @@
         try {
           await api("POST", `/api/giveaways/${id}/finish`);
           isNew = false; tab = "overview"; await load(); await drum.reveal(g.winners.map(personName));
-        } catch (e) { drum.close(); haptic("error"); alertBox(e.message); await load(); }
+        } catch (e) { drum.close(); haptic("error"); failBox(e); await load(); }
       };
       const cancelNow = async () => {
         if (!(await confirmBox(L.confirm_cancel))) return;
         try { await api("POST", `/api/giveaways/${id}/cancel`); haptic("warning"); toast(L.cancelled_toast); await load(); }
-        catch (e) { alertBox(e.message); }
+        catch (e) { failBox(e); }
       };
       bindReroll(page);
       let debounce;
       $("#q", page).addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { query = e.target.value.trim(); loadPeople(true).catch(() => {}); }, 300); });
-      on("#morePeople", () => loadPeople(false).catch((e) => alertBox(e.message)));
+      on("#morePeople", () => loadPeople(false).catch((e) => failBox(e)));
       loadPeople(true).catch(() => {}); loadGuard(); fillTab();
     }
     // Под именем победителя: место, приз и что с ним сейчас.
@@ -1588,7 +1600,7 @@
         if (listed === "closed" || listed === "rejected") { alertBox(listed === "closed" ? S.af_closed : L.af_state.rejected); return; }
         const add = listed === "none";
         if (!(await confirmBox(add ? L.af_ask : L.af_off))) return;
-        try { await api("POST", `/api/giveaways/${id}/afisha`, { on: add }); g.listed = add ? "pending" : null; haptic("success"); toast(add ? L.af_sent : L.af_gone); drawRows(); } catch (e) { alertBox(e.message); }
+        try { await api("POST", `/api/giveaways/${id}/afisha`, { on: add }); g.listed = add ? "pending" : null; haptic("success"); toast(add ? L.af_sent : L.af_gone); drawRows(); } catch (e) { failBox(e); }
       });
     }
     // Ещё не вышел: сколько ждать, что внутри и что с этим можно сделать.
@@ -1605,7 +1617,7 @@
         <div class="recap still">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
         <div class="section">${heading(L.pl_text)}<div class="card pad plan-text">${renderUserHtml(g.text)}</div></div>`;
       const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood(isNew ? "win" : "hero", say, isNew ? L.planned : L.say_gw.plan); cat.tips(say);
-      const act = async (question, work) => { if (question && !(await confirmBox(question))) return; try { await work(); } catch (e) { haptic("error"); alertBox(e.message); await load(); } };
+      const act = async (question, work) => { if (question && !(await confirmBox(question))) return; try { await work(); } catch (e) { haptic("error"); failBox(e); await load(); } };
       $("#publishNow", page).addEventListener("click", () => act(L.ask_publish, async () => { cat.setMood("check", say, L.say.sending); await api("POST", `/api/giveaways/${id}/publish`); haptic("success"); isNew = true; await load(); }));
       $("#edit", page).addEventListener("click", openEditor);
       $("#more", page).addEventListener("click", () => openMenu(g.preview, [
@@ -1619,7 +1631,7 @@
         if (!(await confirmBox((b.dataset.claimed ? L.reroll_claimed : L.confirm_reroll)(b.dataset.name)))) return;
         b.disabled = true;
         try { await api("POST", `/api/giveaways/${id}/reroll`, { user_id: Number(b.dataset.reroll) }); haptic("success"); toast(L.rerolled_toast); await load(); }
-        catch (e) { b.disabled = false; alertBox(e.message); }
+        catch (e) { b.disabled = false; failBox(e); }
       }); });
     }
 
@@ -1669,7 +1681,7 @@
       const box = $("#guardBox", page);
       if (!box) return;
       let data;
-      try { data = await api("GET", `/api/giveaways/${id}/protection`); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+      try { data = await api("GET", `/api/giveaways/${id}/protection`); } catch (e) { box.innerHTML = `<div class="empty">${esc(explain(e))}</div>`; return; }
       const active = g.status === "active";
       const row = (p, reason, action) => `<div class="row person"><div class="avatar">${initial(personName(p))}</div>
         <div class="title">${esc(personName(p))}<small>${esc(L.g_reason[reason] || "")}${reason !== "owner" && p.match ? " " + esc(personName(p.match)) : ""}</small></div>${action}</div>`;
@@ -1688,7 +1700,7 @@
           await api("POST", `/api/giveaways/${id}/protection`, { action: act, user_id: Number(b.dataset.uid) });
           haptic("success"); toast(act === "allow" ? L.g_allow_toast : L.g_exclude_toast);
           if (act === "exclude") await load(); else await loadGuard();
-        } catch (e) { b.disabled = false; alertBox(e.message); }
+        } catch (e) { b.disabled = false; failBox(e); }
       }));
     }
 
@@ -1729,13 +1741,13 @@
         if (!Object.keys(body).length) { close(); return; }
         $("#eSave", sh).disabled = true;
         try { await api("PATCH", `/api/giveaways/${id}`, body); haptic("success"); toast(g.status === "active" ? L.saved : L.saved_short); close(); await load(); }
-        catch (e) { $("#eSave", sh).disabled = false; const box = $("#eErr", sh); box.textContent = e.message; box.hidden = false; haptic("error"); }
+        catch (e) { $("#eSave", sh).disabled = false; const box = $("#eErr", sh); box.textContent = explain(e); box.hidden = false; haptic("error"); }
       });
     }
 
     async function load() {
       try { g = await api("GET", `/api/giveaways/${id}`); draw(); }
-      catch (e) { page.innerHTML = `<div class="errors">${esc(e.message)}</div>`; }
+      catch (e) { page.innerHTML = `<div class="errors">${esc(explain(e))}</div>`; }
     }
     await load();
     tick(page);
@@ -1767,8 +1779,8 @@
   async function pageChannels() {
     const page = mount(`${inkSpot}${sceneHtml(esc(L.channels))}<div class="card" id="list"><div class="skel"></div></div>
       <button type="button" class="add" id="connect">${decor("blot")}<i>${ICON.plus}</i><span><b>${esc(L.hm_connect)}</b><small>${esc(L.connect_hint)}</small></span></button>
-      <p class="hint center">${esc(L.ch_help)} <a href="#" id="viaChat">${esc(L.connect_chat)}</a></p>`);
-    $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); pickInChat().catch((err) => alertBox(err.message)); });
+      <p class="hint center">${esc(L.ch_help)} <a href="#" id="viaChat">${esc(L.connect_chat)}</a></p>${CARE.line()}`);
+    $("#viaChat", page).addEventListener("click", (e) => { e.preventDefault(); pickInChat().catch((err) => failBox(err)); });
     $("#connect", page).addEventListener("click", () => connect());
     const cat = klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero"); cat.tips(say);
     let count = -1, poll = null;
@@ -1787,7 +1799,7 @@
           [ICON.trash, L.remove, async () => {
             if (!(await confirmBox(L.confirm_remove(c.title)))) return;
             try { await api("DELETE", `/api/channels/${c.id}`); toast(L.removed); haptic("warning"); await load(); }
-            catch (e) { alertBox(e.message); }
+            catch (e) { failBox(e); }
           }, true]]);
       }));
     }
@@ -1812,14 +1824,14 @@
           try { tg.requestChat(id, (ok) => { if (ok !== false) waitForChannel(); }); return; } catch (e) {}
         }
         await pickInChat();
-      } catch (e) { alertBox(e.message); }
+      } catch (e) { failBox(e); }
       finally { btn.disabled = false; }
     }
     const refresh = () => { if (!document.hidden) load().catch(() => {}); };
     document.addEventListener("visibilitychange", refresh);
     if (tg && tg.onEvent) tg.onEvent("activated", refresh);
     onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
-    await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; });
+    await load().catch((e) => { $("#list", page).innerHTML = `<div class="errors">${esc(explain(e))}</div>`; });
   }
 
   // ================================================================ УЧАСТИЕ
@@ -1929,7 +1941,7 @@
         g.prize = (await api("POST", `${url}/claim`)).prize; g.winners.forEach((w) => { if (w.me) w.claimed = true; });
         if (g.prize.gift && g.prize.gift.state === "refused") { haptic("warning"); alertBox(AFISHA.A.gift_refused); }
         else { haptic("success"); sound.play("thud", 0.6); setTimeout(() => sound.play("meow", 0.5), 280); party(L.j_won_mine, g.golden); }
-      } catch (e) { haptic("error"); alertBox(e.message); await load().catch(() => {}); }
+      } catch (e) { haptic("error"); failBox(e); await load().catch(() => {}); }
       busy = false; mainProgress(false); draw();
     }
     // Подарок может прийти сообщением от бота, поэтому заранее просим разрешение ему писать. Отказ не помеха.
@@ -1942,13 +1954,13 @@
         if (!(await writeAccess())) { toast(L.j_no_access); btn.disabled = false; return; }
         await api("POST", `${url}/notify`);
         g.notify = true; haptic("success"); draw();
-      } catch (e) { haptic("error"); alertBox(e.message); btn.disabled = false; }
+      } catch (e) { haptic("error"); failBox(e); btn.disabled = false; }
     }
     async function recheck() {
       if (busy) return;
       busy = true; mainProgress(true); cat.setMood("check", say, L.say.check);
       try { await load(); if (g.open && !g.joined && !ready()) { haptic("warning"); toast(L.j_still); } else haptic("success"); }
-      catch (e) { draw(); alertBox(e.message); }
+      catch (e) { draw(); failBox(e); }
       finally { busy = false; mainProgress(false); }
     }
     function badWord(message) {
@@ -1960,7 +1972,7 @@
       if (e.code === "blocked") { blocked = e.message; draw(); return; }
       if (e.code === "word") { badWord(e.message); return; }
       if (e.code === "play") { PLAY.complain(page, e.message); const box = $("#guess", page) || $("#work", page); if (box) box.focus(); return; }
-      alertBox(e.message); if (e.code === "quiz" || e.code === "closed") await load().catch(() => {});
+      failBox(e); if (e.code === "quiz" || e.code === "closed") await load().catch(() => {});
     }
     async function start(note) {
       if (busy) return;
@@ -2007,7 +2019,7 @@
     if (tg && tg.onEvent) tg.onEvent("activated", refresh);
     onLeave(() => { document.removeEventListener("visibilitychange", refresh); if (tg && tg.offEvent) tg.offEvent("activated", refresh); });
     try { await load(); }
-    catch (e) { cat.setMood("sad", say, e.message); $("#body", page).innerHTML = ""; return; }
+    catch (e) { cat.setMood("sad", say, explain(e)); $("#body", page).innerHTML = ""; return; }
     if (g.won) { // праздник — один раз, при первом открытии итогов
       const key = `kl_won_${code}`; let seen = true;
       try { seen = !!localStorage.getItem(key); localStorage.setItem(key, "1"); } catch (e) {}
@@ -2030,10 +2042,11 @@
   // ---------------------------------------------------------------- модули экранов. Набор помощников у всех один
   const kit = {
     LANG, L, API, api, $, esc, ICON, svgIcon, decor, inkSpot, paws, tg, tgUser, inTelegram, BG, calm, haptic, sound, spinReel, inkBurst, party, paintInk, inkVars, local, dress, dressPage,
-    look: () => pageLook, inkText: () => (inkOf(pageLook) ? "#FFFFFF" : "#211603"), toast, confirmBox, alertBox, openSheet, openMenu, openTg, openPage, copyText,
+    look: () => pageLook, inkText: () => (inkOf(pageLook) ? "#FFFFFF" : "#211603"), toast, confirmBox, alertBox, failBox, explain, writeAccess, openSheet, openMenu, openTg, openPage, copyText,
     copy: (el) => copyText(el.textContent, AFISHA.A.copied, el), mount, sceneHtml, klyaksa, onLeave, every, timer, tick, setMain, hideMain, mainProgress, navigate, buy, setDigest, heading, fmtShort,
     plural, initial, renderUserHtml, roundMin, preparePhoto, fingerprint, joinUrl: () => joinUrl,
   };
+  const CARE = kit.CARE = window.KlyaksaCare(kit); // «Что-то не так?»
   const SETUP = kit.SETUP = window.KlyaksaSetup(kit); // настройки розыгрыша
   const DRAFT = kit.DRAFT = window.KlyaksaDraft(kit); // черновик и быстрое создание
   const GAMES = kit.GAMES = window.KlyaksaGames(kit); // игры, мгновенные призы и подарки при создании

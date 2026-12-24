@@ -81,16 +81,16 @@ window.KlyaksaStudio = (x) => {
       try {
         const res = await api("POST", `/api/brand/${c.id}`, body); Object.assign(c, res); trying = null;
         if (logo) { x.haptic("success"); x.toast(D.logo_ok); } else if (body.ink && res.ink && body.ink.toLowerCase() !== res.ink.toLowerCase()) x.toast(D.tamed);
-      } catch (e) { trying = null; x.haptic("error"); x.alertBox(e.message); }
+      } catch (e) { trying = null; x.haptic("error"); x.failBox(e); }
       busy = false; if (page.isConnected) draw();
     }
     async function purchase() {
       if (busy) return;
       busy = true; x.mainProgress(true);
-      try { if (await x.buy("brand")) { x.party(D.yours, true); d = await api("GET", "/api/brand"); } } catch (e) { x.haptic("error"); x.alertBox(e.message); }
+      try { if (await x.buy("brand")) { x.party(D.yours, true); d = await api("GET", "/api/brand"); } } catch (e) { x.haptic("error"); x.failBox(e); }
       busy = false; x.mainProgress(false); if (page.isConnected) draw();
     }
-    await (async () => { d = await api("GET", "/api/brand"); draw(); })().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); });
+    await (async () => { d = await api("GET", "/api/brand"); draw(); })().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); });
   }
 
   // ================================================================ советник
@@ -112,7 +112,7 @@ window.KlyaksaStudio = (x) => {
     const page = x.mount(`${x.inkSpot}${x.sceneHtml(esc(D.adv))}<div id="body"><div class="skel"></div><div class="skel"></div></div><button type="button" class="btn block" id="fallbackMain" hidden></button>`);
     const cat = x.klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("check");
     let d;
-    try { d = await api("GET", "/api/advice"); } catch (e) { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; cat.setMood("sad"); return; }
+    try { d = await api("GET", "/api/advice"); } catch (e) { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); return; }
     cat.setMood(d.tips.length ? "win" : "wave", say, D.adv_say(d.based));
     $("#body", page).innerHTML = d.tips.length ? `<div class="tip-list">${d.tips.map(tipHtml).join("")}</div>${d.locked ? `<div class="gold-lock">${decor("splat2")}<h2 class="gilt-text">${esc(D.locked(d.locked))}</h2><p>${esc(D.locked_t)}</p><a class="btn block gilt" href="#/gold">${esc(D.open)}</a></div>` : ""}`
       : `<div class="nothing">${decor("splat2")}<b>${esc(D.adv_none)}</b><p>${esc(D.adv_none_t)}</p><a class="btn" href="#/new">${esc(D.make)}</a></div>`;
@@ -133,7 +133,7 @@ window.KlyaksaStudio = (x) => {
     const page = x.mount(`${x.inkSpot}${x.sceneHtml(esc(D.inv))}<div class="ink hero golden gift-two">${decor("splat2")}<div aria-hidden="true"><span>${decor("paw")}<small>${esc(D.you)}</small></span><em>+</em><span>${decor("paw")}<small>${esc(D.friend)}</small></span></div><span class="hero-title">${esc(D.inv_t)}</span>${decor("drips")}</div><div id="body"><div class="skel"></div></div><button type="button" class="btn block" id="fallbackMain" hidden></button>`);
     const cat = x.klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("wave", say, D.inv_say); cat.tips(say);
     let d;
-    try { d = await api("GET", "/api/invites"); } catch (e) { $("#body", page).innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
+    try { d = await api("GET", "/api/invites"); } catch (e) { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; return; }
     $("#body", page).innerHTML = `<ol class="how-team">${D.steps(d).map(([a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join("")}</ol>
       ${d.came || d.earned ? `<div class="team-num two section"><div><b>${d.came}</b><span>${esc(D.came(d.came))}</span></div><div><b>${d.earned}</b><span>${esc(D.earned(d.earned))}</span></div></div>` : ""}
       ${d.invited ? `<p class="gold-free">${ICON.gift}<span>${esc(d.gifted ? D.gifted : D.guest(d))}</span></p>` : ""}

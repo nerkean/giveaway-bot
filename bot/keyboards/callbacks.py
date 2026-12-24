@@ -34,6 +34,13 @@ class GotCb(CallbackData, prefix="got"):
     ok: bool
 
 
+class CareCb(CallbackData, prefix="care"):
+    """Ответить человеку, который написал через «Что-то не так?»."""
+
+    user_id: int
+    lang: str
+
+
 class ManageCb(CallbackData, prefix="gm"):
     action: str  # list | view | finish_ask | finish | cancel_ask | cancel | publish_ask | publish | reroll_menu | reroll
     giveaway_id: int = 0

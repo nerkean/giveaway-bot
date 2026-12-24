@@ -105,7 +105,7 @@ window.KlyaksaPlay = (x) => {
       busy = true; button.classList.add("wait"); x.haptic("select");
       let res;
       try { res = await api("POST", `${url}/quiz`, { n: at, a: Number(button.dataset.a) }); }
-      catch (e) { busy = false; button.classList.remove("wait"); x.haptic("error"); if (e.code === "blocked" || e.code === "closed") { sh.close(); over(); } else x.alertBox(e.message); return; }
+      catch (e) { busy = false; button.classList.remove("wait"); x.haptic("error"); if (e.code === "blocked" || e.code === "closed") { sh.close(); over(); } else x.failBox(e); return; }
       button.classList.remove("wait"); left = res.left;
       if (res.right) {
         button.classList.add("right"); cat.setMood("win"); x.haptic("success"); x.sound.play("thud", 0.45);
@@ -142,7 +142,7 @@ window.KlyaksaPlay = (x) => {
       if (value === null || (!number && value.length < 2)) { bad.textContent = number ? P.guess_bad : P.work_bad; bad.hidden = false; x.haptic("error"); return; }
       const button = e.currentTarget; button.disabled = true;
       try { await api("POST", `${url}/play`, number ? { guess: value } : { work: value }); x.haptic("success"); x.toast(P.saved); sh.close(); await reload(); }
-      catch (err) { button.disabled = false; bad.textContent = err.message; bad.hidden = false; x.haptic("error"); }
+      catch (err) { button.disabled = false; bad.textContent = x.explain(err); bad.hidden = false; x.haptic("error"); }
     });
   }
   // Приглашение проголосовать: видно и тем, кто ещё не вступил.
@@ -216,7 +216,7 @@ window.KlyaksaPlay = (x) => {
           const s = await api("POST", `${url}/scratch`);
           if (s.state !== "waiting") { result = s; show(); finish(); return; }
           if (!i) under.innerHTML = underHtml(s);
-        } catch (e) { if (e.status === 409) { x.alertBox(e.message); return; } }
+        } catch (e) { if (e.status === 409) { x.failBox(e); return; } }
         await new Promise((done) => setTimeout(done, 1300));
       }
       if (box.isConnected) $("small", under).textContent = P.silent;
@@ -284,7 +284,7 @@ window.KlyaksaPlay = (x) => {
     async function step(by) {
       const to = at + by;
       if (busy || to < 0 || to >= d.total) return;
-      if (to >= d.items.length) { busy = true; try { await more(); } catch (e) { x.alertBox(e.message); } busy = false; if (to >= d.items.length) return; }
+      if (to >= d.items.length) { busy = true; try { await more(); } catch (e) { x.failBox(e); } busy = false; if (to >= d.items.length) return; }
       x.haptic("select"); at = to; draw(by > 0 ? "from-right" : "from-left");
       if (at > d.items.length - 5) more().catch(() => {});
     }
@@ -316,20 +316,20 @@ window.KlyaksaPlay = (x) => {
         d.picked = on ? [...(d.picked || []).filter((v) => v.id !== w.id), { id: w.id, text: w.text }] : (d.picked || []).filter((v) => v.id !== w.id);
         x.haptic(on ? "heavy" : "select"); if (on) x.sound.play("thud", 0.6);
         busy = false; draw(on && d.items[at] === w ? "stamped" : "");
-      } catch (e) { busy = false; x.haptic("error"); x.alertBox(e.message); if (e.code === "closed" || e.code === "gone") load().catch(() => {}); if (e.code === "conditions") x.navigate(`#/j/${code}`, true); }
+      } catch (e) { busy = false; x.haptic("error"); x.failBox(e); if (e.code === "closed" || e.code === "gone") load().catch(() => {}); if (e.code === "conditions") x.navigate(`#/j/${code}`, true); }
     }
     async function flag(w) {
       if (!(await x.confirmBox(P.flag_ask))) return;
-      try { const { message } = await api("POST", `${url}/flag`, { id: w.id }); x.haptic("success"); x.toast(message); } catch (e) { x.alertBox(e.message); }
+      try { const { message } = await api("POST", `${url}/flag`, { id: w.id }); x.haptic("success"); x.toast(message); } catch (e) { x.failBox(e); }
     }
     async function load() { d = await api("GET", `${url}/works`); at = Math.min(at, Math.max(0, d.items.length - 1)); draw(); }
-    try { await load(); } catch (e) { cat.setMood("sad", say, e.message); $("#body", page).innerHTML = ""; }
+    try { await load(); } catch (e) { cat.setMood("sad", say, x.explain(e)); $("#body", page).innerHTML = ""; }
   }
 
   // ================================================================ работы для организатора
   async function ownerWorks(box, id, live) {
     let list;
-    try { list = await api("GET", `/api/giveaways/${id}/works`); } catch (e) { box.innerHTML = `<div class="errors">${esc(e.message)}</div>`; return; }
+    try { list = await api("GET", `/api/giveaways/${id}/works`); } catch (e) { box.innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; return; }
     if (!box.isConnected) return;
     if (!list.length) { box.innerHTML = `<div class="nothing small">${decor("paw")}<b>${esc(P.t_none)}</b><p>${esc(P.t_none_t)}</p></div>`; return; }
     // Сверху те, на кого жалуются, поэтому место считаем по голосам, а не по порядку в списке.
@@ -339,7 +339,7 @@ window.KlyaksaPlay = (x) => {
     box.querySelectorAll("[data-work]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { await api("POST", `/api/giveaways/${id}/works`, { id: Number(b.dataset.work), hidden: !!b.dataset.hide }); x.haptic("success"); await ownerWorks(box, id, live); }
-      catch (e) { b.disabled = false; x.alertBox(e.message); }
+      catch (e) { b.disabled = false; x.failBox(e); }
     }));
   }
 
