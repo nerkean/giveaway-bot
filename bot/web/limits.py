@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from aiohttp import BodyPartReader, web
 
 from bot.i18n import t
+from bot.services.antifraud import client_ip
 from bot.web.auth import json_error
 
 logger = logging.getLogger(__name__)
@@ -19,23 +20,43 @@ WRITE_COST = 3.0  # действия дороже просмотра: за ни�
 class RateLimiter:
     """«Ведро» на каждого пользователя. Живёт в памяти: после перезапуска все начинают с полного."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
+    def __init__(self, clock: Callable[[], float] = time.monotonic, capacity: float = CAPACITY, refill: float = REFILL) -> None:
+        self._clock, self._capacity, self._refill = clock, capacity, refill
         self._buckets: dict[int | str, tuple[float, float]] = {}
 
     def allow(self, key: int | str, cost: float) -> bool:
         now = self._clock()
         if len(self._buckets) > 10_000:  # полные вёдра можно забыть
-            full = CAPACITY / REFILL
+            full = self._capacity / self._refill
             self._buckets = {k: v for k, v in self._buckets.items() if now - v[1] < full}
-        level, at = self._buckets.get(key, (CAPACITY, now))
-        level = min(CAPACITY, level + (now - at) * REFILL)
-        allowed = level >= cost
+        level, at = self._buckets.get(key, (self._capacity, now))
+        level = min(self._capacity, level + (now - at) * self._refill)
+        allowed = level >= max(cost, 1.0)
         self._buckets[key] = (level - cost if allowed else level, now)
         return allowed
 
 
 LIMITER = web.AppKey("limiter", RateLimiter)
+STRANGERS = web.AppKey("strangers", RateLimiter)  # неудачные запросы без входа, по IP
+OPEN = ("/logo/", "/card/", "/gift/", "/verify/", "/live/")  # адреса, которые работают без входа
+MISS_CAPACITY, MISS_REFILL = 60.0, 1.0
+
+
+@web.middleware
+async def strangers_middleware(request: web.Request, handler: Handler) -> web.StreamResponse:
+    """Кто подбирает подписи и коды, получает 429. Считаем только промахи: за одним IP бывают сотни обычных зрителей."""
+    guess = request.path.startswith("/api/")
+    if not guess and not request.path.startswith(OPEN):
+        return await handler(request)
+    ip = client_ip(request.remote, request.headers.get("X-Forwarded-For")) or "local"
+    limiter = request.app[STRANGERS]
+    # Эфир не закрываем: его смотрят многие сразу, а неверный код стоит серверу одну проверку подписи.
+    if not guess and not request.path.startswith("/live/") and not limiter.allow(ip, 0.0):
+        return json_error(429, "slow down")
+    response = await handler(request)
+    if response.status == (401 if guess else 404) and not limiter.allow(ip, 1.0):
+        return json_error(429, "slow down")
+    return response
 
 
 @web.middleware

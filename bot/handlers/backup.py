@@ -37,10 +37,10 @@ class Restore(StatesGroup):
 async def _download(bot: Bot, file_id: str, folder: str) -> Path:
     path = Path(folder) / "copy.zip"
     await bot.download(file_id, destination=path)
-    return path
+    return await backup.unlock(path)
 
 
-@router.message(F.document.file_name.endswith(".zip"))
+@router.message(F.document.file_name.endswith((".zip", backup.LOCKED)))
 async def on_file(message: Message, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
     assert message.document is not None
     if (message.document.file_size or 0) > backup.DOWNLOAD_LIMIT:

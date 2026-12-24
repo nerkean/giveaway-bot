@@ -454,6 +454,15 @@ class GoldVisit(Base):
     claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Secret(Base):
+    """Ключи, которые бот создал сам (services/keys.py)."""
+
+    __tablename__ = "secrets"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[str] = mapped_column(String(128))
+
+
 class Backup(Base):
     """Копия базы, отправленная владельцу (services/backup.py). Сама в копию не входит."""
 

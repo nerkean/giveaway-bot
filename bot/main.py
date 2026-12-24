@@ -17,7 +17,7 @@ from bot.database.engine import dispose_db, init_db, session_maker
 from bot.handlers import get_routers
 from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
-from bot.services import menu
+from bot.services import keys, menu
 from bot.services.alerts import setup_alerts
 from bot.services.giveaway_post import counter_updater, results_updater
 from bot.services.scheduler import (
@@ -76,6 +76,7 @@ async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
 async def main() -> None:
     setup_logging()
     await init_db()
+    await keys.load()
 
     session = AiohttpSession(proxy=settings.proxy_url) if settings.proxy_url else None
     bot = Bot(

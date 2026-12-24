@@ -47,9 +47,25 @@ class Reason(StrEnum):
     QUIZ = "quiz"  # закончились попытки в викторине
 
 
+_key: bytes | None = None  # из базы, см. services/keys.py
+
+
+def token_key() -> bytes:
+    """Ключ, с которым бот начинал: выводится из токена."""
+    return hmac.new(settings.bot_token.get_secret_value().encode(), b"klyaksa-antifraud", hashlib.sha256).digest()
+
+
+def current_key() -> bytes:
+    return _key or token_key()
+
+
+def use_key(key: bytes | None) -> None:
+    global _key
+    _key = key
+
+
 def sign(purpose: str, value: str) -> str:
-    key = hmac.new(settings.bot_token.get_secret_value().encode(), b"klyaksa-antifraud", hashlib.sha256).digest()
-    return hmac.new(key, f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(current_key(), f"{purpose}:{value}".encode(), hashlib.sha256).hexdigest()
 
 
 # ---------------------------------------------------------------- ссылка на розыгрыш

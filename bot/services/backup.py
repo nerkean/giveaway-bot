@@ -3,6 +3,8 @@
 Файл — zip, где каждая таблица лежит строками JSON. Поэтому копия с PostgreSQL читается и в SQLite, и наоборот, а файл от
 прежней версии бота подходит новой: недостающие колонки получат значения по умолчанию.
 
+Если задан BACKUP_PASSWORD, файл зашифрован (utils/vault.py) и называется *.klyaksa. Копии без пароля тоже читаются.
+
 В чате остаются последняя копия и по одной за неделю. Если данных вдруг стало вдвое меньше, прежнюю копию бот не убирает.
 
 После восстановления бот знает только то, что было на момент копии, а мир ушёл вперёд. Поэтому итоги и посты, срок которых
@@ -42,7 +44,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from bot.config import settings
+from bot.config import backup_password, settings
 from bot.database import crud
 from bot.database import gifts as gift_db
 from bot.database.engine import engine, session_maker
@@ -60,10 +62,11 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import after_restore_kb, insight_kb, thaw_kb
-from bot.services import billing, gifts
+from bot.services import billing, gifts, keys
 from bot.services import scheduler as gw
 from bot.services.afisha import ADMIN_LANG
 from bot.services.giveaway_post import edit_post, render_post, resolve_channel_refs
+from bot.utils import vault
 from bot.utils.telegram import headline
 from bot.utils.time import DEFAULT_TZ, ensure_utc, fmt_dt, utcnow, zone
 
@@ -78,6 +81,7 @@ NIGHT = range(4, 7)  # часы по Москве
 MOVE = timedelta(hours=24)  # на столько переносим то, что просрочено после восстановления
 RETRY = timedelta(hours=3)  # копия не ушла: следующая попытка не сразу
 DEADLOCK = "40P01"  # код PostgreSQL
+LOCKED = ".klyaksa"  # расширение копии под паролем
 
 _lock = asyncio.Lock()
 _failed_at: datetime | None = None
@@ -129,6 +133,16 @@ async def dump(path: Path) -> dict[str, int]:
                         counts[table.name] += len(part)
         archive.writestr("meta.json", json.dumps({"app": APP, "format": FORMAT, "made_at": made_at.isoformat(), "counts": counts}))
     return counts
+
+
+async def unlock(path: Path) -> Path:
+    """Копия под паролем → обычный zip рядом. Файл без пароля возвращает как есть."""
+    if not vault.is_locked(path):
+        return path
+    plain = path.with_name("plain.zip")
+    if not (password := backup_password()) or not await asyncio.to_thread(vault.unlock, path, plain, password):
+        raise BadCopy("backup.wrong_password" if password else "backup.no_password")
+    return plain
 
 
 class Meta(NamedTuple):
@@ -265,6 +279,10 @@ async def send(bot: Bot, *, asked: bool = False) -> Backup:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / f"klyaksa-{now.astimezone(zone(DEFAULT_TZ)):%Y-%m-%d-%H%M}.zip"
             counts = await dump(path)
+            if password := backup_password():
+                locked = path.with_suffix(LOCKED)
+                await asyncio.to_thread(vault.lock, path, locked, password)
+                path = locked
             size = path.stat().st_size
             if size > SEND_LIMIT:
                 logger.error("The database copy is larger than Telegram accepts: %s bytes", size)
@@ -272,6 +290,8 @@ async def send(bot: Bot, *, asked: bool = False) -> Backup:
             was, total = (sum(before.counts.values()) if before else 0), sum(counts[name] for name in MAIN)
             shrunk = was >= 20 and total * 2 < was
             caption = t(ADMIN_LANG, "backup.caption", at=fmt_dt(now, DEFAULT_TZ, ADMIN_LANG), counts=summary(counts), size=_size(size))
+            if password:
+                caption += "\n" + t(ADMIN_LANG, "backup.locked")
             if shrunk:
                 logger.warning("The database has shrunk: %s rows, was %s", total, was)
                 caption += "\n\n" + t(ADMIN_LANG, "backup.shrunk", was=was, now=total)
@@ -358,6 +378,7 @@ async def restore(bot: Bot, path: Path) -> str:
         raise BadCopy("backup.broken")
     async with _lock, _quiet():
         done = await load(path)
+        await keys.load()
         logger.warning("The database is restored from the copy of %s", meta.made_at)
         report = [t(ADMIN_LANG, "backup.restored", at=fmt_dt(meta.made_at, DEFAULT_TZ, ADMIN_LANG), counts=summary(meta.counts))]
         for job in gw.scheduler.get_jobs():

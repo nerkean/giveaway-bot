@@ -10,13 +10,23 @@ from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiohttp import web
 
 from bot.config import settings
+from bot.services.fairness import HOSTS
 from bot.web.admin_api import routes as admin_routes
 from bot.web.afisha_api import routes as afisha_routes
 from bot.web.api import routes as api_routes
 from bot.web.auth import auth_middleware
 from bot.web.care_api import routes as care_routes
 from bot.web.join_api import routes as join_routes
-from bot.web.limits import LIMITER, RateLimiter, errors_middleware, limit_middleware
+from bot.web.limits import (
+    LIMITER,
+    MISS_CAPACITY,
+    MISS_REFILL,
+    STRANGERS,
+    RateLimiter,
+    errors_middleware,
+    limit_middleware,
+    strangers_middleware,
+)
 from bot.web.live_api import routes as live_routes
 from bot.web.play_api import routes as play_routes
 from bot.web.studio_api import routes as studio_routes
@@ -27,6 +37,18 @@ logger = logging.getLogger(__name__)
 WEBAPP_DIR = Path(__file__).resolve().parents[2] / "webapp"
 WEBHOOK_PATH = "/telegram/webhook"
 NO_CACHE = {"Cache-Control": "no-cache"}
+# Чужой код на странице не запустится, а открыть её внутри себя может только Telegram.
+POLICY = "; ".join((
+    "default-src 'self'", "script-src 'self' https://telegram.org", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob: https:", "media-src 'self' data: blob:",
+    "connect-src 'self' blob: " + " ".join(HOSTS), "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+    "frame-ancestors 'self' https://telegram.org https://*.telegram.org"))
+SAFE_HEADERS = {
+    "Content-Security-Policy": POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin",
+    "Strict-Transport-Security": "max-age=31536000",
+}
 
 
 async def _index(_: web.Request) -> web.FileResponse:
@@ -58,6 +80,12 @@ async def _no_stale_assets(request: web.Request, response: web.StreamResponse) -
         response.headers.setdefault("Cache-Control", "no-cache")
 
 
+async def _safe_headers(_: web.Request, response: web.StreamResponse) -> None:
+    for name, value in SAFE_HEADERS.items():
+        response.headers.setdefault(name, value)
+    response.headers["Server"] = "Klyaksa"  # версии программ посторонним знать незачем
+
+
 async def _root(_: web.Request) -> web.Response:
     raise web.HTTPFound("/app/")
 
@@ -73,10 +101,12 @@ def webhook_secret() -> str:
 
 def create_app(bot: Bot, dp: Dispatcher | None = None) -> web.Application:
     """dp — принимать обновления Telegram через вебхук."""
-    app = web.Application(middlewares=[errors_middleware, auth_middleware, limit_middleware], client_max_size=12 * 1024 * 1024)
+    app = web.Application(middlewares=[errors_middleware, strangers_middleware, auth_middleware, limit_middleware], client_max_size=12 * 1024 * 1024)
     app["bot"] = bot
     app[LIMITER] = RateLimiter()
+    app[STRANGERS] = RateLimiter(capacity=MISS_CAPACITY, refill=MISS_REFILL)
     app.on_response_prepare.append(_no_stale_assets)
+    app.on_response_prepare.append(_safe_headers)
     app.router.add_get("/", _root)
     app.router.add_get("/health", _health)
     app.router.add_get("/app", _root)

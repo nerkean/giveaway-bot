@@ -129,7 +129,8 @@ async def screen(api, gid, viewer="viewer1"):
 
 
 async def test_live_show(bot, api, telegram, short_show, monkeypatch):
-    monkeypatch.setattr(live, "LEAD", 1.0)  # все проверки до показа успевают и на медленной машине
+    monkeypatch.setattr(live, "LEAD", 3.0)  # все проверки до показа и во время него успевают и на медленной машине
+    monkeypatch.setattr(live, "INTRO", 1.5)
     gid = await make_giveaway(bot, people=8, winners=2, live=True, prizes=["Худи", "Стикер"])
     before = await screen(api, gid)
     assert before["phase"] == "wait" and before["participants"] == 8 and before["viewers"] == 1 and before["winners"] == []
@@ -151,14 +152,13 @@ async def test_live_show(bot, api, telegram, short_show, monkeypatch):
     assert detail["winners"] == [] and detail["on_air"] and (await api("GET", "/api/home", winners[0].user_tg_id))[1]["joined"][0]["on_air"]
     assert not any(row["won"] for row in (await api("GET", "/api/home", winners[0].user_tg_id))[1]["joined"])
     assert not [text for text in telegram.sent(CHANNEL) if "Итоги" in text and "розыгрыша" in text]
-    for _ in range(150):
+    for _ in range(400):
         show = await screen(api, gid)
         if show["phase"] != "draw":
             break
         await asyncio.sleep(0.02)
     assert show["phase"] == "show" and [w["place"] for w in show["winners"]] == [1, 2] and show["winners"][0]["prize"] == "Худи"
     assert not [text for text in telegram.sent(CHANNEL) if "Итоги розыгрыша" in text]
-    await asyncio.sleep(0.5)
     await drain()
     assert "Итоги розыгрыша" in telegram.sent(CHANNEL)[-1]
     done = await screen(api, gid)

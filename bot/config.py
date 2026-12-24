@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     gift_limit: int = Field(5000, ge=15, le=10_000)
     # Каждую ночь присылать администраторам копию базы (services/backup.py).
     backup_enabled: bool = True
+    # Пароль на копию. Без него файл из чата прочитает любой, к кому он попал. Потеряете пароль — копии не открыть.
+    backup_password: SecretStr | None = None
     # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.
     support_contact: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.
@@ -81,3 +83,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()  # type: ignore[call-arg]
+
+
+def backup_password() -> str:
+    """Пустая строка — копия без пароля."""
+    return settings.backup_password.get_secret_value().strip() if settings.backup_password else ""

@@ -195,6 +195,13 @@ MORE: dict[str, dict[str, str]] = {
     "backup.shrunk": {
         "ru": "⚠️ Данных стало заметно меньше: было {was} записей, стало {now}. Прежнюю копию из чата не убираю. Если это неожиданно, напиши разработчику.",
         "en": "⚠️ There's noticeably less data: {was} records before, {now} now. I'm keeping the previous copy in the chat. If you didn't change anything, tell the developer."},
+    "backup.locked": {"ru": "🔒 Файл под паролем из BACKUP_PASSWORD.", "en": "🔒 The file is locked with BACKUP_PASSWORD."},
+    "backup.no_password": {
+        "ru": "Эта копия под паролем. Задай тот же пароль в настройке BACKUP_PASSWORD на хостинге и пришли файл ещё раз.",
+        "en": "This copy is locked. Set the same password as BACKUP_PASSWORD on the hosting and send the file again."},
+    "backup.wrong_password": {
+        "ru": "Копия не открылась: сейчас в BACKUP_PASSWORD другой пароль или файл повреждён.",
+        "en": "The copy didn't open: BACKUP_PASSWORD is different now, or the file is damaged."},
     "backup.growing": {
         "ru": "⚠️ Файл уже большой. Если он станет больше 20 МБ, Telegram не даст мне скачать его обратно, и восстановить базу через чат не получится. Напиши разработчику заранее.",
         "en": "⚠️ The file is getting big. Once it's over 20 MB, Telegram won't let me download it back, and the database can't be restored in the chat. Tell the developer in advance."},

@@ -10,7 +10,7 @@ from aiohttp import web
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.config import settings
+from bot.config import backup_password, settings
 from bot.database import crud, flags, growth
 from bot.database.engine import session_maker
 from bot.database.models import (
@@ -97,6 +97,7 @@ async def overview(request: web.Request) -> web.Response:
                 "people": await crud.sum_by_period(session, User.created_at, edges),
                 "joins": await crud.sum_by_period(session, Participant.joined_at, edges)},
             "backup": {"at": ensure_utc(last.made_at).isoformat(), "size": last.size} if (last := await backup.last_copy(session)) else None,
+            "backup_locked": bool(backup_password()),
             "year": {"open": await flags.is_on(session, flags.YEAR), "prices": [settings.price_year, settings.price_brand_year]},
             "path": {name: await growth.path(session, since, settings.admin_ids) for name, since in (("week", week), ("month", month), ("all", None))},
             "review": len(await crud.list_to_review(session)),

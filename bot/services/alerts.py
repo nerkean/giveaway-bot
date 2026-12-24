@@ -16,7 +16,7 @@ from pathlib import Path
 from aiogram import Bot
 from sqlalchemy.engine import make_url
 
-from bot.config import settings
+from bot.config import backup_password, settings
 from bot.database import crud
 from bot.database.engine import session_maker
 
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _secrets() -> list[str]:
-    values = [settings.bot_token.get_secret_value(), settings.proxy_url, settings.database_url]
+    values = [settings.bot_token.get_secret_value(), settings.proxy_url, settings.database_url, backup_password()]
     values.append(make_url(settings.database_url).password)
     return [v for v in values if v]
 
