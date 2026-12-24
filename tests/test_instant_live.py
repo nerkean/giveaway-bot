@@ -165,16 +165,22 @@ async def test_live_show(bot, api, telegram, short_show, monkeypatch):
     assert done["phase"] == "done" and done["verify"]
 
 
-async def test_restart_during_the_show(bot, telegram, short_show):
+async def test_restart_during_the_show(bot, telegram, short_show, monkeypatch):
     gid = await make_giveaway(bot, people=3, live=True)
+    started, quick = None, live.timing
+    monkeypatch.setattr(live, "timing", lambda winners: {**quick(winners), "total": 60})  # показ точно ещё идёт
     task = asyncio.create_task(gw.finish_giveaway(bot, gid))
-    await asyncio.sleep(0.15)
+    for _ in range(500):
+        async with session_maker() as session:
+            started = (await crud.get_giveaway(session, gid)).show_at
+        if started:
+            break
+        await asyncio.sleep(0.01)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
-    assert "Итоги розыгрыша" not in telegram.sent(CHANNEL)[-1]
+    assert started and "Итоги розыгрыша" not in telegram.sent(CHANNEL)[-1]
+    monkeypatch.setattr(live, "timing", quick)
     await edit(gid, stage_at=utcnow() - timedelta(minutes=5))
-    async with session_maker() as session:
-        started = (await crud.get_giveaway(session, gid)).show_at
     await gw.resume_unfinished(bot)
     await drain()
     async with session_maker() as session:

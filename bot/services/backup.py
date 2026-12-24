@@ -39,6 +39,7 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from bot.config import settings
@@ -72,10 +73,14 @@ APP, FORMAT = "klyaksa", 1
 MAIN = ("users", "channels", "giveaways", "participants")  # их числа видны в подписи к файлу
 CHUNK = 500
 SEND_LIMIT, DOWNLOAD_LIMIT = 49 * 1024 * 1024, 20 * 1024 * 1024  # больше Telegram не даёт боту отправить и скачать
+WARN_SIZE = 15 * 1024 * 1024  # пора предупредить: скоро копию будет не восстановить через чат
 NIGHT = range(4, 7)  # часы по Москве
 MOVE = timedelta(hours=24)  # на столько переносим то, что просрочено после восстановления
+RETRY = timedelta(hours=3)  # копия не ушла: следующая попытка не сразу
+DEADLOCK = "40P01"  # код PostgreSQL
 
 _lock = asyncio.Lock()
+_failed_at: datetime | None = None
 
 
 class BadCopy(Exception):
@@ -157,7 +162,21 @@ class Aftermath:
 
 async def load(path: Path) -> Aftermath:
     """Заменяет всю базу содержимым файла. Всё или ничего: при любой ошибке остаётся то, что было."""
+    for attempt in range(1, 6):
+        try:
+            return await _replace(path)
+        except DBAPIError as error:  # разминулись с чужой записью: база цела, пробуем снова
+            if getattr(error.orig, "sqlstate", None) != DEADLOCK or attempt == 5:
+                raise
+            logger.warning("Restoring met another transaction, trying again")
+            await asyncio.sleep(attempt / 2)
+    raise AssertionError("unreachable")
+
+
+async def _replace(path: Path) -> Aftermath:
     async with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":  # остальные записи ждут: чужая строка посередине сорвала бы замену
+            await conn.execute(text("LOCK TABLE " + ", ".join(f'"{table.name}"' for table in tables()) + " IN SHARE ROW EXCLUSIVE MODE"))
         for table in reversed(tables()):
             await conn.execute(delete(table))
         with zipfile.ZipFile(path) as archive:
@@ -256,6 +275,8 @@ async def send(bot: Bot, *, asked: bool = False) -> Backup:
             if shrunk:
                 logger.warning("The database has shrunk: %s rows, was %s", total, was)
                 caption += "\n\n" + t(ADMIN_LANG, "backup.shrunk", was=was, now=total)
+            if size > WARN_SIZE:
+                caption += "\n\n" + t(ADMIN_LANG, "backup.growing")
             messages = []
             for admin_id in settings.admin_ids:
                 try:
@@ -295,19 +316,23 @@ async def _tidy(bot: Bot, latest: int, now: datetime) -> None:
 
 async def nightly(bot: Bot) -> None:
     """Раз в сутки, ночью. Первую копию присылаем сразу, а если ночь пропустили — как только проснулись."""
-    if not settings.backup_enabled or not settings.admin_ids or _lock.locked():
-        return
+    global _failed_at
     now = utcnow()
+    if not settings.backup_enabled or not settings.admin_ids or _lock.locked() or (_failed_at and now - _failed_at < RETRY):
+        return
     async with session_maker() as session:
         last = await last_copy(session)
     if last is not None:
         age = now - ensure_utc(last.made_at)
         if age < timedelta(hours=20) or (age < timedelta(hours=30) and now.astimezone(zone(DEFAULT_TZ)).hour not in NIGHT):
             return
+    _failed_at = now
     try:
         await send(bot)
     except BadCopy as error:
-        logger.warning("No database copy today: %s", error)
+        logger.warning("No database copy this time: %s", error)
+    else:
+        _failed_at = None
 
 
 # ---------------------------------------------------------------- восстановление

@@ -1,4 +1,5 @@
 """Копия базы: в файле есть всё, восстановление ничего не портит и не объявляет, не дарит и не платит второй раз."""
+import asyncio
 import datetime as dt
 import json
 import zipfile
@@ -19,7 +20,7 @@ from aiogram.types import (
     User,
 )
 from conftest import CHANNEL, OWNER, dispatcher, drain, edit, make_giveaway
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from bot.database import crud, flags
 from bot.database import gifts as gift_db
@@ -44,8 +45,8 @@ BEAR = {"id": "bear", "stars": 15, "emoji": "🧸"}
 
 
 @pytest.fixture(autouse=True)
-def fresh_sync(monkeypatch):
-    monkeypatch.setattr(billing, "_offset", 0)
+def no_failures(monkeypatch):
+    monkeypatch.setattr(backup, "_failed_at", None)
 
 
 @pytest.fixture
@@ -116,6 +117,29 @@ async def test_all_or_nothing(bot, copy, tmp_path):
     with pytest.raises(Exception, match="(?i)unique|duplicate"):
         await backup.load(broken)
     assert await everything() == before
+
+
+async def test_people_join_meanwhile(bot, copy):
+    """Базу меняют на ходу: чужие записи ждут и не срывают восстановление, а номера не путаются."""
+    gid = await make_giveaway(bot, people=50)
+    await backup.dump(copy)
+
+    async def join(user):
+        await asyncio.sleep(user % 7 / 200)
+        async with session_maker() as session:
+            if user % 2:  # встречный порядок таблиц: сначала дочерняя, потом родительская
+                session.add(Participant(giveaway_id=gid, user_tg_id=user))
+                await session.flush()
+                await session.execute(update(Giveaway).where(Giveaway.id == gid).values(text="Правка"))
+                return await session.commit()
+            return await crud.add_participant(session, gid, user, f"u{user}")
+
+    results = await asyncio.gather(backup.load(copy), *(join(user) for user in range(100, 130)), return_exceptions=True)
+    assert not isinstance(results[0], BaseException), results[0]
+    async with session_maker() as session:
+        people = list(await session.scalars(select(Participant.user_tg_id).where(Participant.giveaway_id == gid)))
+        assert set(range(1, 51)) <= set(people) and len(people) == len(set(people))
+        assert await crud.add_participant(session, gid, 200, "last")
 
 
 async def test_older_and_foreign_files(bot, copy, tmp_path):
@@ -397,9 +421,34 @@ async def test_nobody_to_send(bot, telegram, monkeypatch):
     monkeypatch.setattr(backup.settings, "backup_enabled", False)
     await backup.nightly(bot)
     assert copies(telegram) == []
+    monkeypatch.setattr(backup, "WARN_SIZE", 10)
+    await backup.send(bot)
+    assert "больше 20 МБ" in copies(telegram)[-1].caption
     monkeypatch.setattr(backup, "SEND_LIMIT", 10)
     with pytest.raises(backup.BadCopy, match="too_big"):
         await backup.send(bot)
+
+
+async def test_failed_copy_waits(bot, telegram, monkeypatch):
+    """Копия не ушла: бот не готовит её заново каждые десять минут, но и не забывает."""
+    made = []
+    real = backup.dump
+
+    async def dump(path):
+        made.append(path)
+        return await real(path)
+
+    monkeypatch.setattr(backup, "dump", dump)
+    telegram.blocked.add(ADMIN)
+    start = utcnow()
+    for minutes in (0, 10, 20, 170):
+        monkeypatch.setattr(backup, "utcnow", lambda minutes=minutes: start + timedelta(minutes=minutes))
+        await backup.nightly(bot)
+    assert len(made) == 1
+    telegram.blocked.clear()
+    monkeypatch.setattr(backup, "utcnow", lambda: start + timedelta(hours=3, minutes=5))
+    await backup.nightly(bot)
+    assert len(made) == 2 and len(copies(telegram)) == 1
 
 
 async def test_from_the_panel(bot, api, telegram):

@@ -7,7 +7,10 @@ window.KlyaksaGold = (x) => {
   const G = RU ? {
     name: "Золотые чернила",
     side: ["Обычный", "Золотой"], d_channel: "Котики и Ко", d_text: "Разыгрываем худи с Кляксой!", d_cond: ["Подписка на 2 канала", "Подписка на 6 каналов"], d_friends: "Позови друга и получи ещё один билет", d_sign: "Розыгрыш создан через @klyaksaa_app", d_btn: ["Участвовать (128)", "Хочу худи! (128)"], d_remind: "Скоро итоги! Осталось 1 ч",
-    choose: "Сколько залить", get: { post: ["Не пригодится — верну звёзды"], sub: ["Повторы, советник и общая картина", "Продлевается сам, отключить можно в любой день"], brand: ["Всё из золотого месяца", "Цвет и логотип на страницах, в эфире и на картинке с итогами"] }, post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Все розыгрыши золотые", best: (n) => `по цене ${n} постов`,
+    choose: "Сколько залить", term: ["Месяц", "Год"], year: "Весь год", year_t: "Все розыгрыши золотые", inkyear_t: "Год в цвете канала", free_months: (n) => `${n} ${x.plural(n, "месяц", "месяца", "месяцев")} в подарок`,
+    buy_year: (n) => `Золотой год · ${n} ⭐`, buy_inkyear: (n) => `Свои чернила на год · ${n} ⭐`, to_year: "Перейти на год", more_year: "Взять ещё год", to_year_t: (y, m) => `${y} ⭐ один раз вместо ${m} ⭐ каждый месяц`,
+    year_ask: (n, day, stop) => `Год начнётся ${day ? `после того, что уже оплачено, ${day}` : "сразу"}, и сам не продлится.${stop ? " Продление месяца я отключу." : ""} Оплатить ${n} ⭐?`, year_q: ["Чем год отличается от месяца?", "Год оплачивается один раз и сам не продлевается, за две недели до конца я напомню. Если месяц уже оплачен, год начнётся после него. Передумаешь в первые 14 дней — напиши через «Что-то не так?», и вернём всю сумму."],
+    gf: { kick: "Золотой розыгрыш", title: "Тебе подарок!", ticket: "Золотой пост", instead: (n) => `0 ⭐ вместо ${n}`, what: ["Конкурс, викторина и мгновенные призы", "Билеты за друзей, расписание и своя кнопка", "Анализ: кто пришёл и кто остался"], take: "Забрать подарок", note: "Платить ничего не нужно, и продлеваться нечему. Подарок сработает, когда опубликуешь розыгрыш.", mine: "Он твой!", mine_t: "Осталось провести розыгрыш", used: (n) => `Этот подарок уже использован. Надеюсь, было здорово! Ещё один золотой пост стоит ${n} ⭐.`, busy: "Подарок уже есть", busy_t: "Сначала проведи с ним розыгрыш, а потом возвращайся по этой ссылке.", over: "Всё разобрали", over_t: "Подарки по этой ссылке закончились. Зато обычный розыгрыш всегда бесплатный, а вот что умеет золотой.", lost: "Не нашла", chan: "Подключить канал", make: "Создать розыгрыш", home: "Посмотреть, что я умею", preview: "Так страницу увидит тот, кому ты отправишь ссылку. Тебе подарок не начисляется, и в счёт ты не идёшь.", steps: [["Подключи канал", "Одно касание, права выдаст Telegram"], ["Напиши, что разыгрываешь", "Пост сразу будет золотым"], ["Смотри, как приходят люди", "Победителя выберу честно"]] }, get: { year: ["Повторы, советник и общая картина", "Платишь один раз, само не продлится", "Передумаешь в первые 14 дней — верну всё"], inkyear: ["Всё из золотого года", "Цвет и логотип на страницах, в эфире и на картинке с итогами", "Платишь один раз, само не продлится"], post: ["Не пригодится — верну звёзды"], sub: ["Повторы, советник и общая картина", "Продлевается сам, отключить можно в любой день"], brand: ["Всё из золотого месяца", "Цвет и логотип на страницах, в эфире и на картинке с итогами"] }, post: "Один пост", post_t: "Для одного розыгрыша", sub: "Весь месяц", sub_t: "Все розыгрыши золотые", best: (n) => `по цене ${n} постов`,
     brand: "Свои чернила", brand_t: "Месяц в цвете канала", month: "в месяц",
     buy_post: (n) => `Золотой пост · ${n} ⭐`, buy_sub: (n) => `Золотой месяц · ${n} ⭐`, buy_brand: (n) => `Свои чернила · ${n} ⭐`, on_brand: "Твои чернила льются", brand_open: "Цвет и логотип", brand_open_t: "Поменять оформление", up: "Добавь свой цвет", up_t: (n) => `«Свои чернила» за ${n} ⭐ в месяц, золотой месяц внутри`,
     inside: "Что внутри", topics: { play: ["Игра", "Скучно не будет"], people: ["Люди", "Людей всё больше"], self: ["Сама", "Всё сделаю сама"], style: ["Стиль", "Выглядит как твоё"], data: ["Цифры", "Видно, что сработало"] },
@@ -22,7 +25,7 @@ window.KlyaksaGold = (x) => {
     free: "Эфир, «Угадай число», вопрос на входе, защита и проверка честности бесплатны всегда.",
     on: "Чернила льются", until: (d) => `до ${d}`, renews: "Продлятся сами", norenew: "Продление отключено", off: "Отключить продление", back_on: "Включить продление", off_ask: "Отключить продление? Оплаченные дни останутся.",
     have: (n) => n > 1 ? `Золотых постов: ${n}` : "Золотой пост готов", have_t: "Он сработает, когда опубликуешь розыгрыш", make: "Создать золотой розыгрыш", stats_open: "Общая статистика", stats_t: "Все твои розыгрыши вместе",
-    history: "Покупки", kind: { post: "Золотой пост", sub: "Золотой месяц", brand: "Свои чернила", gifts: "Подарки победителям" }, present: "подарок", status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, refund: "Вернуть", refund_ask: "Вернуть звёзды за неиспользованный золотой пост?", refund_gifts: "Вернуть звёзды за подарки? Розыгрыш с ними ещё не вышел.", refunded: "Звёзды возвращены", terms: "Условия и возврат", yours: "Золото твоё!",
+    history: "Покупки", kind: { post: "Золотой пост", sub: "Золотой месяц", brand: "Свои чернила", year: "Золотой год", inkyear: "Свои чернила на год", gifts: "Подарки победителям" }, present: "подарок", status: { paid: "ждёт", held: "проверяю", used: "использован", refunded: "возвращён" }, refund: "Вернуть", refund_ask: "Вернуть звёзды за неиспользованный золотой пост?", refund_gifts: "Вернуть звёзды за подарки? Розыгрыш с ними ещё не вышел.", refunded: "Звёзды возвращены", terms: "Условия и возврат", yours: "Золото твоё!",
     t_locked: "Открой золотой анализ", t_locked_t: "Кто пришёл, кто остался и что сделать лучше в следующий раз.", open: (n) => `Открыть за ${n} ⭐`, open_have: "Открыть золотым постом", open_sub: "Открыть анализ",
     sum: "Главное", few: "Пока мало данных для выводов. Загляни, когда наберётся хотя бы десяток участников.",
     s_stay_hi: (p) => `${p}% новых подписчиков остались. Приз привёл твоих людей.`, s_stay_lo: (p) => `Осталось ${p}% новых подписчиков. Попробуй приз, который интересен только твоей аудитории.`, s_time: (d, h) => `Больше всего вступлений: ${d}, ${h}. Публикуй следующий розыгрыш незадолго до этого времени.`, s_drop: (p) => `${p}% открыли розыгрыш, но не выполнили условия. Возможно, каналов многовато.`, s_first: (p) => `${p}% участников пришли в первые сутки. Срок можно смело делать короче.`, s_friends: (p) => `${p}% участников привели друзья.`, s_more: (p) => `Участников на ${p}% больше, чем обычно. Запомни, что сработало.`, s_less: (p) => `Участников на ${p}% меньше, чем обычно.`,
@@ -36,7 +39,10 @@ window.KlyaksaGold = (x) => {
   } : {
     name: "Golden Ink",
     side: ["Regular", "Golden"], d_channel: "Cats & Co", d_text: "Win a Klyaksa hoodie!", d_cond: ["Subscribe to 2 channels", "Subscribe to 6 channels"], d_friends: "Invite a friend and get one more ticket", d_sign: "Giveaway made with @klyaksaa_app", d_btn: ["Join (128)", "I want it! (128)"], d_remind: "Results are coming! 1 h left",
-    choose: "How much to pour", get: { post: ["Not used? I'll return the stars"], sub: ["Repeats, the advisor and the big picture", "Renews by itself, turn it off any day"], brand: ["Everything from the golden month", "Your colour and logo on the pages, in the live show and on the results picture"] }, post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden", best: (n) => `price of ${n} posts`,
+    choose: "How much to pour", term: ["Month", "Year"], year: "A whole year", year_t: "Every giveaway is golden", inkyear_t: "A year in your colour", free_months: (n) => `${n} month${n === 1 ? "" : "s"} free`,
+    buy_year: (n) => `Golden year · ${n} ⭐`, buy_inkyear: (n) => `Your own ink for a year · ${n} ⭐`, to_year: "Switch to a year", more_year: "Take another year", to_year_t: (y, m) => `${y} ⭐ once instead of ${m} ⭐ every month`,
+    year_ask: (n, day, stop) => `The year starts ${day ? `after what you've already paid for, on ${day}` : "right away"} and doesn't renew by itself.${stop ? " I'll turn off the monthly renewal." : ""} Pay ${n} ⭐?`, year_q: ["How is a year different from a month?", "You pay for a year once and it doesn't renew by itself; I'll remind you two weeks before the end. If a month is already paid for, the year starts after it. Changed your mind within the first 14 days? Write to us through “Something wrong?” and you'll get everything back."],
+    gf: { kick: "A golden giveaway", title: "A gift for you!", ticket: "Golden post", instead: (n) => `0 ⭐ instead of ${n}`, what: ["Contest, quiz and instant prizes", "Friend tickets, a schedule and your own button", "Analysis: who came and who stayed"], take: "Claim the present", note: "Nothing to pay and nothing to renew. The present works when you publish a giveaway.", mine: "It's yours!", mine_t: "Now run a giveaway", used: (n) => `This present has been used. I hope it went well! Another golden post is ${n} ⭐.`, busy: "You already have one", busy_t: "Run a giveaway with it first, then come back with this link.", over: "All gone", over_t: "The presents behind this link have run out. A regular giveaway is always free though, and here's what a golden one can do.", lost: "Not found", chan: "Connect a channel", make: "Create a giveaway", home: "See what I can do", preview: "This is what the person you send the link to will see. You don't get the present and you don't count.", steps: [["Connect a channel", "One tap, Telegram grants the rights"], ["Write what you're giving away", "The post will be golden right away"], ["Watch people come", "I'll pick the winner fairly"]] }, get: { year: ["Repeats, the advisor and the big picture", "You pay once, it doesn't renew by itself", "Changed your mind within 14 days? Full refund"], inkyear: ["Everything from the golden year", "Your colour and logo on the pages, in the live show and on the results picture", "You pay once, it doesn't renew by itself"], post: ["Not used? I'll return the stars"], sub: ["Repeats, the advisor and the big picture", "Renews by itself, turn it off any day"], brand: ["Everything from the golden month", "Your colour and logo on the pages, in the live show and on the results picture"] }, post: "One post", post_t: "For a single giveaway", sub: "A whole month", sub_t: "Every giveaway is golden", best: (n) => `price of ${n} posts`,
     brand: "Your own ink", brand_t: "A month in your colour", month: "a month",
     buy_post: (n) => `Golden post · ${n} ⭐`, buy_sub: (n) => `Golden month · ${n} ⭐`, buy_brand: (n) => `Your own ink · ${n} ⭐`, on_brand: "Your ink is flowing", brand_open: "Colour and logo", brand_open_t: "Change the look", up: "Add your colour", up_t: (n) => `Your own ink for ${n} ⭐ a month, golden month included`,
     inside: "What's inside", topics: { play: ["Play", "Never boring"], people: ["Reach", "More people come"], self: ["Auto", "I'll do it myself"], style: ["Style", "It looks like yours"], data: ["Insight", "You see what worked"] },
@@ -51,7 +57,7 @@ window.KlyaksaGold = (x) => {
     free: "The live show, “Guess the number”, a question to join, protection and the fairness check are always free.", a_days: ["Fri", "18:00"],
     on: "The ink is flowing", until: (d) => `until ${d}`, renews: "Renews by itself", norenew: "Renewal is off", off: "Turn renewal off", back_on: "Turn renewal on", off_ask: "Turn renewal off? You keep the days you paid for.",
     have: (n) => n > 1 ? `Golden posts: ${n}` : "Your golden post is ready", have_t: "It applies when you publish a giveaway", make: "Create a golden giveaway", stats_open: "Overall statistics", stats_t: "All your giveaways together",
-    history: "Purchases", kind: { post: "Golden post", sub: "Golden month", brand: "Your own ink", gifts: "Gifts for winners" }, present: "present", status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, refund: "Refund", refund_ask: "Get the stars back for the unused golden post?", refund_gifts: "Get the stars back for the gifts? The giveaway with them isn't out yet.", refunded: "Stars refunded", terms: "Terms and refunds", yours: "The gold is yours!",
+    history: "Purchases", kind: { post: "Golden post", sub: "Golden month", brand: "Your own ink", year: "Golden year", inkyear: "Your own ink for a year", gifts: "Gifts for winners" }, present: "present", status: { paid: "waiting", held: "checking", used: "used", refunded: "refunded" }, refund: "Refund", refund_ask: "Get the stars back for the unused golden post?", refund_gifts: "Get the stars back for the gifts? The giveaway with them isn't out yet.", refunded: "Stars refunded", terms: "Terms and refunds", yours: "The gold is yours!",
     t_locked: "Unlock the golden analysis", t_locked_t: "Who came, who stayed and what to do better next time.", open: (n) => `Unlock for ${n} ⭐`, open_have: "Unlock with my golden post", open_sub: "Open the analysis",
     sum: "In short", few: "Not enough data for conclusions yet. Come back when there are at least ten participants.",
     s_stay_hi: (p) => `${p}% of new subscribers stayed. The prize brought your kind of people.`, s_stay_lo: (p) => `${p}% of new subscribers stayed. Try a prize that only your audience wants.`, s_time: (d, h) => `Most people joined on ${d}, ${h}. Post the next giveaway shortly before that.`, s_drop: (p) => `${p}% opened the giveaway but didn't meet the conditions. Maybe there are too many channels.`, s_first: (p) => `${p}% of participants came on the first day. You can safely make it shorter.`, s_friends: (p) => `${p}% of participants were brought by friends.`, s_more: (p) => `${p}% more participants than usual. Remember what worked.`, s_less: (p) => `${p}% fewer participants than usual.`,
@@ -69,7 +75,7 @@ window.KlyaksaGold = (x) => {
     <linearGradient id="kl-gold" gradientUnits="userSpaceOnUse" x1="40" y1="10" x2="180" y2="205"><stop offset="0" stop-color="#FFF1BF"/><stop offset=".3" stop-color="#E9BC55"/><stop offset=".62" stop-color="#B57C1F"/><stop offset=".82" stop-color="#F3CF77"/><stop offset="1" stop-color="#9A6414"/></linearGradient>
     <linearGradient id="kl-gold-box" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#A9721B"/><stop offset=".25" stop-color="#E5B650"/><stop offset=".45" stop-color="#FFF0B8"/><stop offset=".62" stop-color="#DDA942"/><stop offset="1" stop-color="#9A6414"/></linearGradient></defs></svg>`);
 
-  const day = (iso) => new Date(iso).toLocaleDateString(loc, { day: "numeric", month: "long" });
+  const day = (iso) => { const d = new Date(iso); return d.toLocaleDateString(loc, { day: "numeric", month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
   const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
   const num = (n) => Number(n).toLocaleString(loc, { maximumFractionDigits: n < 10 ? 1 : 0 });
   const weekday = (i, style = "short") => new Date(2024, 0, 1 + i).toLocaleDateString(loc, { weekday: style }); // 1 января 2024 — понедельник
@@ -142,11 +148,13 @@ window.KlyaksaGold = (x) => {
   }
 
   // ================================================================ страница покупки
+  function goldroom() {
+    const { tg } = x, bars = (color) => { try { tg.setHeaderColor(color); tg.setBackgroundColor(color); if (tg.setBottomBarColor) tg.setBottomBarColor(color); } catch (e) {} };
+    document.body.classList.add("goldroom"); bars("#0D0A05");
+    x.onLeave(() => { document.body.classList.remove("goldroom"); bars(x.BG); });
+  }
   async function pageGold() {
-    const { tg } = x;
-    document.body.classList.add("goldroom");
-    try { tg.setHeaderColor("#0D0A05"); tg.setBackgroundColor("#0D0A05"); if (tg.setBottomBarColor) tg.setBottomBarColor("#0D0A05"); } catch (e) {}
-    x.onLeave(() => { document.body.classList.remove("goldroom"); try { tg.setHeaderColor(x.BG); tg.setBackgroundColor(x.BG); if (tg.setBottomBarColor) tg.setBottomBarColor(x.BG); } catch (e) {} });
+    goldroom();
     const page = x.mount(`<div class="pour" aria-hidden="true"><i></i>${decor("drips")}</div>
       <header class="scene gold-head"><div class="scene-txt"><h1 class="gilt-text">${esc(G.name)}</h1></div><div id="cat"></div></header>
       <div class="demo" id="demo"><div class="demo-switch" role="tablist">${G.side.map((s, i) => `<button type="button" role="tab" data-side="${i}">${esc(s)}</button>`).join("")}</div>
@@ -167,7 +175,7 @@ window.KlyaksaGold = (x) => {
     const reveal = setTimeout(() => side(true), 1500); x.onLeave(() => clearTimeout(reveal));
     page.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => { clearTimeout(reveal); x.haptic("select"); side(b.dataset.side === "1"); }));
 
-    let choice = "post", busy = false;
+    let choice = "post", busy = false, yearly = false; // yearly — показываем цены за год
     const act = async (work) => {
       if (busy) return;
       busy = true; x.mainProgress(true);
@@ -175,39 +183,56 @@ window.KlyaksaGold = (x) => {
       busy = false; x.mainProgress(false);
       if (page.isConnected) await load().catch(() => {});
     };
-    async function load() {
-      const d = await x.api("GET", "/api/premium");
-      if (!page.isConnected) return;
+    async function load() { const d = await x.api("GET", "/api/premium"); if (page.isConnected) paint(d); }
+    function paint(d) {
+      if (yearly && !d.years.length) { yearly = false; choice = "post"; }
       const posts = d.prices.sub / d.prices.post, deal = Number.isInteger(posts) && posts > 1 ? G.best(posts) : ""; // только если это точная правда
+      const MONTH = { year: "sub", inkyear: "brand" }, full = (kind) => (MONTH[kind] ? d.prices[MONTH[kind]] * 12 : 0); // сколько вышло бы помесячно
+      const present = (kind) => { const months = 12 - d.prices[kind] / d.prices[MONTH[kind]]; return Number.isInteger(months) && months > 0 ? G.free_months(months) : ""; }; // тоже только точная правда
       const plan = (kind, name, text, badge = "") => `<button type="button" class="pour-row ${choice === kind ? "on" : ""}" role="radio" aria-checked="${choice === kind}" data-plan="${kind}">
-          <i class="pr-mark"></i><span class="pr-name"><b>${esc(name)}</b><small>${esc(text)}</small></span><span class="pr-cost">${d.prices[kind]} <small>⭐</small></span>
+          <i class="pr-mark"></i><span class="pr-name"><b>${esc(name)}</b><small>${esc(text)}</small></span><span class="pr-cost">${full(kind) > d.prices[kind] ? `<s>${full(kind)}</s>` : ""}${d.prices[kind]} <small>⭐</small></span>
           <span class="pr-more"><span>${badge ? `<i class="tag">${esc(badge)}</i>` : ""}${G.get[kind].map((t) => `<em>${ICON.check}${esc(t)}</em>`).join("")}</span></span></button>`;
       const own = d.brand.active, paid = own ? d.brand : d; // «Свои чернила» включают золотой месяц, поэтому показываем их
+      const next = d.active ? [own ? "inkyear" : "year"].find((kind) => d.years.includes(kind)) : null; // год поверх того, что есть
       const link = (href, icon, name, text) => `<a class="proof" href="${href}">${icon}<span><b>${esc(name)}</b><small>${esc(text)}</small></span>${ICON.next}</a>`;
       const status = d.active ? `<div class="gold-on gilt"><div><b>${esc(own ? G.on_brand : G.on)}</b><span>${paid.until ? esc(G.until(day(paid.until))) : ""}${paid.manageable ? ` · ${esc(paid.renewing ? G.renews : G.norenew)}` : ""}</span></div></div>
+          ${next ? `<button type="button" class="proof gold-year" id="toYear">${ICON.clock}<span><b>${esc(paid.yearly ? G.more_year : G.to_year)}</b><small>${esc(G.to_year_t(d.prices[next], d.prices[MONTH[next]]))}</small></span>${ICON.next}</button>` : ""}
           ${own ? link("#/brand", ICON.drop, G.brand_open, G.brand_open_t) : link("#/brand", ICON.drop, G.up, G.up_t(d.prices.brand))}${link("#/stats", ICON.star, G.stats_open, G.stats_t)}`
         : `${d.credits ? `<div class="gold-on gilt"><div><b>${esc(G.have(d.credits))}</b><span>${esc(G.have_t)}</span></div></div>` : ""}
-          ${x.heading(G.choose)}<div class="pour-list" role="radiogroup">${plan("post", G.post, G.post_t)}${plan("sub", G.sub, G.sub_t, deal)}${plan("brand", G.brand, G.brand_t)}</div>`;
+          <div id="prices"></div>`;
+      const prices = () => `${x.heading(G.choose, d.years.length ? `<div class="term" role="radiogroup">${G.term.map((t, i) => `<button type="button" role="radio" data-term="${i}" aria-checked="${!!i === yearly}">${esc(t)}</button>`).join("")}</div>` : "")}<div class="pour-list" role="radiogroup">${plan("post", G.post, G.post_t)}${yearly ? plan("year", G.year, G.year_t, present("year")) + plan("inkyear", G.brand, G.inkyear_t, present("inkyear")) : plan("sub", G.sub, G.sub_t, deal) + plan("brand", G.brand, G.brand_t)}</div>`;
       const window_ = `${x.heading(G.inside)}<div id="inside"></div>`;
       demo.hidden = d.active; // кто уже купил, тому показывать «было — стало» незачем
       $("#body", page).innerHTML = `${d.active ? status + window_ : window_ + status}
         <p class="gold-free">${ICON.shield}<span>${esc(G.free)}</span></p>
-        <div class="faq">${G.faq.map(([q, a]) => `<details><summary>${esc(q)}${ICON.plus}</summary><p>${esc(a)}</p></details>`).join("")}</div>
+        <div class="faq">${[...(d.years.length || paid.yearly ? [G.year_q] : []), ...G.faq].map(([q, a]) => `<details><summary>${esc(q)}${ICON.plus}</summary><p>${esc(a)}</p></details>`).join("")}</div>
         ${d.payments.length ? `${x.heading(G.history)}<div class="card">${d.payments.map((p) => `<div class="row"><div class="title">${esc(G.kind[p.kind])}<small>${esc(x.fmtShort(new Date(p.date)))} · ${p.stars ? `${p.stars} ⭐` : esc(G.present)}</small></div>
           ${["post", "gifts"].includes(p.kind) && p.status === "paid" && p.stars ? `<button type="button" class="btn sm ghost" data-refund="${p.id}" data-kind="${p.kind}">${esc(G.refund)}</button>` : ["post", "gifts"].includes(p.kind) || p.status === "refunded" ? `<span class="meta">${esc(G.status[p.status])}</span>` : ""}</div>`).join("")}</div>` : ""}
         ${paid.manageable ? `<button type="button" class="btn ghost block renew" id="renew">${esc(paid.renewing ? G.off : G.back_on)}</button>` : ""}
         <p class="hint center"><a href="terms.html" target="_blank" rel="noopener">${esc(G.terms)}</a></p>${x.CARE.line()}`;
       inside($("#inside", page));
       const purchase = () => act(async () => { if (await x.buy(choice)) celebrate(); });
+      const toYear = $("#toYear", page);
+      if (toYear) toYear.addEventListener("click", async () => {
+        x.haptic(); if (await x.confirmBox(G.year_ask(d.prices[next], paid.until ? day(paid.until) : "", paid.renewing))) act(async () => { if (await x.buy(next)) celebrate(); });
+      });
       const button = () => {
         if (d.active || (d.credits && choice === "post")) x.setMain(G.make, () => x.navigate("#/new"), true);
         else x.setMain(G[`buy_${choice}`](d.prices[choice]), purchase, true);
       };
-      button();
-      page.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
-        choice = b.dataset.plan; x.haptic("select"); button();
-        page.querySelectorAll("[data-plan]").forEach((o) => { const on = o === b; o.classList.toggle("on", on); o.setAttribute("aria-checked", on); });
-      }));
+      function drawPrices() {
+        const box = $("#prices", page); if (!box) return;
+        box.innerHTML = prices();
+        box.querySelectorAll("[data-term]").forEach((b) => b.addEventListener("click", () => {
+          if ((b.dataset.term === "1") === yearly) return;
+          yearly = !yearly; choice = { sub: "year", brand: "inkyear", year: "sub", inkyear: "brand" }[choice] || choice; x.haptic("select"); drawPrices(); button();
+        }));
+        box.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => {
+          choice = b.dataset.plan; x.haptic("select"); button();
+          box.querySelectorAll("[data-plan]").forEach((o) => { const on = o === b; o.classList.toggle("on", on); o.setAttribute("aria-checked", on); });
+        }));
+      }
+      drawPrices(); button();
       page.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", async () => {
         if (await x.confirmBox(b.dataset.kind === "gifts" ? G.refund_gifts : G.refund_ask)) act(async () => { await x.api("POST", `/api/premium/refund/${b.dataset.refund}`); x.API.me = await x.api("GET", "/api/me"); x.haptic("success"); x.toast(G.refunded); });
       }));
@@ -218,6 +243,39 @@ window.KlyaksaGold = (x) => {
       });
     }
     await load().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); });
+  }
+
+  // ================================================================ подарочная ссылка
+  async function pagePresent(code) {
+    goldroom();
+    const F = G.gf, url = `/api/presents/${code}`;
+    const page = x.mount(`<div class="pour" aria-hidden="true"><i></i>${decor("drips")}</div>
+      <header class="scene gold-head present-head"><div class="scene-txt"><div class="scene-kick">${esc(F.kick)}</div><h1 class="gilt-text" id="presentTitle">${esc(F.title)}</h1></div><div id="cat"></div></header>
+      <div id="body"><div class="skel" style="height:190px"></div></div><button type="button" class="btn block" id="fallbackMain" hidden></button>`);
+    const cat = x.klyaksa(); cat.classList.add("gold"); $("#cat", page).appendChild(cat); cat.setMood("wave");
+    let busy = false, d = null;
+    const go = () => (d.channels ? x.setMain(F.make, () => x.navigate("#/new"), true) : x.setMain(F.chan, () => x.navigate("#/channels"), true));
+    function draw(fresh) {
+      const ready = d.state === "ready", mine = d.state === "mine" && !d.used, title = ready ? F.title : mine ? F.mine : d.state === "mine" ? F.ticket : F[d.state];
+      $("#presentTitle", page).textContent = title; cat.setMood(ready || mine ? "win" : d.state === "over" ? "sad" : "hero");
+      const ticket = `<div class="present ${mine ? "taken" : ""} ${fresh ? "fresh" : ""}"><div class="present-main">${decor("splat2")}<b>${esc(F.ticket)}</b><span>${esc(mine ? F.mine_t : F.instead(x.API.me.prices.post))}</span></div><div class="present-stub">${decor("paw")}</div></div>`;
+      $("#body", page).innerHTML = `${d.preview ? `<p class="present-note">${ICON.hide}<span>${esc(F.preview)}</span></p>` : ""}${ready || mine ? ticket : `<p class="present-say">${esc(d.state === "mine" ? F.used(x.API.me.prices.post) : F[`${d.state}_t`])}</p>${x.heading(G.inside)}<div id="inside"></div>`}
+        ${ready ? `<ul class="lock-list present-list">${F.what.map((t) => `<li>${ICON.check}${esc(t)}</li>`).join("")}</ul><p class="hint center">${esc(F.note)}</p>` : ""}
+        ${mine ? `<ol class="way present-way">${F.steps.slice(d.channels ? 1 : 0).map(([a, b]) => `<li><b>${esc(a)}</b><small>${esc(b)}</small></li>`).join("")}</ol>` : ""}`;
+      if (!ready && !mine) inside($("#inside", page));
+      if (ready) x.setMain(F.take, take, true); else if (d.state === "over") x.setMain(F.home, () => x.navigate("#/"), true); else go();
+    }
+    async function take() {
+      if (busy) return;
+      busy = true; x.mainProgress(true);
+      try {
+        const res = await x.api("POST", url); d = res;
+        if (d.state === "mine") { draw(true); celebrate(); if (!d.preview) x.API.me = await x.api("GET", "/api/me").catch(() => x.API.me); } else { x.haptic("warning"); draw(); }
+      } catch (e) { x.haptic("error"); x.failBox(e); }
+      busy = false; x.mainProgress(false);
+    }
+    try { d = await x.api("GET", url); if (page.isConnected) draw(); }
+    catch (e) { cat.setMood("sad"); $("#presentTitle", page).textContent = F.lost; $("#body", page).innerHTML = `<p class="present-say">${esc(x.explain(e))}</p>${x.heading(G.inside)}<div id="inside"></div>`; inside($("#inside", page)); x.setMain(F.home, () => x.navigate("#/"), true); }
   }
 
   // ================================================================ анализ
@@ -328,5 +386,5 @@ window.KlyaksaGold = (x) => {
       <b>${esc(G.fr_title(have, max))}</b><p>${esc(have >= max ? G.fr_full : G.fr_text)}</p><button type="button" class="btn block gilt" id="invite">${esc(G.fr_share)}</button></div>`;
   }
 
-  return { G, pageGold, pageStats, insight, lockedInsight, friendsHtml };
+  return { G, pageGold, pagePresent, pageStats, insight, lockedInsight, friendsHtml };
 };

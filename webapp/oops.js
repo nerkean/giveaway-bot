@@ -40,11 +40,11 @@ window.KlyaksaCare = (x) => {
   const C = RU ? {
     title: "Что-то не так?", hint: "Напиши, что случилось или чего не хватает. Я передам тому, кто меня создал, а ответ принесу в чат.", ph: "Например: нажимаю «Опубликовать», а ничего не происходит",
     photo: "Добавить скриншот", photo_t: "По нему сразу всё видно", photo_on: "Скриншот добавлен", send: "Отправить", with: "Приложу", screen: (name) => `экран «${name}»`, error: "последнюю ошибку", sent: "Передала. Спасибо!", direct: "Или напиши напрямую:",
-    screens: { home: "Главная", new: "Создание", g: "Розыгрыш", j: "Участие", list: "Розыгрыши", channels: "Каналы", me: "Профиль", gold: "Золотые чернила", stats: "Общая статистика", brand: "Свои чернила", advice: "Советник", invite: "Приглашения", c: "Партнёр", w: "Голосование", live: "Прямой эфир", afisha: "Афиша", admin: "Панель", start: "Запуск" },
+    screens: { home: "Главная", new: "Создание", g: "Розыгрыш", j: "Участие", list: "Розыгрыши", channels: "Каналы", me: "Профиль", gold: "Золотые чернила", gift: "Подарок", stats: "Общая статистика", brand: "Свои чернила", advice: "Советник", invite: "Приглашения", c: "Партнёр", w: "Голосование", live: "Прямой эфир", afisha: "Афиша", admin: "Панель", start: "Запуск" },
   } : {
     title: "Something wrong?", hint: "Tell me what happened or what's missing. I'll pass it to the person who made me and bring the answer to the chat.", ph: "For example: I tap “Publish” and nothing happens",
     photo: "Add a screenshot", photo_t: "It explains everything at once", photo_on: "Screenshot added", send: "Send", with: "I'll attach", screen: (name) => `the “${name}” screen`, error: "the last error", sent: "Passed it on. Thank you!", direct: "Or write directly:",
-    screens: { home: "Home", new: "New giveaway", g: "Giveaway", j: "Joining", list: "Giveaways", channels: "Channels", me: "Profile", gold: "Golden Ink", stats: "Overall statistics", brand: "Your own ink", advice: "Advisor", invite: "Invitations", c: "Partner", w: "Voting", live: "Live show", afisha: "Directory", admin: "Panel", start: "Launch" },
+    screens: { home: "Home", new: "New giveaway", g: "Giveaway", j: "Joining", list: "Giveaways", channels: "Channels", me: "Profile", gold: "Golden Ink", gift: "Present", stats: "Overall statistics", brand: "Your own ink", advice: "Advisor", invite: "Invitations", c: "Partner", w: "Voting", live: "Live show", afisha: "Directory", admin: "Panel", start: "Launch" },
   };
   const name = (key) => C.screens[key] || key;
   let kept = ""; // закрыли форму случайно — написанное не пропадёт

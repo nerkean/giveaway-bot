@@ -648,6 +648,7 @@
     if (path === "channels") return pageChannels();
     if (path === "me") return pageProfile();
     if (path === "gold" || path === "premium") return GOLD.pageGold();
+    if (path.startsWith("gift/")) return GOLD.pagePresent(path.slice(5));
     if (path === "stats") return GOLD.pageStats();
     if (path === "afisha") return AFISHA.page();
     if (path === "brand") return STUDIO.pageBrand();
@@ -861,10 +862,13 @@
     }
     alertBox(L.pm_wait); return false;
   }
-  async function buy(kind) { // post | sub | brand
+  async function buy(kind) { // post | sub | brand | year | inkyear
     if (!canPay()) return false;
     const before = await api("GET", "/api/premium"), { url } = await api("POST", `/api/pay/${kind}`);
-    return payInvoice(url, async () => { const now = await api("GET", "/api/premium"); return kind === "sub" ? now.active : kind === "brand" ? now.brand.active : now.credits > before.credits; });
+    return payInvoice(url, async () => { // оплата дошла: прибавился пост или сдвинулся срок
+      const now = await api("GET", "/api/premium");
+      return kind === "post" ? now.credits > before.credits : /^(brand|inkyear)$/.test(kind) ? now.brand.until !== before.brand.until : now.until !== before.until;
+    });
   }
   async function buyGifts(order) { // подарки победителям, комиссия и, если нужно, золотой пост — одним счётом
     const bill = await api("POST", "/api/pay/gifts", order);
@@ -2095,6 +2099,8 @@
     if (start === "premium" || start === "gold") return "#/gold";
     if (["afisha", "admin", "brand", "advice", "invite"].includes(start)) return `#/${start}`;
     if (/^g\d+$/.test(start)) return `#/g/${start.slice(1)}`;
+    const gift = start.match(/^gift_([a-z0-9]+)$/); // подарочная ссылка на золотой пост
+    if (gift) return `#/gift/${gift[1]}`;
     const deep = start.match(/^([jlc])_([\w-]+)$/); // участие, прямой эфир, приглашение партнёру
     return deep ? `#/${{ j: "j", l: "live", c: "c" }[deep[1]]}/${deep[2]}` : "#/";
   }
@@ -2111,6 +2117,7 @@
       if (API.ok && host) api("POST", `/api/invites/${host}`).then((res) => { if (res.ok) toast(L.inv_hello); }).catch(() => {});
     }
     route();
+    if (API.ok && startParam() === "oops") CARE.open(); // «Написать ещё» под ответом владельца
   }
   boot();
 })();

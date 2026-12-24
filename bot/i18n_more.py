@@ -195,6 +195,9 @@ MORE: dict[str, dict[str, str]] = {
     "backup.shrunk": {
         "ru": "⚠️ Данных стало заметно меньше: было {was} записей, стало {now}. Прежнюю копию из чата не убираю. Если это неожиданно, напиши разработчику.",
         "en": "⚠️ There's noticeably less data: {was} records before, {now} now. I'm keeping the previous copy in the chat. If you didn't change anything, tell the developer."},
+    "backup.growing": {
+        "ru": "⚠️ Файл уже большой. Если он станет больше 20 МБ, Telegram не даст мне скачать его обратно, и восстановить базу через чат не получится. Напиши разработчику заранее.",
+        "en": "⚠️ The file is getting big. Once it's over 20 MB, Telegram won't let me download it back, and the database can't be restored in the chat. Tell the developer in advance."},
     "backup.too_big": {"ru": "Копия получилась больше 50 МБ, а такие файлы Telegram от ботов не принимает.", "en": "The copy is over 50 MB, and Telegram doesn't accept such files from bots."},
     "backup.not_sent": {"ru": "Не получилось отправить копию. Проверь, что чат со мной не заблокирован.", "en": "I couldn't send the copy. Check that you haven't blocked me."},
     "backup.big_file": {"ru": "Файл больше 20 МБ, такой Telegram не даёт мне скачать.", "en": "The file is over 20 MB, Telegram won't let me download it."},

@@ -8,7 +8,7 @@ window.KlyaksaStudio = (x) => {
     brand: "Свои чернила", brand_say: ["Каким цветом пишет твой канал?", "Красиво! Так тебя и запомнят."], sample: ["Разыгрываем худи с Кляксой!", "До итогов", "Участвовать", "Итоги в прямом эфире"], pick: "Цвет чернил", inks: { cherry: "Вишня", coral: "Коралл", rust: "Охра", pine: "Хвоя", sea: "Морская волна", cobalt: "Кобальт", violet: "Фиолет", plum: "Слива", berry: "Малина", slate: "Графит" }, own: "Свой цвет", gold: "Золото", tamed: "Чуть затемнила, чтобы текст читался",
     logo: "Логотип", logo_none: "Пока буква из названия", logo_on: "Стоит на всех страницах", avatar: "Аватарка канала", upload: "Загрузить", drop: "Убрать логотип", logo_ok: "Логотип на месте", wait: "Минутку…",
     where: "Где это видно", places: [["ticket", "Страница розыгрыша", "Билет, кнопки и печать"], ["cast", "Прямой эфир", "Вся сцена в твоём цвете"], ["image", "Картинка с итогами", "Цвет, логотип и без моей подписи"], ["poster", "Афиша", "Плакат заметен сразу"]], also: "Весь «Золотой месяц» уже внутри: все розыгрыши золотые, советник, повторы и статистика.",
-    buy: (p) => `Включить за ${p} ⭐ в месяц`, try_t: "Настраивай и смотри сколько угодно. Платить нужно, только чтобы включить это в розыгрышах.", on: "Чернила твои", until: (d) => `до ${d}`, make: "Создать розыгрыш", off_t: "Подписка продлевается сама каждые 30 дней. Отключить можно в «Золотых чернилах».", nochan: "Сначала подключи канал", yours: "Чернила твои!", manage: "Подписка и оплата",
+    buy: (p) => `Включить за ${p} ⭐ в месяц`, buy_year: (p) => `Включить на год за ${p} ⭐`, term: ["Месяц", "Год"], try_t: "Настраивай и смотри сколько угодно. Платить нужно, только чтобы включить это в розыгрышах.", on: "Чернила твои", until: (d) => `до ${d}`, make: "Создать розыгрыш", off_t: "Подписка продлевается сама каждые 30 дней. Отключить можно в «Золотых чернилах».", nochan: "Сначала подключи канал", yours: "Чернила твои!", manage: "Подписка и оплата",
     adv: "Советник", adv_say: (k) => (k ? `Посмотрела ${k} ${n(k, "розыгрыш", "розыгрыша", "розыгрышей")}. Вот что вижу.` : "Проведи пару розыгрышей, и я пойму, что работает у тебя."), adv_none: "Пока мало данных", adv_none_t: "Мне нужно хотя бы 30 вступлений. Проведи ещё розыгрыш, и советы появятся сами.", adv_make: "Создать по советам", locked: (k) => `Ещё ${k} ${n(k, "совет", "совета", "советов")} для тебя`, locked_t: "Все советы и кнопка «Применить» входят в золотой месяц.", open: "Открыть", basis: (k) => `по ${k} ${n(k, "розыгрышу", "розыгрышам", "розыгрышам")}`, basis_j: (k) => `по ${k} ${n(k, "вступлению", "вступлениям", "вступлениям")}`, basis_all: "по всем розыгрышам Кляксы: твоих данных пока мало",
     tips: {
       when: (t) => [`${t.day}, ${t.at}`, `Больше всего людей вступает ${t.on} с ${t.from} до ${t.to}: ${t.share}%. Публикуй за час до этого.`], length: (t) => [`${t.days} ${n(t.days, "день", "дня", "дней")}`, `За это время приходит ${t.share}% участников. Дольше держать незачем: люди забывают.`],
@@ -22,7 +22,7 @@ window.KlyaksaStudio = (x) => {
     brand: "Your own ink", brand_say: ["What colour does your channel write in?", "Lovely! That's how they'll remember you."], sample: ["Win a Klyaksa hoodie!", "Until the results", "Join", "Results go live"], pick: "Ink colour", inks: { cherry: "Cherry", coral: "Coral", rust: "Ochre", pine: "Pine", sea: "Sea", cobalt: "Cobalt", violet: "Violet", plum: "Plum", berry: "Berry", slate: "Slate" }, own: "Your colour", gold: "Gold", tamed: "Darkened it a bit so the text stays readable",
     logo: "Logo", logo_none: "The first letter for now", logo_on: "It's on every page", avatar: "Channel photo", upload: "Upload", drop: "Remove the logo", logo_ok: "The logo is in place", wait: "One moment…",
     where: "Where it shows", places: [["ticket", "Giveaway page", "The ticket, buttons and stamp"], ["cast", "Live show", "The whole stage in your colour"], ["image", "Results picture", "Colour, logo and no signature of mine"], ["poster", "Directory", "A poster people notice"]], also: "The whole Golden month is included: every giveaway is golden, plus the advisor, repeats and statistics.",
-    buy: (p) => `Turn on for ${p} ⭐ a month`, try_t: "Play with it as long as you like. You only pay to switch it on in your giveaways.", on: "The ink is yours", until: (d) => `until ${d}`, make: "Create a giveaway", off_t: "The subscription renews every 30 days. Turn it off in Golden Ink.", nochan: "Connect a channel first", yours: "The ink is yours!", manage: "Subscription and payment",
+    buy: (p) => `Turn on for ${p} ⭐ a month`, buy_year: (p) => `Turn on for a year, ${p} ⭐`, term: ["Month", "Year"], try_t: "Play with it as long as you like. You only pay to switch it on in your giveaways.", on: "The ink is yours", until: (d) => `until ${d}`, make: "Create a giveaway", off_t: "The subscription renews every 30 days. Turn it off in Golden Ink.", nochan: "Connect a channel first", yours: "The ink is yours!", manage: "Subscription and payment",
     adv: "Advisor", adv_say: (k) => (k ? `I looked at ${k} giveaway${k === 1 ? "" : "s"}. Here's what I see.` : "Run a couple of giveaways and I'll learn what works for you."), adv_none: "Not enough data yet", adv_none_t: "I need at least 30 entries. Run another giveaway and the tips will appear.", adv_make: "Create with these tips", locked: (k) => `${k} more tip${k === 1 ? "" : "s"} for you`, locked_t: "All the tips and the “Apply” button come with the golden month.", open: "Open", basis: (k) => `from ${k} giveaway${k === 1 ? "" : "s"}`, basis_j: (k) => `from ${k} entries`, basis_all: "from all of Klyaksa's giveaways: there isn't enough of your data yet",
     tips: {
       when: (t) => [`${t.day}, ${t.at}`, `Most people join ${t.on} between ${t.from} and ${t.to}: ${t.share}%. Post an hour before that.`], length: (t) => [`${t.days} day${t.days === 1 ? "" : "s"}`, `${t.share}% of participants come within that time. Longer isn't better: people forget.`],
@@ -39,7 +39,7 @@ window.KlyaksaStudio = (x) => {
   async function pageBrand() {
     const page = x.mount(`${x.inkSpot}${x.sceneHtml(esc(D.brand))}<div id="body"><div class="skel" style="height:260px"></div></div><button type="button" class="btn block" id="fallbackMain" hidden></button>`);
     const cat = x.klyaksa(), say = $("#say", page); $("#cat", page).appendChild(cat); cat.setMood("hero");
-    let d, at = 0, trying = null, busy = false;
+    let d, at = 0, trying = null, busy = false, yearly = false;
     const chan = () => d.channels[at];
     // Маленький розыгрыш в цвете канала: всё, что человек настроил, видно сразу.
     const sample = (c, ink) => { const dress = x.dress({ ink, logo: c.logo });
@@ -60,7 +60,9 @@ window.KlyaksaStudio = (x) => {
         <div class="section">${x.heading(D.logo)}<div class="card logo-card"><div class="logo-now">${c.logo ? `<img src="${esc(x.local(c.logo))}" alt="">` : `<i class="avatar fill">${x.initial(c.title)}</i>`}<span>${esc(c.logo ? D.logo_on : D.logo_none)}</span>${c.logo ? `<button type="button" class="x-btn" id="dropLogo" aria-label="${esc(D.drop)}">${ICON.close}</button>` : ""}</div>
           <div class="pair"><button type="button" id="avatar">${ICON.chan}<span>${esc(D.avatar)}</span></button><label class="file-btn">${ICON.image}<span>${esc(D.upload)}</span><input type="file" class="file" id="logoFile" accept="image/*"></label></div></div></div>
         <div class="section">${x.heading(D.where)}<div class="places">${D.places.map(([icon, a, b]) => `<div>${ICON[icon] || x.GAMES.icons[icon]}<b>${esc(a)}</b><small>${esc(b)}</small></div>`).join("")}</div><p class="gold-free">${ICON.star}<span>${esc(D.also)}</span></p></div>
+        ${!d.active && d.price_year ? `<div class="term big" role="radiogroup">${D.term.map((t, i) => `<button type="button" role="radio" data-term="${i}" aria-checked="${!!i === yearly}">${esc(t)} · ${i ? d.price_year : d.price} ⭐</button>`).join("")}</div>` : ""}
         <p class="hint center">${d.active ? `${esc(D.off_t)} <a href="#/gold">${esc(D.manage)}</a>` : esc(D.try_t)}</p>`;
+      page.querySelectorAll("[data-term]").forEach((b) => b.addEventListener("click", () => { yearly = b.dataset.term === "1"; x.haptic("select"); page.querySelectorAll("[data-term]").forEach((o) => o.setAttribute("aria-checked", o === b)); price(); }));
       page.querySelectorAll("[data-chan]").forEach((b) => b.addEventListener("click", () => { at = Number(b.dataset.chan); trying = null; x.haptic("select"); draw(); }));
       page.querySelectorAll("[data-ink]").forEach((b) => b.addEventListener("click", () => { x.haptic("select"); save({ ink: b.dataset.ink || null }); }));
       const own = $("#own", page); own.addEventListener("input", () => { $("#sample", page).innerHTML = sample(chan(), own.value); }); own.addEventListener("change", () => save({ ink: own.value }));
@@ -72,8 +74,9 @@ window.KlyaksaStudio = (x) => {
         if (!ready) { x.haptic("error"); x.toast(x.L.err_photo_type); return; }
         const body = new FormData(); body.append("logo", ready, ready.name || "logo.jpg"); save(body);
       });
-      if (d.active) x.setMain(D.make, () => x.navigate("#/new")); else x.setMain(D.buy(d.price), purchase, true);
+      if (d.active) x.setMain(D.make, () => x.navigate("#/new")); else price();
     }
+    const price = () => x.setMain(yearly ? D.buy_year(d.price_year) : D.buy(d.price), purchase, true);
     async function save(body) {
       if (busy) return;
       busy = true; const c = chan(), logo = body instanceof FormData || body.avatar;
@@ -87,7 +90,7 @@ window.KlyaksaStudio = (x) => {
     async function purchase() {
       if (busy) return;
       busy = true; x.mainProgress(true);
-      try { if (await x.buy("brand")) { x.party(D.yours, true); d = await api("GET", "/api/brand"); } } catch (e) { x.haptic("error"); x.failBox(e); }
+      try { if (await x.buy(yearly ? "inkyear" : "brand")) { x.party(D.yours, true); d = await api("GET", "/api/brand"); } } catch (e) { x.haptic("error"); x.failBox(e); }
       busy = false; x.mainProgress(false); if (page.isConnected) draw();
     }
     await (async () => { d = await api("GET", "/api/brand"); draw(); })().catch((e) => { $("#body", page).innerHTML = `<div class="errors">${esc(x.explain(e))}</div>`; cat.setMood("sad"); });
