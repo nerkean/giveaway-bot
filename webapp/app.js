@@ -472,6 +472,7 @@
     edit: svgIcon('<path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/>'),
     flag: svgIcon('<path d="M5 21V4M5 4h13l-3 4.5L18 13H5"/>'),
     close: svgIcon('<path d="m6 6 12 12M18 6 6 18"/>'),
+    tune: svgIcon('<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>'),
     plus: svgIcon('<path d="M12 5v14M5 12h14"/>'),
     arrow: svgIcon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     key: svgIcon('<circle cx="8" cy="15.5" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l2.500 2.500M13.200 10.300l1.800 1.800"/>'),
@@ -721,6 +722,7 @@
         api("GET", `/api/home?tz=${new Date().getTimezoneOffset()}${API.me.afisha ? "&afisha=1" : ""}`)]);
       const act = items.filter((g) => g.status === "active").sort((a, b) => new Date(a.end_at) - new Date(b.end_at));
       const planned = items.filter(isWaiting).sort(bySoon);
+      const draft = chans.length ? DRAFT.read() : null;
       const joined = extra.joined.filter((g) => g.status === "active" || g.won), prize = joined.find((g) => g.claim);
       const air = items.find((g) => g.on_air), airMine = extra.joined.find((g) => g.on_air);
       let hero, rest = "", mood = "hero", text;
@@ -749,11 +751,12 @@
         rest += `<a class="invite" href="#/channels">${decor("paw")}<span><b>${esc(L.hm_own)}</b><small>${esc(L.hm_own_t)}</small></span>${ICON.next}</a>`;
       } else if (!chans.length) { hero = inkSteps(); text = L.hm_first; mood = "wave"; }
       else {
-        hero = inkCreate(); text = L.hm_quiet; mood = "wave";
+        hero = draft ? DRAFT.homeHero(draft) : inkCreate(); text = draft ? DRAFT.D.home_say : L.hm_quiet; mood = "wave";
         rest += `${heading(L.hm_ideas)}${templates()}`;
         if (items.length) rest += `<a class="invite" href="#/advice">${ICON.bulb}<span><b>${esc(STUDIO.D.adv)}</b><small>${esc(L.hm_adv)}</small></span>${ICON.next}</a>`;
         if (items.length) rest += `${heading(L.done_title, allLink)}<div class="tks">${items.slice(0, 2).map((g) => ticket(g)).join("")}</div>`;
       }
+      if (draft && !hero.includes('href="#/new"')) rest = DRAFT.homeRow(draft) + rest;
       if ((extra.afisha || []).length) rest += `${heading(L.hm_afisha, `<a href="#/afisha">${esc(L.hm_afisha_all)}</a>`)}<div class="posters">${extra.afisha.map((g) => AFISHA.poster(g)).join("")}</div>`;
       const html = hero + "|" + rest;
       if (page.dataset.html !== html) { page.dataset.html = html; $("#hero", page).innerHTML = hero; $("#rest", page).innerHTML = rest + paws; }
@@ -831,7 +834,7 @@
     }
     async function wipe() {
       if (!(await confirmBox(L.data_ask))) return;
-      try { await api("DELETE", "/api/me"); haptic("success"); toast(L.data_done); setTimeout(() => tg && tg.close && tg.close(), 1200); }
+      try { await api("DELETE", "/api/me"); DRAFT.clear(); haptic("success"); toast(L.data_done); setTimeout(() => tg && tg.close && tg.close(), 1200); }
       catch (e) { haptic("error"); alertBox(e.message); }
     }
     try {
@@ -918,11 +921,13 @@
       return;
     }
     const label = (text, aside = "") => `<div class="heading"><h2>${esc(text)}</h2>${aside}</div>`;
-    const page = mount(`${sceneHtml(esc(L.new_giveaway))}
-      <nav class="steps">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i>${decor("stroke")}</i><span>${esc(n)}</span></button>`).join("")}</nav>
+    const only = online && channels.length === 1 ? channels[0].title : ""; // выбирать не из чего
+    const page = mount(`${sceneHtml(only ? `<span class="lite">${esc(DRAFT.D.into(only))}</span><span class="full">${esc(L.new_giveaway)}</span>` : esc(L.new_giveaway))}
+      <nav class="steps full">${L.steps.map((n, i) => `<button type="button" data-step="${i}"><i>${decor("stroke")}</i><span>${esc(n)}</span></button>`).join("")}</nav>
       ${!inTelegram ? `<div class="hint" style="margin:0 0 18px;text-align:center">${esc(L.demo)}</div>` : ""}
       <div class="step" data-panel="0">
-        <div class="section"><div class="card">
+        <div id="draftBar"></div>
+        <div class="section" id="textSec"><div class="card">
           <div class="toolbar">
             <button type="button" data-tag="b"><b>${L.tb_b}</b></button><button type="button" data-tag="i"><i>${L.tb_i}</i></button>
             <button type="button" data-tag="u"><u>${L.tb_u}</u></button><button type="button" data-tag="s"><s>${L.tb_s}</s></button>
@@ -937,26 +942,29 @@
             <label for="photo"><span class="thumb" id="thumb">＋</span><span class="info"><b id="photoTitle">${esc(L.photo_add)}</b><span id="photoHint">${esc(L.photo_hint)}</span></span></label>
             <button type="button" class="btn sm ghost" id="photoRemove" hidden>${esc(L.photo_remove)}</button></div>` : ""}
         </div></div>
-        <div class="section" id="tpls">${label(L.tpl_title)}<div class="chips">${L.tpl.map((x) => `<button type="button" class="chip" data-tpl="${x.k}">${esc(x.n)}</button>`).join("")}</div></div></div>
+        <div class="section" id="tpls">${label(L.tpl_title)}<div class="chips">${L.tpl.map((x) => `<button type="button" class="chip" data-tpl="${x.k}">${esc(x.n)}</button>`).join("")}</div></div>
+        ${online ? `<button type="button" class="quiet full" id="toLite">${esc(DRAFT.D.less)}</button>` : ""}</div>
       <div class="step" data-panel="1" hidden>
-        <div class="section">${label(L.sec_channel)}<div class="chanpick" id="channels" role="radiogroup"></div></div>
-        <div class="section">${label(L.sec_required, '<span class="aside" id="limitNote"></span>')}<div class="card" id="required"></div>${online ? `<div class="opts" id="joinRows"></div>` : ""}</div>
-        ${guardOn ? `<div class="section">${label(L.sec_guard)}<div class="tabs" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="tab" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
+        <div class="section ${only ? "full" : ""}">${label(L.sec_channel)}<div class="chanpick" id="channels" role="radiogroup"></div></div>
+        <div class="section full">${label(L.sec_required, '<span class="aside" id="limitNote"></span>')}<div class="card" id="required"></div>${online ? `<div class="opts" id="joinRows"></div>` : ""}</div>
+        ${guardOn ? `<div class="section full">${label(L.sec_guard)}<div class="tabs" id="guard" role="radiogroup">${["off", "standard", "strict"].map((g) => `<button type="button" class="tab" role="radio" data-guard="${g}">${esc(L.guard[g])}</button>`).join("")}</div>
           <p class="hint" id="guardHint"></p></div>` : ""}</div>
       <div class="step" data-panel="2" hidden>
-        ${online ? `<div class="section">${label(GAMES.T.how)}<div id="modes"></div></div>` : ""}
-        <div class="section">${label(L.sec_winners)}<div class="dial">
+        ${online ? `<div class="section full">${label(GAMES.T.how)}<div id="modes"></div></div>` : ""}
+        <div class="section win-sec">${label(L.sec_winners)}<div class="dial">
           <button type="button" id="minus" aria-label="−">−</button><span class="value" id="winners">1</span><button type="button" id="plus" aria-label="+">+</button></div>
-          ${online ? `<div class="opts" id="prizeRow"></div>` : ""}</div>
-        <div class="section">${label(L.sec_end)}<div id="tip"></div><div class="quick" id="quick"></div>
-          <input class="field" type="datetime-local" id="endAt"><p class="hint" id="utc"></p>${online ? `<div class="opts" id="timeRows"></div>` : ""}</div></div>
+          ${online ? `<div class="opts full" id="prizeRow"></div>` : ""}</div>
+        <div class="section" id="timeSec">${label(L.sec_end)}<div id="tip" class="full"></div><div class="quick" id="quick"></div>
+          <input class="field" type="datetime-local" id="endAt"><p class="hint" id="utc"></p>${online ? `<div class="opts full" id="timeRows"></div>` : ""}</div>
+        ${online ? '<button type="button" class="proof more-set lite" data-more-set="1"></button>' : ""}</div>
       <div class="step" data-panel="3" hidden>
         <div class="card preview-wrap section"><div class="post"><div class="post-head" id="previewHead"></div>
           <div class="bubble"><img id="previewImg" alt="" hidden><div class="body" id="preview"></div></div><div class="post-btn" id="postBtn"></div></div></div>
+        <div class="lite after-post"><p class="hint" id="guardLine"></p><button type="button" class="quiet" id="toEdit">${ICON.edit}${esc(DRAFT.D.change)}</button></div>
         ${plans ? `<div class="section">${label(L.plan)}<div class="plans" id="plans" role="radiogroup"></div></div>` : ""}
         <div id="golden" hidden></div>
-        ${online ? `<div class="opts section" id="moreRows"></div>` : ""}
-        <div class="recap" id="recap"></div></div>
+        ${online ? `<div class="opts section full" id="moreRows"></div><button type="button" class="proof more-set lite" data-more-set="3"></button>` : ""}
+        <div class="recap full" id="recap"></div></div>
       <div class="errors" id="errors" hidden></div>
       <button type="button" class="btn block fallback-submit" id="fallbackMain" hidden></button>`);
     const cat = klyaksa(); $("#cat", page).appendChild(cat);
@@ -970,6 +978,9 @@
     };
     const LAST = 3, triedStep = [false, false, false, false];
     let step = 0, lastAct = 0, sending = false, moodTimer = null, prevWinners = 1;
+    // Быстрый вид: текст, канал, победители и срок на одной странице, потом сразу пост. Это те же поля, лишние просто спрятаны (.full).
+    let lite = online && !params.get("advice") && !DRAFT.full.get();
+    page.classList.toggle("lite-on", lite);
     const golden = () => online && (state.premium || me.premium); // золотой пост: куплен или по подписке
     const setPlan = (premium) => { state.premium = premium; limit = premium ? 0 : freeLimit; };
     const roomFor = () => (limit ? limit - (state.joint ? 1 : 0) : 0); // партнёру тоже нужно место в бесплатном розыгрыше
@@ -1035,6 +1046,7 @@
         const act = () => {
           const id = Number(row.dataset.id);
           if (isReq) {
+            state.ownTerms = true;
             if (state.required.has(id)) state.required.delete(id);
             else if (limit && state.required.size >= roomFor()) {
               if (!plans) { alertBox(L.limit_alert(limit)); return; }
@@ -1044,7 +1056,8 @@
             else state.required.add(id);
           } else {
             const prev = state.channel; state.channel = id;
-            if (prev !== id && !state.required.has(id) && (!limit || state.required.size < roomFor())) state.required.add(id);
+            if (prev !== id && !state.ownTerms && state.required.size === 1 && state.required.has(prev)) state.required = new Set([id]); // условия человек не трогал
+            else if (prev !== id && !state.required.has(id) && (!limit || state.required.size < roomFor())) state.required.add(id);
           }
           haptic("select"); render();
         };
@@ -1083,11 +1096,11 @@
         try { f = await preparePhoto(picked); } catch (e) {}
         if (!f || f.size > MAX_PHOTO) { haptic("error"); toast(f ? L.err_photo_size : L.err_photo_type); render(false); return; }
         if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-        state.photo = f; state.photoFrom = null; state.photoUrl = URL.createObjectURL(f); haptic(); render();
+        state.photo = f; state.photoFrom = null; state.photoUrl = URL.createObjectURL(f); DRAFT.photo.keep(f); haptic(); render();
       });
       $("#photoRemove", page).addEventListener("click", (e) => {
         e.preventDefault(); if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-        state.photo = null; state.photoFrom = null; state.photoUrl = null; render();
+        state.photo = null; state.photoFrom = null; state.photoUrl = null; DRAFT.photo.drop(); render();
       });
       onLeave(() => state.photoUrl && URL.revokeObjectURL(state.photoUrl));
     }
@@ -1146,12 +1159,14 @@
       }
       return errs;
     }
+    // В быстром виде первые три шага на одной странице.
+    const errorsOf = (i) => (lite && i === 0 ? [0, 1, 2].flatMap(stepErrors) : stepErrors(i));
     function updateMood() {
       if (sending) { cat.setMood("check", say, L.say.sending); return; }
-      const errs = stepErrors(step);
+      const errs = errorsOf(step);
       if (triedStep[step] && errs.length) cat.setMood("sad", say, L.say_fix);
       else if (Date.now() - lastAct < 1400) cat.setMood("check", say, L.say.check);
-      else if (step === LAST) cat.setMood("win", say, online ? L.say_step[LAST] : L.say_step_legacy);
+      else if (step === LAST) cat.setMood("win", say, lite && !state.joint && !state.publishAt ? DRAFT.D.say_look : online ? L.say_step[LAST] : L.say_step_legacy);
       else if (lastAct && !errs.length) cat.setMood("win", say, L.say_ok);
       else cat.setMood(step ? "hero" : "wave", say, L.say_step[step]);
     }
@@ -1165,7 +1180,7 @@
       return sum ? L.plan_pay(sum) : L.publish;
     }
     function setStepButton() {
-      if (step !== LAST) setMain(L.next, () => goTo(step + 1));
+      if (step !== LAST) setMain(lite ? DRAFT.D.look : L.next, () => goTo(lite ? LAST : step + 1));
       else setMain(finalText(), submit, golden());
     }
     function drawPlans() {
@@ -1230,8 +1245,10 @@
       on(moreBox, "live", () => { state.live = !state.live; redraw(); }); on(moreBox, "afisha", () => { state.afisha = !state.afisha; redraw(); }); on(moreBox, "card", () => { state.card = !state.card; redraw(); });
     }
     function showStep(i) {
+      if (lite && i !== LAST) i = 0;
       step = i; lastAct = 0; clearTimeout(moodTimer);
-      page.querySelectorAll("[data-panel]").forEach((el) => { el.hidden = Number(el.dataset.panel) !== i; });
+      page.classList.toggle("lite-on", lite);
+      page.querySelectorAll("[data-panel]").forEach((el) => { const n = Number(el.dataset.panel); el.hidden = lite && !i ? n === LAST : n !== i; });
       page.querySelectorAll("[data-step]").forEach((b) => {
         const n = Number(b.dataset.step); b.classList.toggle("on", n === i); b.classList.toggle("past", n < i);
         if (n === i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
@@ -1242,14 +1259,27 @@
     // Вперёд — только если пройденные шаги заполнены; назад — всегда.
     function goTo(target) {
       if (sending) return;
-      for (let i = step; i < target; i++) {
+      for (let i = step; i < (lite ? Math.min(target, 1) : target); i++) {
         triedStep[i] = true;
-        if (stepErrors(i).length) { showStep(i); haptic("error"); return; }
+        if (errorsOf(i).length) { showStep(i); haptic("error"); if (lite) showError(); return; }
       }
       haptic("select"); showStep(target);
     }
+    // На длинной странице ошибка встаёт рядом с тем полем, где её исправляют.
+    const errorHome = $("#errors", page).nextElementSibling;
+    function placeError() {
+      const box = $("#errors", page);
+      if (lite && step === 0) $(stepErrors(0).length || !stepErrors(2).length ? "#textSec" : "#timeSec", page).after(box); else errorHome.before(box);
+    }
+    function showError() { $("#errors", page).previousElementSibling.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" }); if (stepErrors(0).length && !ta.value.trim()) ta.focus({ preventScroll: true }); }
+    function setLite(on, i) {
+      lite = on; DRAFT.full.set(!on); haptic("select"); showStep(i);
+      if (!on && i !== LAST) { clearTimeout(moodTimer); cat.setMood("hero", say, DRAFT.D.say_full); }
+    }
+    page.querySelectorAll("[data-more-set]").forEach((b) => b.addEventListener("click", () => { if (!sending) setLite(false, Number(b.dataset.moreSet)); }));
+    if (online) { $("#toLite", page).addEventListener("click", () => setLite(true, 0)); $("#toEdit", page).addEventListener("click", () => goTo(0)); }
     page.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.step))));
-    backHandler = () => { if (sending) return true; if (!step) return false; goTo(step - 1); return true; };
+    backHandler = () => { if (sending) return true; if (!step) return false; goTo(lite ? 0 : step - 1); return true; };
 
     function render(fromUser = true) {
       if (fromUser) { lastAct = Date.now(); clearTimeout(moodTimer); moodTimer = setTimeout(updateMood, 1450); }
@@ -1262,7 +1292,9 @@
       $("#minus", page).disabled = state.winners <= 1; $("#plus", page).disabled = state.winners >= maxWinners;
       $("#quick", page).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", Number(c.dataset.h) === state.quick));
       const endInput = $("#endAt", page); endInput.value = toLocalInput(state.endAt); endInput.min = toLocalInput(new Date(Date.now() + 60e3));
-      $("#utc", page).textContent = `${L.tz_hint} ${L.tz_post}: ${SETUP.fmtPost(state.endAt, state.tz)}`;
+      const inPost = SETUP.fmtPost(state.endAt, state.tz), [ymd, hm] = endInput.value.split("T");
+      $("#utc", page).textContent = `${L.tz_hint} ${L.tz_post}: ${inPost}`;
+      $("#utc", page).classList.toggle("full", inPost.startsWith(`${ymd.split("-").reverse().join(".")} ${hm}`)); // часы те же — пояснять нечего
       if (guardOn) {
         page.querySelectorAll("[data-guard]").forEach((b) => { const on = b.dataset.guard === state.guard; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
         $("#guardHint", page).textContent = L.guard_hint[state.guard];
@@ -1306,20 +1338,24 @@
       rc.innerHTML = recap.map(([n, k, v]) => `<button type="button" data-go="${n}"><span>${esc(k)}</span><b>${esc(v)}</b></button>`).join("");
       rc.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goTo(Number(b.dataset.go))));
       drawPlans();
-      const gold = $("#golden", page); gold.hidden = !golden();
+      const gold = $("#golden", page); gold.hidden = !golden() || (lite && !state.premium); // по подписке золотые настройки ждут в полном виде
       if (golden()) SETUP.drawGolden(gold, state, () => render());
-      if (online) { drawModes(); drawRows(); }
+      if (online) {
+        drawModes(); drawRows();
+        const chosen = DRAFT.more(DRAFT.extras(state, golden(), canList())); page.querySelectorAll("[data-more-set]").forEach((b) => { b.innerHTML = chosen; });
+        const line = $("#guardLine", page); line.hidden = !guardOn || state.guard === "off"; line.textContent = DRAFT.D.guard;
+      }
       const postBtn = $("#postBtn", page), caption = golden() && state.go.bt.trim();
       postBtn.textContent = caption ? `${caption} (0)` : L.join_btn; postBtn.dataset.style = golden() ? state.go.bs : "";
-      const errs = stepErrors(step), box = $("#errors", page);
-      box.hidden = !(triedStep[step] && errs.length); if (!box.hidden) box.textContent = errs.join("\n");
-      updateMood();
+      const errs = errorsOf(step), box = $("#errors", page);
+      placeError(); box.hidden = !(triedStep[step] && errs.length); if (!box.hidden) box.textContent = errs.join("\n");
+      updateMood(); if (fromUser) changed();
     }
 
     async function submit() {
       if (sending) return;
       const bad = [0, 1, 2].find((i) => stepErrors(i).length);
-      if (bad !== undefined) { triedStep[bad] = true; showStep(bad); haptic("error"); return; }
+      if (bad !== undefined) { triedStep[lite ? 0 : bad] = true; showStep(bad); haptic("error"); if (lite) showError(); return; }
       if (!online) {
         const data = JSON.stringify(payload());
         if (inTelegram) tg.sendData(data);
@@ -1339,6 +1375,7 @@
         else body = payload();
         const g = await api("POST", "/api/giveaways", body);
         haptic("success"); // что получилось, скажет Клякса на странице розыгрыша
+        finished = true; DRAFT.clear();
         navigate(`#/g/${g.id}?new=1`, true);
       } catch (e) {
         sending = false; mainProgress(false); haptic("error");
@@ -1347,7 +1384,62 @@
         cat.setMood("sad", say, L.say.sad); box.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
+    // ---- черновик: сохраняем после каждой правки, а при входе возвращаем
+    let finished = false, touched = false, edited = false, saveTimer = null, mine = false; // mine — на телефоне лежит то, что сейчас в форме
+    const ownText = () => !!ta.value.trim() && !L.tpl.some((one) => one.t.trim() === ta.value.trim());
+    const worth = () => ownText() || !!state.photo || !!state.photoFrom || DRAFT.extras(state, golden(), canList()).length > 0;
+    function keepDraft() {
+      clearTimeout(saveTimer);
+      if (!touched || finished || !online) return;
+      touched = false;
+      if (!worth()) { if (mine) { DRAFT.clear(); mine = false; } return; }
+      mine = DRAFT.write({
+        t: ta.value, ch: state.channel, r: [...state.required], own: !!state.ownTerms, w: state.winners, q: state.quick, e: state.endAt.getTime(), len: state.endAt - startAt(),
+        pa: state.publishAt ? state.publishAt.getTime() : null, rp: state.repeat, g: state.guard, pm: state.premium, go: state.go, tz: state.tz, pz: state.prizes, gf: state.gifts, cl: state.claim,
+        af: state.afisha, cd: state.card, md: state.mode, tk: state.task, qz: state.quiz, qt: state.tries, lv: state.live, jt: state.joint, ph: !!state.photo, pf: state.photoFrom,
+      });
+    }
+    function changed() { touched = edited = true; clearTimeout(saveTimer); saveTimer = setTimeout(keepDraft, 350); }
+    async function restore(d, file) {
+      ta.value = d.t; state.winners = Math.min(d.w || 1, maxWinners);
+      if (channels.some((c) => c.id === d.ch)) state.channel = d.ch;
+      if (plans) setPlan(!!d.pm);
+      const terms = (d.r || []).filter((id) => channels.some((c) => c.id === id)).slice(0, limit ? limit - (d.jt ? 1 : 0) : undefined);
+      state.required = new Set(terms.length ? terms : [state.channel]); state.ownTerms = !!d.own;
+      Object.assign(state, { guard: d.g || "standard", go: { ...SETUP.defaults(), ...d.go }, tz: d.tz || state.tz, prizes: d.pz || [], gifts: me.gifts ? d.gf || [] : [], claim: d.cl || 0, afisha: !!d.af, card: d.cd !== false,
+        mode: d.md || "random", task: d.tk || null, quiz: d.qz || [], tries: d.qt === undefined ? 3 : d.qt, live: !!d.lv, joint: !!d.jt });
+      if (!golden()) { state.quiz = state.quiz.slice(0, 1); if (state.mode === "contest") { state.mode = "random"; state.task = null; } } // подписка могла закончиться
+      state.publishAt = d.pa && golden() && d.pa > Date.now() + 6e4 ? new Date(d.pa) : null; state.repeat = state.publishAt && !noRepeat() ? d.rp || "" : "";
+      if (d.q) setHours(d.q); // «+24 часа» — от сегодняшнего дня, а не от вчерашнего
+      else { state.quick = null; state.endAt = d.e > startAt() + 6e5 ? new Date(d.e) : roundMin(new Date(startAt() + Math.max(d.len || 0, 36e5))); }
+      if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+      state.photo = file || null; state.photoFrom = d.pf || null; state.photoUrl = file ? URL.createObjectURL(file) : null;
+      if (d.ph && !file) toast(DRAFT.D.no_photo);
+      if (d.pf) try { state.photoUrl = URL.createObjectURL(await api("GET", `/api/giveaways/${d.pf}/photo`)); } catch (e) { state.photoFrom = null; toast(DRAFT.D.no_photo); }
+      mine = true;
+    }
+    async function openDraft(d, file) {
+      page.inert = true; await restore(d, file); page.inert = false;
+      if (!page.isConnected) return;
+      const bar = $("#draftBar", page); bar.innerHTML = DRAFT.mineBar(d);
+      $("#draftAnew", bar).addEventListener("click", async () => {
+        if (!(await confirmBox(DRAFT.D.anew_ask))) return;
+        finished = true; DRAFT.clear(); haptic("warning"); if (location.hash === "#/new") route(); else navigate("#/new", true);
+      });
+    }
+    const flush = () => { if (document.hidden) keepDraft(); };
+    document.addEventListener("visibilitychange", flush); window.addEventListener("pagehide", keepDraft);
+    onLeave(() => {
+      keepDraft(); if (mine && edited && !finished) toast(DRAFT.D.kept);
+      document.removeEventListener("visibilitychange", flush); window.removeEventListener("pagehide", keepDraft);
+    });
     onLeave(() => { clearTimeout(moodTimer); mainProgress(false); });
+    const draft = online ? DRAFT.read() : null, draftPhoto = draft && draft.ph ? await DRAFT.photo.take() : null;
+    if (!page.isConnected) return;
+    if (draft && ["from", "t", "ch", "advice"].some((name) => params.get(name))) { // пришли за новым — старый черновик только предлагаем
+      $("#draftBar", page).innerHTML = DRAFT.otherBar(draft); $("#draftOpen", page).addEventListener("click", async () => { haptic(); await openDraft(draft, draftPhoto); showStep(0); changed(); });
+    } else if (draft) await openDraft(draft, draftPhoto);
+    if (!page.isConnected) return;
     if (online && params.get("from")) { // пока прошлый розыгрыш открывается, форму не трогаем
       page.inert = true; await fillFrom(params.get("from")).catch(() => toast(L.repeat_fail)); page.inert = false;
       if (!page.isConnected) return;
@@ -1943,6 +2035,7 @@
     plural, initial, renderUserHtml, roundMin, preparePhoto, fingerprint, joinUrl: () => joinUrl,
   };
   const SETUP = kit.SETUP = window.KlyaksaSetup(kit); // настройки розыгрыша
+  const DRAFT = kit.DRAFT = window.KlyaksaDraft(kit); // черновик и быстрое создание
   const GAMES = kit.GAMES = window.KlyaksaGames(kit); // игры, мгновенные призы и подарки при создании
   const GOLD = kit.GOLD = window.KlyaksaGold(kit); // «Золотые чернила»
   const AFISHA = kit.AFISHA = window.KlyaksaAfisha(kit); // афиша и приз победителя

@@ -18,7 +18,7 @@ from bot.keyboards.inline import (
     main_menu_kb,
     open_app_kb,
 )
-from bot.services import invites
+from bot.services import invites, menu
 from bot.services.antifraud import (
     parse_giveaway_code,
     parse_partner_code,
@@ -53,7 +53,8 @@ async def cmd_start(
     user = message.from_user
     if user is None:
         return
-    await crud.upsert_user(session, user.id, user.username, user.first_name)
+    person = await crud.upsert_user(session, user.id, user.username, user.first_name)
+    await menu.fit(bot, session, person, lang, wrote=True)
 
     # Пришли по кнопке «Участвовать» из канала: t.me/бот?start=j_<код>
     if command.args and command.args.startswith("j_"):

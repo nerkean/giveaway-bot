@@ -90,3 +90,15 @@
 .card + .btn.block, .oops + .btn.block { margin-top: 12px; }
 .oops { margin-bottom: 10px; } .oops summary { display: flex; align-items: center; gap: 12px; padding: 13px 14px; cursor: pointer; list-style: none; } .oops summary::-webkit-details-marker { display: none; } .oops summary span { flex: 1; min-width: 0; } .oops b { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .oops small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); } .oops summary svg { flex: none; width: 19px; height: 19px; color: var(--muted); transition: transform .3s var(--spring); } .oops[open] summary svg { transform: rotate(45deg); }
 .oops pre { margin: 0; padding: 0 14px 12px; font: 500 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .oops .btn { margin: 0 14px 14px; }
+
+/* ---------- быстрое создание и черновик */
+.lite-on .full, .page:not(.lite-on) .lite { display: none; }
+.lite-on .step { animation: none; } .lite-on .scene { margin-bottom: 0; }
+.lite-on .win-sec { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .lite-on .win-sec .heading { margin: 0; }
+.lite-on .dial { gap: 6px; padding: 5px; border-radius: 999px; } .lite-on .dial button { width: 44px; height: 44px; font-size: 21px; } .lite-on .dial .value { min-width: 58px; font-size: 25px; text-align: center; }
+.more-set { margin: 0 0 22px; background: var(--surface); border-style: solid; border-width: 1px; border-color: var(--line); } .more-set b { font-size: 16px; }
+.after-post { margin: -10px 0 24px; text-align: center; } .after-post .hint { margin: 0; } .after-post .quiet { display: inline-flex; align-items: center; gap: 7px; margin: 0; } .after-post .quiet svg { width: 17px; height: 17px; }
+.draft-bar { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 8px 10px 14px; border: 1.5px dashed var(--line-strong); border-radius: 16px 18px 15px 17px; }
+.draft-bar > svg { flex: none; width: 20px; height: 20px; } .draft-bar span { flex: 1; min-width: 0; } .draft-bar b, .draft-bar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-bar b { font-size: 14.5px; } .draft-bar small { font-size: 13px; color: var(--muted); } .draft-bar button { flex: none; padding: 9px 10px; border: 0; background: none; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.draft-row { margin: 0 0 6px; } .draft-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

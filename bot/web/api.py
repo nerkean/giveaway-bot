@@ -27,7 +27,7 @@ from bot.database.models import (
 )
 from bot.i18n import t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
-from bot.services import afisha, billing, brand, gifts, insight, planner, team
+from bot.services import afisha, billing, brand, gifts, insight, menu, planner, team
 from bot.services import scheduler as gw_scheduler
 from bot.services.antifraud import Protection, Reason, giveaway_code, partner_code
 from bot.services.giveaway_flow import (
@@ -219,6 +219,7 @@ async def me(request: web.Request) -> web.Response:
             db_user = await crud.get_user(session, user.id)
         else:
             db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
+            await menu.fit(bot, session, db_user, request["lang"])
         credits = len(await billing.list_credits(session, user.id))
         to_review = len(await crud.list_to_review(session)) if user.id in settings.admin_ids else 0
     bot_username = (await bot.me()).username or ""

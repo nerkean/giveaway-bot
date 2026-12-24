@@ -119,6 +119,8 @@ class User(Base):
     digest: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     digest_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     digest_lang: Mapped[str | None] = mapped_column(String(8))
+    # Адрес в личной кнопке меню (services/menu.py); пусто — у человека общая кнопка.
+    menu_url: Mapped[str | None] = mapped_column(String(300))
 
     @property
     def has_brand(self) -> bool:

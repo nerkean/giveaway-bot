@@ -10,19 +10,14 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import (
-    BotCommand,
-    ErrorEvent,
-    MenuButtonCommands,
-    MenuButtonWebApp,
-    WebAppInfo,
-)
+from aiogram.types import BotCommand, ErrorEvent
 
 from bot.config import settings
 from bot.database.engine import dispose_db, init_db, session_maker
 from bot.handlers import get_routers
 from bot.i18n import t
 from bot.middlewares import DbSessionMiddleware, LanguageMiddleware
+from bot.services import menu
 from bot.services.alerts import setup_alerts
 from bot.services.giveaway_post import counter_updater, results_updater
 from bot.services.scheduler import (
@@ -49,16 +44,6 @@ def setup_logging() -> None:
 async def on_error(event: ErrorEvent) -> bool:
     logger.exception("Unhandled error while processing update %s", event.update.update_id, exc_info=event.exception)
     return True
-
-
-async def setup_menu_button(bot: Bot) -> None:
-    """Кнопка «Открыть» слева от поля ввода: запускает Mini App, если у бота есть публичный адрес."""
-    if settings.public_url:
-        await bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(text="Klyaksa", web_app=WebAppInfo(url=settings.public_url.rstrip("/") + "/app/"))
-        )
-    else:
-        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
 
 def create_dispatcher() -> Dispatcher:
@@ -127,7 +112,8 @@ async def main() -> None:
     if settings.use_webhook and not (settings.public_url and settings.web_port):
         raise SystemExit("USE_WEBHOOK=true requires PUBLIC_URL and WEB_PORT")
     web_runner = await start_web(bot, dp if settings.use_webhook else None)
-    await setup_menu_button(bot)
+    await menu.setup(bot)
+    buttons = asyncio.create_task(menu.refresh_old(bot))
 
     try:
         if settings.use_webhook:
@@ -140,6 +126,8 @@ async def main() -> None:
             await web_runner.cleanup()
         logger.info("Shutting down…")
         scheduler.shutdown(wait=False)
+        buttons.cancel()
+        await asyncio.gather(buttons, return_exceptions=True)
         await close_background()
         await counter_updater.close()
         await results_updater.close()

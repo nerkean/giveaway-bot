@@ -88,6 +88,7 @@ _ADDED_COLUMNS = [
     ("users", "digest", "BOOLEAN NOT NULL DEFAULT false"),
     ("users", "digest_at", "TIMESTAMP WITH TIME ZONE"),
     ("users", "digest_lang", "VARCHAR(8)"),
+    ("users", "menu_url", "VARCHAR(300)"),
     ("channels", "ink", "VARCHAR(7)"),
     ("channels", "logo", "VARCHAR(16)"),
     ("giveaways", "mode", "VARCHAR(8) NOT NULL DEFAULT 'random'"),
