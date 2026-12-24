@@ -18,7 +18,7 @@ from bot.keyboards.inline import (
     main_menu_kb,
     screen_kb,
 )
-from bot.services import invites, menu
+from bot.services import invites, menu, presents
 from bot.services.antifraud import (
     parse_giveaway_code,
     parse_partner_code,
@@ -34,6 +34,8 @@ router.message.filter(F.chat.type == ChatType.PRIVATE)
 def _screen(param: str) -> str | None:
     """Ключ приветствия, если ссылка ведёт на экран приложения и её код настоящий."""
     kind, _, code = param.partition("_")
+    if kind == "gift" and presents.parse(code):
+        return "present.open"
     if kind == "l" and parse_giveaway_code(code) is not None:
         return "live.open"
     if kind == "c" and parse_partner_code(code) is not None:

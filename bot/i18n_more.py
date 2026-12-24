@@ -157,6 +157,82 @@ MORE: dict[str, dict[str, str]] = {
     "brand.big_logo": {"ru": "Картинка слишком большая. Подойдёт до 5 МБ.", "en": "The picture is too big. Up to 5 MB will do."},
     "brand.bad_logo": {"ru": "Не смогла открыть картинку. Нужен JPG, PNG или WebP.", "en": "I couldn't open the picture. JPG, PNG or WebP will do."},
     "brand.no_avatar": {"ru": "У канала нет аватарки, или я её не вижу. Загрузи логотип сам.", "en": "The channel has no photo, or I can't see it. Upload a logo yourself."},
+    # ------------------------------------------------------------ тарифы на год
+    "pay.year_title": {"ru": "Золотые чернила на год", "en": "Golden Ink for a year"},
+    "pay.year_text": {
+        "ru": "Все твои розыгрыши золотые 365 дней: конкурсы, мгновенные призы, расписание, повторы, советник и анализ. Сам год не продлевается.",
+        "en": "All your giveaways are golden for 365 days: contests, instant prizes, schedule, repeats, the advisor and the analysis. It doesn't renew by itself."},
+    "pay.inkyear_title": {"ru": "Свои чернила на год", "en": "Your own ink for a year"},
+    "pay.inkyear_text": {
+        "ru": "365 дней в цвете твоего канала и с его логотипом. Всё золотое внутри. Сам год не продлевается.",
+        "en": "365 days in your channel's colour, with its logo. Everything golden is included. It doesn't renew by itself."},
+    "pay.thanks_year": {
+        "ru": "Мур-р-р! Золотой год начался ✨ Всё золотое твоё до {until}. Сам он не продлится, поэтому напомню за две недели до конца.",
+        "en": "Purr-r-r! Your golden year has begun ✨ Everything golden is yours until {until}. It doesn't renew by itself, so I'll remind you two weeks before the end."},
+    "pay.thanks_inkyear": {
+        "ru": "Мур-р-р! «Свои чернила» твои до {until} 🎨 Цвет и логотип выбираются в приложении. Сам год не продлится, напомню за две недели до конца.",
+        "en": "Purr-r-r! Your own ink is yours until {until} 🎨 Pick the colour and the logo in the app. The year doesn't renew by itself, I'll remind you two weeks before the end."},
+    "pay.stop_by_hand": {
+        "ru": "\n\n⚠️ Продлевается ещё и месяц, а отключить его у меня не вышло. Отключи его в Telegram: Настройки → Мои звёзды. Иначе звёзды спишутся ещё раз.",
+        "en": "\n\n⚠️ Your monthly plan still renews and I couldn't turn that off. Do it in Telegram: Settings → My Stars. Otherwise you'll be charged again."},
+    "pay.ending_year": {
+        "ru": "Золотой год заканчивается {until}. Сам он не продлится: если хочешь, чтобы повторы, советник и анализ остались, загляни в «Золотые чернила».",
+        "en": "Your golden year ends on {until}. It won't renew by itself: if you'd like to keep repeats, the advisor and the analysis, look into Golden Ink."},
+    "pay.ending_inkyear": {
+        "ru": "Год «Своих чернил» заканчивается {until}. Сам он не продлится: если хочешь, чтобы новые розыгрыши выходили в цвете канала, загляни в «Золотые чернила».",
+        "en": "Your year of own ink ends on {until}. It won't renew by itself: if you'd like new giveaways to keep your channel's colour, look into Golden Ink."},
+    "pay.year_off": {"ru": "Оплата на год пока закрыта.", "en": "Yearly plans aren't available yet."},
+    "pay.already_year": {
+        "ru": "У тебя уже оплачено надолго вперёд. Следующий год можно взять за полтора месяца до конца.",
+        "en": "You're already paid up for a long time. You can take the next year a month and a half before the end."},
+    # ------------------------------------------------------------ копия базы
+    "backup.counts": {
+        "ru": "Люди: {users}, каналы: {channels}, розыгрыши: {giveaways}, участия: {participants}",
+        "en": "People: {users}, channels: {channels}, giveaways: {giveaways}, entries: {participants}"},
+    "backup.caption": {
+        "ru": "🗂 <b>Копия базы</b>, {at}\n{counts}\nРазмер: {size}\n\nВнутри данные участников, поэтому никому её не пересылай. Чтобы восстановить базу, отправь этот файл мне сюда.",
+        "en": "🗂 <b>Database copy</b>, {at}\n{counts}\nSize: {size}\n\nIt holds participants' data, so don't forward it to anyone. To restore the database, send this file to me here."},
+    "backup.shrunk": {
+        "ru": "⚠️ Данных стало заметно меньше: было {was} записей, стало {now}. Прежнюю копию из чата не убираю. Если это неожиданно, напиши разработчику.",
+        "en": "⚠️ There's noticeably less data: {was} records before, {now} now. I'm keeping the previous copy in the chat. If you didn't change anything, tell the developer."},
+    "backup.too_big": {"ru": "Копия получилась больше 50 МБ, а такие файлы Telegram от ботов не принимает.", "en": "The copy is over 50 MB, and Telegram doesn't accept such files from bots."},
+    "backup.not_sent": {"ru": "Не получилось отправить копию. Проверь, что чат со мной не заблокирован.", "en": "I couldn't send the copy. Check that you haven't blocked me."},
+    "backup.big_file": {"ru": "Файл больше 20 МБ, такой Telegram не даёт мне скачать.", "en": "The file is over 20 MB, Telegram won't let me download it."},
+    "backup.broken": {"ru": "Файл повреждён, восстановить базу из него нельзя.", "en": "The file is damaged, the database can't be restored from it."},
+    "backup.newer": {"ru": "Эту копию сделала более новая версия бота. Сначала обнови меня.", "en": "This copy was made by a newer version of the bot. Update me first."},
+    "backup.ask": {
+        "ru": "Это копия базы от {at}.\n\n<b>В копии</b>\n{copy}\n\n<b>Сейчас у меня</b>\n{now}\n\nЕсли восстановить, всё нынешнее заменится тем, что в копии. На всякий случай я сначала пришлю копию того, что есть сейчас.",
+        "en": "This is a database copy from {at}.\n\n<b>In the copy</b>\n{copy}\n\n<b>What I have now</b>\n{now}\n\nIf you restore it, everything I have now is replaced by the copy. Just in case, I'll first send you a copy of the current data."},
+    "kb.restore": {"ru": "Заменить базу этой копией", "en": "Replace the database with this copy"},
+    "kb.no_restore": {"ru": "Ничего не менять", "en": "Change nothing"},
+    "backup.kept": {"ru": "Хорошо, ничего не меняю.", "en": "All right, nothing changes."},
+    "backup.working": {"ru": "Восстанавливаю. Это займёт немного времени.", "en": "Restoring. This will take a little while."},
+    "backup.failed": {"ru": "Не получилось, база осталась прежней. Подробности — в панели, на вкладке «Ошибки».", "en": "It didn't work, the database is unchanged. See the “Errors” tab in the panel."},
+    "backup.stale": {"ru": "Отправь мне файл с копией ещё раз.", "en": "Send me the copy file again."},
+    "backup.restored": {"ru": "✅ <b>База восстановлена</b> из копии от {at}.\n{counts}", "en": "✅ <b>The database is restored</b> from the copy of {at}.\n{counts}"},
+    "backup.gifts_found": {"ru": "Подарков, которые я успела вручить уже после копии: {count}. Второй раз их не отправлю.", "en": "Gifts I had already handed over after the copy: {count}. I won't send them again."},
+    "backup.not_checked": {
+        "ru": "Telegram не ответил, поэтому подарки, оплаченные звёздами, я пока придержала.", "en": "Telegram didn't answer, so I'm holding the gifts paid with stars for now."},
+    "backup.moved_all": {
+        "ru": "Розыгрышей с прошедшим сроком: {count}. Их итоги и посты могли уже выйти, поэтому я перенесла их на сутки и написала организаторам.",
+        "en": "Giveaways past their time: {count}. Their results or posts may already be out, so I moved them by a day and wrote to the organizers."},
+    "backup.moved": {
+        "ru": "Мне пришлось восстановить базу из копии. Срок розыгрыша «{title}» прошёл, пока её не было, поэтому итоги перенесены на {at}.\n\nЕсли победителей уже объявили, нажми «Итоги уже были», и я ничего объявлять не буду. Если нет, можно дождаться или завершить розыгрыш сейчас в приложении.",
+        "en": "I had to restore the database from a copy. The time of the giveaway “{title}” passed meanwhile, so the results are moved to {at}.\n\nIf the winners have already been announced, tap “Results are already out” and I won't announce anything. If not, wait or end the giveaway now in the app."},
+    "backup.moved_post": {
+        "ru": "Мне пришлось восстановить базу из копии. Пост «{title}» должен был выйти, пока её не было, поэтому выход перенесён на {at}.\n\nЕсли он уже вышел, убери розыгрыш из расписания в приложении.",
+        "en": "I had to restore the database from a copy. The post “{title}” was due meanwhile, so it's moved to {at}.\n\nIf it's already out, remove the giveaway from the schedule in the app."},
+    "kb.was": {"ru": "Итоги уже были", "en": "Results are already out"},
+    "backup.was": {"ru": "Поняла, больше ничего не объявлю.", "en": "Got it, I won't announce anything."},
+    "backup.frozen": {
+        "ru": "🎁 В розыгрыше №{id} «{title}» оплачены подарки. После копии базы я вручала подарки, но не могу понять, были ли среди них эти. Поэтому пока ничего здесь не дарю и звёзды не возвращаю.\n\nПроверь список операций бота со звёздами. Если подарки из этого розыгрыша не уходили, разреши мне продолжить.",
+        "en": "🎁 Gifts are paid for in giveaway #{id} “{title}”. I handed over gifts after the copy was made but can't tell if these were among them. So I'm neither sending gifts nor refunding stars here for now.\n\nCheck the bot's list of star transactions. If the gifts from this giveaway were not sent, let me go on."},
+    "kb.thaw": {"ru": "Не уходили, можно дарить", "en": "Not sent, go on"},
+    "backup.thawed": {"ru": "Хорошо, продолжаю дарить.", "en": "All right, I'll go on with the gifts."},
+    # ------------------------------------------------------------ подарочные ссылки
+    "present.open": {"ru": "🎁 Тебе дарят золотой розыгрыш! Забери его в приложении.", "en": "🎁 You've been given a golden giveaway! Claim it in the app."},
+    "present.gone": {"ru": "Такой ссылки нет. Возможно, в ней опечатка.", "en": "There's no such link. Maybe it has a typo."},
+    "present.taken": {"ru": "🎁 По ссылке «{name}» забрали золотой пост: {who}. Осталось: {left}.", "en": "🎁 A golden post was claimed with the link “{name}”: {who}. Left: {left}."},
     # ------------------------------------------------------------ приглашения и письма
     "invite.welcome": {
         "ru": "Привет! Тебя позвал другой организатор 🐾\n\nПодключи канал и проведи первый розыгрыш: когда наберётся {need} участников, после итогов вы оба получите по золотому посту.",

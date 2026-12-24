@@ -9,7 +9,7 @@ from aiogram.types import StarTransaction, TransactionPartnerUser, User
 from conftest import CHANNEL, OWNER, drain, edit
 from test_play import form, path
 
-from bot.database import crud
+from bot.database import crud, flags
 from bot.database import gifts as db
 from bot.database.engine import session_maker
 from bot.database.models import GiftStatus, GiveawayStatus
@@ -24,7 +24,7 @@ BEAR, YEAR = {"id": "bear"}, {"premium": 12}
 async def opened(bot):
     """Владелец уже проверил подарки и включил их для всех."""
     async with session_maker() as session:
-        await db.set_open(session, on=True)
+        await flags.turn(session, flags.GIFTS, on=True)
 
 
 async def pay(gifts_, fee, post=0, charge="g1", user=OWNER):

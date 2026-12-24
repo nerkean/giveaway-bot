@@ -120,7 +120,7 @@ async def test_brand_includes_golden_month(bot, api, telegram):
     await subscribe(billing.SUB, charge="s1", stars=150)
     await subscribe()
     async with session_maker() as session:
-        await billing.stop_smaller_plan(bot, session, OWNER)
+        await billing.stop_covered(bot, session, OWNER, billing.BRAND)
     person = await user()
     assert person.has_brand and person.has_active_premium and person.renewal_off and not person.brand_renewal_off
     assert [c.is_canceled for c in telegram.calls if isinstance(c, methods.EditUserStarSubscription)] == [True]

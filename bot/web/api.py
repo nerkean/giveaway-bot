@@ -795,20 +795,28 @@ async def premium_view(request: web.Request) -> web.Response:
         payments = await billing.list_payments(session, user.id)
         credits = await billing.list_credits(session, user.id)
         renewing = {kind: await billing.has_renewing_subscription(session, user.id, kind) for kind in billing.SUBSCRIPTIONS}
+        years = await billing.years_open(session, user.id)
     golden = bool(db_user and db_user.is_premium and (db_user.premium_until is None or db_user.premium_until > now))
 
-    def bought(kind: str) -> bool:  # подписку оформили за звёзды, а не выдали вручную
+    def bought(kind: str) -> bool:  # тариф оплачен звёздами, а не выдан вручную
         return any(p.kind == kind and p.until and p.until > now and p.status != PayStatus.REFUNDED for p in payments)
+
+    def manageable(kind: str, year: str) -> bool:  # с оплаченным годом продлевать месяц незачем; отключить, если ещё включён, можно
+        return bought(kind) and (renewing[kind] or not bought(year))
 
     return web.json_response({
         "active": bool(db_user and db_user.has_active_premium),
         "until": _iso(db_user.premium_until) if golden and db_user else None,
         "renewing": renewing[billing.SUB],
-        "manageable": golden and bought(billing.SUB),
+        "manageable": golden and manageable(billing.SUB, billing.YEAR),
+        "yearly": golden and bought(billing.YEAR),
         "brand": {"active": bool(db_user and db_user.has_brand), "until": _iso(db_user.brand_until) if db_user and db_user.has_brand else None,
-                  "renewing": renewing[billing.BRAND], "manageable": bool(db_user and db_user.has_brand) and bought(billing.BRAND)},
+                  "renewing": renewing[billing.BRAND], "manageable": bool(db_user and db_user.has_brand) and manageable(billing.BRAND, billing.INK_YEAR),
+                  "yearly": bool(db_user and db_user.has_brand) and bought(billing.INK_YEAR)},
         "credits": len(credits),
-        "prices": {"post": settings.price_post, "sub": settings.price_subscription, "brand": settings.price_brand},
+        "prices": {kind: billing.price(kind) for kind in (billing.POST, *billing.SUBSCRIPTIONS, *billing.YEARLY)},
+        # Какой год можно купить сейчас; пусто — продажа на год закрыта или уже оплачено надолго.
+        "years": [kind for kind in billing.YEARLY if billing.can_take_year(db_user, kind)] if years else [],
         "payments": [{"id": p.id, "kind": p.kind, "stars": p.stars, "status": p.status, "date": _iso(p.created_at),
                       "giveaway": p.giveaway_id} for p in payments],
     })
@@ -890,7 +898,7 @@ async def pay_gifts(request: web.Request) -> web.Response:
 @routes.post("/api/pay/{kind}")
 async def pay(request: web.Request) -> web.Response:
     kind, lang = request.match_info["kind"], request["lang"]
-    if kind not in (billing.POST, *billing.SUBSCRIPTIONS):
+    if kind not in (billing.POST, *billing.SUBSCRIPTIONS, *billing.YEARLY):
         return json_error(404, "not found")
     async with session_maker() as session:
         try:

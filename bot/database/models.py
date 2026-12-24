@@ -238,6 +238,8 @@ class Giveaway(Base):
     # Подарки Telegram по местам (пусто — на этом месте обычный приз) и оплата, из которой они куплены (services/gifts.py).
     gifts: Mapped[list[dict[str, Any] | None] | None] = mapped_column(JSON(none_as_null=True))
     gift_payment_id: Mapped[int | None] = mapped_column(Integer)
+    # Базу восстановили из копии, и подарки могли уйти раньше: пока владелец не проверит, бот не дарит их и не возвращает звёзды.
+    frozen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Снимок оформления на момент публикации: {ink, logo} (services/brand.py).
     brand: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     # Анализ: итоговые числа после удаления Visit и [проверено, осталось] подписчиков через неделю.
@@ -413,15 +415,56 @@ class Payment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
-    kind: Mapped[str] = mapped_column(String(8))  # post | sub | brand | gifts
+    kind: Mapped[str] = mapped_column(String(8))  # post | sub | brand | gifts | year | inkyear
     parts: Mapped[dict[str, int] | None] = mapped_column(JSON(none_as_null=True))  # для gifts: {gifts, fee, post}
     stars: Mapped[int] = mapped_column(Integer)
     charge_id: Mapped[str] = mapped_column(String(256), unique=True)
     status: Mapped[str] = mapped_column(String(16), index=True)
     held_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     giveaway_id: Mapped[int | None] = mapped_column(Integer)
-    until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # для подписки: оплачено до
+    until: Mapped[datetime | None] = mapped_column(UTCDateTime)  # для подписки и года: оплачено до
+    told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # напомнили, что год заканчивается
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class GoldLink(Base):
+    """Подарочная ссылка владельца бота: золотой пост тем, кто открыл её первыми (services/presents.py)."""
+
+    __tablename__ = "gold_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(16), unique=True)
+    name: Mapped[str] = mapped_column(String(60))  # кому или откуда, видит только владелец
+    places: Mapped[int] = mapped_column(Integer)
+    taken: Mapped[int] = mapped_column(Integer, default=0)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class GoldVisit(Base):
+    """Человек открыл подарочную ссылку и, может быть, забрал подарок."""
+
+    __tablename__ = "gold_visits"
+    __table_args__ = (UniqueConstraint("link_id", "user_tg_id", name="uq_gold_visit"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("gold_links.id", ondelete="CASCADE"), index=True)
+    user_tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class Backup(Base):
+    """Копия базы, отправленная владельцу (services/backup.py). Сама в копию не входит."""
+
+    __tablename__ = "backups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    made_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    size: Mapped[int] = mapped_column(Integer)
+    counts: Mapped[dict[str, int]] = mapped_column(JSON)  # сколько строк в главных таблицах
+    messages: Mapped[list[list[int]]] = mapped_column(JSON)  # [[чат, сообщение], …]
+    keep: Mapped[bool] = mapped_column(Boolean, default=False)  # недельная: из чата её не убираем
 
 
 class Visit(Base):

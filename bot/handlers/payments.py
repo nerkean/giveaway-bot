@@ -49,11 +49,18 @@ async def on_paid(message: Message, session: AsyncSession, bot: Bot, lang: str) 
         session, user_id=user_id, kind=kind, stars=payment.total_amount,
         charge_id=payment.telegram_payment_charge_id, paid_at=paid_at, until=until, parts=parts,
     )
-    if recorded and not (payment.is_recurring and not payment.is_first_recurring):  # о продлениях молчим
+    first = not (payment.is_recurring and not payment.is_first_recurring)
+    # Даже если оплату уже записала сверка: иначе прежний тариф так и продолжал бы продлеваться.
+    stopped = await billing.stop_covered(bot, session, user_id, kind) if first else True
+    if recorded and first:  # о продлениях молчим
         tz = await crud.user_tz(session, message.chat.id)
-        if kind == billing.BRAND:
-            await billing.stop_smaller_plan(bot, session, user_id)
+        if kind in billing.YEARLY:
+            user = await crud.get_user(session, user_id)
+            assert user is not None
+            until = user.brand_until if kind == billing.INK_YEAR else user.premium_until
         text = t(lang, f"pay.thanks_{kind}", until=fmt_dt(until, tz, lang) if until else "")
+        if not stopped:
+            text += t(lang, "pay.stop_by_hand")
         await mascot.send(bot, message.chat.id, "win", text, premium_kb(lang))
 
 

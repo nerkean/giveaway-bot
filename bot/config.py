@@ -38,10 +38,15 @@ class Settings(BaseSettings):
     price_post: int = Field(50, ge=1, le=10_000)
     price_subscription: int = Field(150, ge=1, le=10_000)
     price_brand: int = Field(450, ge=1, le=10_000)  # «Свои чернила»: золотой месяц и оформление под бренд
+    # То же на год, одним платежом. Telegram сам продлевает только 30-дневные подписки. Продажу включают в панели владельца.
+    price_year: int = Field(1200, ge=1, le=10_000)
+    price_brand_year: int = Field(3600, ge=1, le=10_000)
     # Подарки Telegram победителям: комиссия сервиса в процентах и предел одного счёта в звёздах.
     gifts_enabled: bool = True
     gift_fee_percent: int = Field(10, ge=0, le=100)
     gift_limit: int = Field(5000, ge=15, le=10_000)
+    # Каждую ночь присылать администраторам копию базы (services/backup.py).
+    backup_enabled: bool = True
     # Контакт для вопросов о данных (@username или почта): показывается в /privacy и на странице о данных.
     support_contact: str | None = None
     # Сколько секунд действительна подпись Telegram у запросов Mini App.

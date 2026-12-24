@@ -1,4 +1,4 @@
-"""API организатора: «Свои чернила», советник, приглашения и письмо с новинками афиши."""
+"""API организатора: «Свои чернила», советник, приглашения, подарочные ссылки и письмо с новинками афиши."""
 import logging
 
 from aiogram import Bot
@@ -10,7 +10,7 @@ from bot.config import settings
 from bot.database import crud
 from bot.database.engine import session_maker
 from bot.i18n import t
-from bot.services import advisor, brand, invites
+from bot.services import advisor, billing, brand, invites, presents
 from bot.services.giveaway_post import app_link
 from bot.utils import mascot
 from bot.utils.time import ensure_utc
@@ -32,10 +32,11 @@ async def brand_view(request: web.Request) -> web.Response:
     async with session_maker() as session:
         db_user = await crud.get_user(session, user.id)
         channels = await crud.list_channels(session, user.id)
+        year = await billing.years_open(session, user.id) and billing.can_take_year(db_user, billing.INK_YEAR)
     active = bool(db_user and db_user.has_brand)
     return web.json_response({
         "active": active, "until": ensure_utc(db_user.brand_until).isoformat() if active and db_user and db_user.brand_until else None,
-        "price": settings.price_brand, "palette": brand.PALETTE,
+        "price": settings.price_brand, "price_year": settings.price_brand_year if year else None, "palette": brand.PALETTE,
         "channels": [{"id": c.id, "title": c.title, "username": c.username, "ink": c.ink, "logo": brand.logo_url(c.logo)} for c in channels],
     })
 
@@ -161,3 +162,42 @@ async def digest(request: web.Request) -> web.Response:
         await crud.upsert_user(session, user.id, user.username, user.first_name)
         await crud.set_digest(session, user.id, on=on, lang=lang)
     return web.json_response({"ok": True})
+
+
+# ---------------------------------------------------------------- подарочные ссылки
+
+
+def _present_json(gift: presents.Gift, *, channels: bool, preview: bool = False) -> web.Response:
+    return web.json_response({"state": gift.state, "used": gift.used, "channels": channels, "preview": preview})
+
+
+@routes.get("/api/presents/{code}")
+async def present_view(request: web.Request) -> web.Response:
+    """Что по этой ссылке: {state: ready | mine | busy | over, used, channels — есть ли у человека канал}."""
+    user: User = request["user"]
+    async with session_maker() as session:
+        link = await presents.find(session, request.match_info["code"])
+        if link is None:
+            return json_error(404, t(request["lang"], "present.gone"))
+        channels = bool(await crud.list_channels(session, user.id))
+        if user.id in settings.admin_ids:  # владелец смотрит, как это выглядит: в счёт он не идёт
+            return _present_json(presents.Gift("ready"), channels=channels, preview=True)
+        return _present_json(await presents.look(session, link, user.id), channels=channels)
+
+
+@routes.post("/api/presents/{code}")
+async def present_claim(request: web.Request) -> web.Response:
+    user: User = request["user"]
+    async with session_maker() as session:
+        link = await presents.find(session, request.match_info["code"])
+        if link is None:
+            return json_error(404, t(request["lang"], "present.gone"))
+        channels = bool(await crud.list_channels(session, user.id))
+        if user.id in settings.admin_ids:
+            return _present_json(presents.Gift("mine"), channels=channels, preview=True)
+        before = await presents.look(session, link, user.id)
+        gift = await presents.claim(session, link, user.id)
+        fresh = await presents.find(session, request.match_info["code"])
+    if gift.state == "mine" and before.state == "ready" and fresh:
+        await presents.tell_owner(request.app["bot"], fresh, user.id, user.username)
+    return _present_json(gift, channels=channels)

@@ -114,6 +114,8 @@ _ADDED_COLUMNS = [
     ("visits", "quiz_wrong", "INTEGER NOT NULL DEFAULT 0"),
     ("draws", "scores", "JSON"),
     ("payments", "parts", "JSON"),
+    ("payments", "told", "BOOLEAN NOT NULL DEFAULT false"),
+    ("giveaways", "frozen", "BOOLEAN NOT NULL DEFAULT false"),
 ]
 
 

@@ -1,8 +1,11 @@
-"""Оплата звёздами Telegram (XTR): золотой пост, подписки на месяц и подарки победителям.
+"""Оплата звёздами Telegram (XTR): золотой пост, подписки на месяц, тарифы на год и подарки победителям.
 
 Золотой пост — это оплаченный Payment, который ещё не потрачен. При публикации он сначала
 придерживается (held), а после выхода поста помечается потраченным; если пост не вышел, возвращается
 владельцу и его можно использовать снова или вернуть звёзды.
+
+Год — разовый платёж: Telegram сам продлевает только 30-дневные подписки. Он прибавляется к тому, что уже оплачено,
+а продление месяца бот отключает, чтобы человек не платил дважды. За две недели до конца приходит напоминание.
 
 Telegram сообщает об оплате один раз, поэтому sync_transactions дополнительно сверяет список
 операций бота: оплата не потеряется, даже если в этот момент бот перезапускался.
@@ -22,20 +25,27 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
-from bot.database import crud
+from bot.database import crud, flags
 from bot.database import gifts as gift_db
 from bot.database.engine import session_maker
 from bot.database.models import Giveaway, GiveawayStatus, Payment, PayStatus, User
 from bot.i18n import t
+from bot.keyboards.inline import premium_kb
 from bot.services import gifts
-from bot.utils.time import ensure_utc, utcnow
+from bot.utils import mascot
+from bot.utils.time import DEFAULT_TZ, ensure_utc, fmt_dt, utcnow
 
 logger = logging.getLogger(__name__)
 
 CURRENCY = "XTR"
 POST, SUB, BRAND, GIFTS = "post", "sub", "brand", "gifts"
-SUBSCRIPTIONS = (SUB, BRAND)
+YEAR, INK_YEAR = "year", "inkyear"
+SUBSCRIPTIONS = (SUB, BRAND)  # продлеваются сами
+YEARLY = {YEAR: SUB, INK_YEAR: BRAND}  # разовая оплата на год и месячный тариф, который она заменяет
 SUB_PERIOD = timedelta(days=30)  # другого периода Telegram не разрешает
+YEAR_PERIOD = timedelta(days=365)
+RENEW_EARLY = timedelta(days=45)  # за столько до конца можно купить следующий год
+REMIND_BEFORE = timedelta(days=14)
 HOLD_FOR = timedelta(minutes=10)  # дольше публикация не длится: значит, бот перезапустили посреди неё
 
 
@@ -44,7 +54,8 @@ class BillingError(Exception):
 
 
 def price(kind: str) -> int:
-    return {POST: settings.price_post, SUB: settings.price_subscription, BRAND: settings.price_brand}[kind]
+    return {POST: settings.price_post, SUB: settings.price_subscription, BRAND: settings.price_brand,
+            YEAR: settings.price_year, INK_YEAR: settings.price_brand_year}[kind]
 
 
 class Payload(NamedTuple):
@@ -58,18 +69,38 @@ def make_payload(kind: str, user_id: int, parts: dict[str, int] | None = None) -
 
 
 def parse_payload(payload: str | None) -> Payload | None:
-    match = re.fullmatch(rf"({POST}|{SUB}|{BRAND}|{GIFTS}):(\d+)(?::(\d+)\.(\d+)\.(\d+))?", payload or "")
+    match = re.fullmatch(rf"({POST}|{SUB}|{BRAND}|{GIFTS}|{YEAR}|{INK_YEAR}):(\d+)(?::(\d+)\.(\d+)\.(\d+))?", payload or "")
     if match is None or (match[1] == GIFTS) != bool(match[3]):
         return None
     parts = {"gifts": int(match[3]), "fee": int(match[4]), "post": int(match[5])} if match[3] else None
     return Payload(match[1], int(match[2]), parts)
 
 
+async def years_open(session: AsyncSession, user_id: int) -> bool:
+    """Продаём ли год этому человеку. Пока владелец не включил продажу в панели, год видят только администраторы."""
+    return user_id in settings.admin_ids or await flags.is_on(session, flags.YEAR)
+
+
+def can_take_year(user: User | None, kind: str) -> bool:
+    """Год можно взять, пока оплачено не слишком много вперёд: иначе легко купить его дважды."""
+    if user is None:
+        return True
+    if kind == INK_YEAR:
+        return user.brand_until is None or user.brand_until - utcnow() < RENEW_EARLY
+    if user.has_brand:
+        return False  # «Свои чернила» уже включают золотой месяц
+    return not user.has_active_premium or bool(user.premium_until and user.premium_until - utcnow() < RENEW_EARLY)
+
+
 async def create_invoice(bot: Bot, session: AsyncSession, user_id: int, kind: str, lang: str) -> str:
     """Ссылка на счёт для WebApp.openInvoice."""
     user = await crud.get_user(session, user_id)
+    if kind in YEARLY and not await years_open(session, user_id):
+        raise BillingError("pay.year_off")
     if user and ((kind == SUB and user.has_active_premium) or (kind == BRAND and user.has_brand)):
         raise BillingError("pay.already_sub")
+    if kind in YEARLY and not can_take_year(user, kind):
+        raise BillingError("pay.already_year")
     title = t(lang, f"pay.{kind}_title")
     return await bot.create_invoice_link(
         title=title, description=t(lang, f"pay.{kind}_text"), payload=make_payload(kind, user_id),
@@ -101,7 +132,7 @@ async def record_payment(
         await crud.upsert_user(session, user_id, None, None)
     session.add(Payment(
         user_tg_id=user_id, kind=kind, stars=stars, charge_id=charge_id, created_at=paid_at, until=until, parts=parts,
-        status=PayStatus.USED if kind in SUBSCRIPTIONS else PayStatus.PAID,
+        status=PayStatus.USED if kind in SUBSCRIPTIONS or kind in YEARLY else PayStatus.PAID,
     ))
     try:
         await session.flush()
@@ -110,6 +141,9 @@ async def record_payment(
         return False
     if kind in SUBSCRIPTIONS and until:
         await _extend(session, user_id, until, kind)
+    if kind in YEARLY:
+        until = await _add_year(session, user_id, paid_at, kind)
+        await session.execute(update(Payment).where(Payment.charge_id == charge_id).values(until=until))
     await session.commit()
     logger.info("Payment recorded: %s, %s stars", kind, stars)
     return True
@@ -120,12 +154,55 @@ async def _extend(session: AsyncSession, user_id: int, until: datetime, kind: st
     assert user is not None
     if kind == BRAND:
         if user.brand_until is None or user.brand_until < until:
+            await _pause_year(session, user, until - max(user.brand_until or utcnow(), utcnow()))
             user.brand_until, user.brand_renewal_off = until, False
         return
     if user.is_premium and user.premium_until is None:
         return  # бессрочная подписка, выданный вручную
     if user.premium_until is None or user.premium_until < until:
         user.is_premium, user.premium_until, user.renewal_off = True, until, False
+
+
+async def _pause_year(session: AsyncSession, user: User, gap: timedelta) -> None:
+    """Пока действуют «Свои чернила», оплаченный золотой год ждёт: его дни не сгорают, а сдвигаются."""
+    if user.premium_until is None or gap <= timedelta(0):
+        return
+    years = list(await session.scalars(select(Payment).where(
+        Payment.user_tg_id == user.tg_id, Payment.kind == YEAR, Payment.status != PayStatus.REFUNDED, Payment.until > utcnow())))
+    for year in years:
+        assert year.until is not None
+        year.until += gap
+    if years:
+        user.premium_until += gap
+
+
+async def _add_year(session: AsyncSession, user_id: int, paid_at: datetime, kind: str) -> datetime | None:
+    """Год прибавляется к тому, что уже оплачено. None — у человека бессрочная подписка, прибавлять не к чему."""
+    user = await crud.get_user(session, user_id)
+    assert user is not None
+    if kind == INK_YEAR:
+        await _pause_year(session, user, YEAR_PERIOD)
+        user.brand_until = max(paid_at, user.brand_until or paid_at) + YEAR_PERIOD
+        return user.brand_until
+    if user.is_premium and user.premium_until is None:
+        return None
+    user.is_premium, user.premium_until = True, max(paid_at, user.premium_until or paid_at) + YEAR_PERIOD
+    return user.premium_until
+
+
+async def _take_year_back(session: AsyncSession, payment: Payment) -> None:
+    """Год вернули: остаётся то, что было оплачено без него."""
+    user = await crud.get_user(session, payment.user_tg_id)
+    if user is None:
+        return
+    now = utcnow()
+    monthly = await session.scalar(select(Payment.until).where(
+        Payment.user_tg_id == user.tg_id, Payment.kind == YEARLY[payment.kind], Payment.status != PayStatus.REFUNDED,
+    ).order_by(Payment.until.desc()).limit(1)) or now
+    if payment.kind == INK_YEAR:
+        user.brand_until = max(monthly, (user.brand_until or now) - YEAR_PERIOD, now)
+    elif user.is_premium and user.premium_until is not None:
+        user.premium_until = max(monthly, user.premium_until - YEAR_PERIOD, now)
 
 
 async def mark_refunded(session: AsyncSession, charge_id: str) -> None:
@@ -135,10 +212,13 @@ async def mark_refunded(session: AsyncSession, charge_id: str) -> None:
         return
     payment.status, payment.held_at = PayStatus.REFUNDED, None
     await session.flush()
+    if payment.kind in YEARLY:
+        await _take_year_back(session, payment)
     if payment.kind in SUBSCRIPTIONS:
         user = await crud.get_user(session, payment.user_tg_id)
+        same = [payment.kind, *(year for year, month in YEARLY.items() if month == payment.kind)]
         left = await session.scalar(select(Payment.until).where(
-            Payment.user_tg_id == payment.user_tg_id, Payment.kind == payment.kind, Payment.status != PayStatus.REFUNDED,
+            Payment.user_tg_id == payment.user_tg_id, Payment.kind.in_(same), Payment.status != PayStatus.REFUNDED,
         ).order_by(Payment.until.desc()).limit(1)) or utcnow()
         if user and payment.kind == BRAND:
             user.brand_until = left
@@ -256,9 +336,43 @@ async def remember_renewal(session: AsyncSession, user_id: int, *, on: bool, kin
     await session.commit()
 
 
-async def stop_smaller_plan(bot: Bot, session: AsyncSession, user_id: int) -> bool:
-    """Куплены «Свои чернила»: золотой месяц в них уже входит, и дважды платить не нужно."""
-    return await has_renewing_subscription(session, user_id) and await set_renewal(bot, session, user_id, on=False)
+async def stop_covered(bot: Bot, session: AsyncSession, user_id: int, kind: str) -> bool:
+    """Покупка уже включает тариф, который продлевается сам: отключаем продление, чтобы человек не платил дважды.
+
+    False — Telegram не дал отключить, и человеку нужно сделать это самому.
+    """
+    done = True
+    for smaller in {BRAND: (SUB,), YEAR: (SUB,), INK_YEAR: (SUB, BRAND)}.get(kind, ()):
+        if await has_renewing_subscription(session, user_id, smaller) and not await set_renewal(
+                bot, session, user_id, on=False, kind=smaller):
+            logger.error("Cannot turn off the renewal of a plan that a new purchase already covers")
+            done = False
+    return done
+
+
+async def remind_years(bot: Bot) -> None:
+    """За две недели до конца года пишем один раз: сам он не продлится. Уже продлил — молчим."""
+    now = utcnow()
+    async with session_maker() as session:
+        ending = list(await session.scalars(select(Payment).where(
+            Payment.kind.in_(YEARLY), Payment.status != PayStatus.REFUNDED, Payment.told.is_(False),
+            Payment.until > now, Payment.until <= now + REMIND_BEFORE).order_by(Payment.until).limit(50)))
+    for payment in ending:
+        async with session_maker() as session:
+            claimed = await session.execute(update(Payment).where(Payment.id == payment.id, Payment.told.is_(False)).values(told=True))
+            await session.commit()
+            user = await crud.get_user(session, payment.user_tg_id)
+        if not claimed.rowcount or user is None or payment.until is None:  # type: ignore[attr-defined]
+            continue
+        until = user.brand_until if payment.kind == INK_YEAR else user.premium_until
+        if until is None or until > payment.until + timedelta(days=1):
+            continue
+        lang = "en" if user.menu_url else user.digest_lang or "ru"
+        try:
+            await mascot.send(bot, user.tg_id, "wave", t(
+                lang, f"pay.ending_{payment.kind}", until=fmt_dt(payment.until, user.tz or DEFAULT_TZ, lang)), premium_kb(lang))
+        except TelegramAPIError as error:
+            logger.info("The end of a yearly plan was not announced: %s", error)
 
 
 # ---------------------------------------------------------------- золотой пост
@@ -347,6 +461,12 @@ async def release_credit(session: AsyncSession, giveaway: Giveaway) -> bool:
 # ---------------------------------------------------------------- сверка
 
 _offset = 0
+
+
+def forget_sync() -> None:
+    """Базу заменили: операции нужно сверить с самого начала."""
+    global _offset
+    _offset = 0
 
 
 async def sync_transactions(bot: Bot) -> None:

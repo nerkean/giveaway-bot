@@ -49,3 +49,10 @@ class ManageCb(CallbackData, prefix="gm"):
 
 class BroadcastCb(CallbackData, prefix="bc"):
     action: str  # send | cancel
+
+
+class BackupCb(CallbackData, prefix="bk"):
+    """Копия базы: restore и cancel — ответ на присланный файл; was — «итоги уже были»; thaw — подарки можно дарить."""
+
+    action: str
+    giveaway_id: int = 0

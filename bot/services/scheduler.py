@@ -36,7 +36,7 @@ from bot.database.models import (
 from bot.i18n import t
 from bot.keyboards.inline import claim_kb, manage_link_kb
 from bot.services import fairness, gifts, invites, live, play
-from bot.services.billing import release_credit, sync_transactions
+from bot.services.billing import release_credit, remind_years, sync_transactions
 from bot.services.giveaway_post import (
     edit_post,
     edit_results,
@@ -432,10 +432,11 @@ async def resume_unfinished(bot: Bot) -> None:
 
 async def housekeeping(bot: Bot) -> None:
     """Сверка оплат, анализ и вопросы победителям. Сбой одного не мешает другому; повторим при следующем запуске."""
-    from bot.services import afisha, brand, prizes
+    from bot.services import afisha, backup, brand, prizes
 
     for name, work in (("payments", sync_transactions), ("insights", update_insights), ("delivery", prizes.ask_delivery),
-                       ("gifts", gifts.settle), ("digest", afisha.send_digest), ("logos", brand.sweep)):
+                       ("gifts", gifts.settle), ("digest", afisha.send_digest), ("logos", brand.sweep),
+                       ("years", remind_years), ("backup", backup.nightly)):
         try:
             await work(bot)
         except TelegramNetworkError as error:

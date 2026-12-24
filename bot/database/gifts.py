@@ -8,7 +8,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database.models import (
-    Flag,
     GiftSend,
     GiftStatus,
     Giveaway,
@@ -164,14 +163,27 @@ async def owed(session: AsyncSession, owner_tg_id: int | None = None) -> list[tu
     return [(giveaway, await settled_places(session, giveaway.id)) for giveaway in list(await session.scalars(query))]
 
 
-# ---------------------------------------------------------------- доступ
+# ---------------------------------------------------------------- после восстановления базы
 
 
-async def is_open(session: AsyncSession) -> bool:
-    """Включил ли владелец подарки для всех организаторов."""
-    return bool(await session.scalar(select(Flag.enabled).where(Flag.key == "gifts")))
+async def frozen_ids(session: AsyncSession) -> list[int]:
+    return list(await session.scalars(select(Giveaway.id).where(Giveaway.frozen.is_(True)).order_by(Giveaway.id)))
 
 
-async def set_open(session: AsyncSession, *, on: bool) -> None:
-    await session.merge(Flag(key="gifts", enabled=on))
+async def thaw(session: AsyncSession, giveaway_ids: Sequence[int]) -> None:
+    await session.execute(update(Giveaway).where(Giveaway.id.in_(giveaway_ids)).values(frozen=False))
+    await session.commit()
+
+
+async def sent_since(session: AsyncSession, since: datetime) -> list[GiftSend]:
+    return list(await session.scalars(select(GiftSend).where(GiftSend.status == GiftStatus.SENT, GiftSend.place != CLOSED, GiftSend.at >= since)))
+
+
+async def record_sent(session: AsyncSession, giveaway_id: int, place: int, user_tg_id: int, gift: dict[str, Any], at: datetime) -> None:
+    """Подарок ушёл, а в копии базы об этом ещё не было."""
+    send = (await by_place(session, giveaway_id)).get(place)
+    if send is None:
+        session.add(GiftSend(giveaway_id=giveaway_id, place=place, user_tg_id=user_tg_id, gift=gift, status=GiftStatus.SENT, at=at))
+    else:
+        send.user_tg_id, send.status, send.at = user_tg_id, GiftStatus.SENT, at
     await session.commit()

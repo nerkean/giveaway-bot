@@ -11,21 +11,22 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
-from bot.database import crud, growth
-from bot.database import gifts as gift_db
+from bot.database import crud, flags, growth
 from bot.database.engine import session_maker
 from bot.database.models import (
     ErrorNote,
     Giveaway,
     GiveawayStatus,
+    GoldLink,
     Participant,
     Payment,
     PayStatus,
     User,
 )
 from bot.i18n import t
-from bot.services import afisha, billing, gifts
+from bot.services import afisha, backup, billing, gifts, presents
 from bot.services.antifraud import giveaway_code
+from bot.services.giveaway_post import app_link
 from bot.utils.telegram import post_link
 from bot.utils.time import ensure_utc, utcnow
 from bot.web.afisha_api import NEWCOMER
@@ -95,11 +96,13 @@ async def overview(request: web.Request) -> web.Response:
                 "stars": await crud.sum_by_period(session, Payment.created_at, edges, Payment.stars, kept),
                 "people": await crud.sum_by_period(session, User.created_at, edges),
                 "joins": await crud.sum_by_period(session, Participant.joined_at, edges)},
+            "backup": {"at": ensure_utc(last.made_at).isoformat(), "size": last.size} if (last := await backup.last_copy(session)) else None,
+            "year": {"open": await flags.is_on(session, flags.YEAR), "prices": [settings.price_year, settings.price_brand_year]},
             "path": {name: await growth.path(session, since, settings.admin_ids) for name, since in (("week", week), ("month", month), ("all", None))},
             "review": len(await crud.list_to_review(session)),
             "errors": await crud.count_rows(session, ErrorNote.id, ErrorNote.last_at >= week),
             "owed": await gifts.owed_stars(session),  # столько звёзд нельзя выводить: они ждут победителей
-            "gifts": {"ready": settings.gifts_enabled and bool(settings.public_url), "open": await gift_db.is_open(session)},
+            "gifts": {"ready": settings.gifts_enabled and bool(settings.public_url), "open": await flags.is_on(session, flags.GIFTS)},
         }
     try:
         data["balance"] = (await request.app["bot"].get_my_star_balance()).amount
@@ -118,8 +121,78 @@ async def open_gifts(request: web.Request) -> web.Response:
     except (ValueError, KeyError, TypeError):
         return json_error(400, "bad request")
     async with session_maker() as session:
-        await gift_db.set_open(session, on=on)
+        await flags.turn(session, flags.GIFTS, on=on)
     logger.info("Telegram gifts are %s for everyone", "on" if on else "off")
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/admin/year")
+@admin_only
+async def open_years(request: web.Request) -> web.Response:
+    """{on} — продажа тарифов на год. До этого их видят только администраторы."""
+    try:
+        on = (await request.json())["on"] is True
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, "bad request")
+    async with session_maker() as session:
+        await flags.turn(session, flags.YEAR, on=on)
+    logger.info("Yearly plans are %s for everyone", "on" if on else "off")
+    return web.json_response({"ok": True})
+
+
+@routes.post("/api/admin/backup")
+@admin_only
+async def make_backup(request: web.Request) -> web.Response:
+    """Прислать копию базы сейчас, не дожидаясь ночи."""
+    try:
+        copy = await backup.send(request.app["bot"], asked=True)
+    except backup.BadCopy as error:
+        return json_error(502, t(request["lang"], str(error)))
+    return web.json_response({"at": ensure_utc(copy.made_at).isoformat(), "size": copy.size})
+
+
+@routes.get("/api/admin/links")
+@admin_only
+async def links(request: web.Request) -> web.Response:
+    """Подарочные ссылки и что было с людьми, которые их открыли."""
+    async with session_maker() as session:
+        items = await presents.summary(session, settings.admin_ids)
+    for item in items:
+        item["url"] = await app_link(request.app["bot"], presents.param(item.pop("code")))
+    return web.json_response(items)
+
+
+@routes.post("/api/admin/links")
+@admin_only
+async def create_link(request: web.Request) -> web.Response:
+    """{name — кому или откуда, places — скольким людям}."""
+    try:
+        body = await request.json()
+        name, places = " ".join(str(body["name"]).split())[:60], body["places"]
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, t(request["lang"], "wa.bad_data"))
+    if not name or type(places) is not int or not 1 <= places <= presents.MAX_PLACES:
+        return json_error(400, t(request["lang"], "wa.bad_data"))
+    async with session_maker() as session:
+        link = await presents.create(session, name, places)
+    return web.json_response({"id": link.id, "url": await app_link(request.app["bot"], presents.param(link.code))}, status=201)
+
+
+@routes.post("/api/admin/links/{lid}")
+@admin_only
+async def close_link(request: web.Request) -> web.Response:
+    """{closed} — закрыть ссылку или открыть снова. Забранные подарки остаются у людей."""
+    lid = request.match_info["lid"]
+    try:
+        closed = (await request.json())["closed"] is True
+    except (ValueError, KeyError, TypeError):
+        return json_error(400, "bad request")
+    async with session_maker() as session:
+        link = await session.get(GoldLink, int(lid)) if lid.isdecimal() and len(lid) < 10 else None
+        if link is None:
+            return json_error(404, "not found")
+        link.closed = closed
+        await session.commit()
     return web.json_response({"ok": True})
 
 

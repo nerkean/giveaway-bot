@@ -24,10 +24,11 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramServerError,
 )
+from aiogram.types import TransactionPartnerUser
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
-from bot.database import crud
+from bot.database import crud, flags
 from bot.database import gifts as db
 from bot.database.engine import session_maker
 from bot.database.models import (
@@ -35,6 +36,7 @@ from bot.database.models import (
     GiftSend,
     GiftStatus,
     Giveaway,
+    GiveawayStatus,
     Participant,
 )
 from bot.i18n import t
@@ -89,7 +91,7 @@ async def open_for(user_id: int) -> bool:
     if user_id in settings.admin_ids:
         return True
     async with session_maker() as session:
-        return await db.is_open(session)
+        return await flags.is_on(session, flags.GIFTS)
 
 
 async def parse(bot: Bot, raw: Any, places: int, user_id: int) -> list[dict[str, Any] | None] | None:
@@ -158,6 +160,8 @@ async def award(bot: Bot, giveaway: Giveaway, winner: Participant) -> GiftSend |
 
 async def deliver(bot: Bot, giveaway: Giveaway, send: GiftSend) -> GiftSend:
     """Одна попытка отправки. Начать её может только один процесс."""
+    if giveaway.frozen:
+        return send  # после восстановления базы ждём, пока владелец проверит, не ушёл ли этот подарок раньше
     async with session_maker() as session:
         if not await db.begin_send(session, send.id):
             return await db.get_send(session, send.id) or send
@@ -210,7 +214,7 @@ async def refund(bot: Bot, giveaway: Giveaway) -> bool:
     """Возвращает организатору весь счёт, если ни один подарок не ушёл. False — возвращать нечего или уже нельзя."""
     from bot.services import billing
 
-    if giveaway.gift_payment_id is None:
+    if giveaway.gift_payment_id is None or giveaway.frozen:
         return False
     async with session_maker() as session:
         if not await db.close_unsent(session, giveaway.id):
@@ -299,6 +303,53 @@ async def confirm(session: AsyncSession, user_id: int, stars: int, at: datetime)
     if giveaway and user_id != giveaway.owner_tg_id:
         await crud.set_delivery(session, send.giveaway_id, user_id, Delivery.YES)
     logger.info("Giveaway #%s: a gift is confirmed by the list of transactions", send.giveaway_id)
+
+
+async def reconcile(bot: Bot, since: datetime) -> tuple[int, list[int]]:
+    """Базу восстановили из копии: ищет в операциях Telegram подарки, которые ушли уже после неё, и отмечает их.
+
+    Возвращает, сколько нашли, и розыгрыши, где ничего не дарим и не возвращаем, пока владелец не проверит сам:
+    подарки после копии были, но кому из победителей какой, определить нельзя.
+    """
+    spent: list[tuple[int, int, datetime]] = []
+    offset = 0
+    while page := (await bot.get_star_transactions(offset=offset, limit=100)).transactions:
+        offset += len(page)
+        spent += [(item.receiver.user.id, item.amount, ensure_utc(item.date)) for item in page
+                  if isinstance(item.receiver, TransactionPartnerUser)
+                  and item.receiver.transaction_type in ("gift_purchase", "premium_purchase") and ensure_utc(item.date) >= since]
+    found = 0
+    async with session_maker() as session:
+        for send in await db.sent_since(session, since - timedelta(minutes=2)):  # эти уже есть в копии
+            known = next((one for one in spent if one[:2] == (send.user_tg_id, send.gift["stars"])), None)
+            if known:
+                spent.remove(known)
+        frozen = await db.frozen_ids(session)
+        settled = []
+        for giveaway_id in frozen:
+            giveaway = await crud.get_giveaway(session, giveaway_id)
+            assert giveaway is not None
+            winners = {w.place: w for w in await crud.list_winners(session, giveaway_id) if w.place}
+            closed = await db.settled_places(session, giveaway_id)
+            wanted = {place: gift for place in range(1, giveaway.winners_count + 1) if (gift := gift_for(giveaway, place)) and place not in closed}
+            if giveaway.status == GiveawayStatus.FINISHED:
+                for place, gift in list(wanted.items()):
+                    # Победителю, а если место осталось без него — организатору.
+                    person = winners[place].user_tg_id if place in winners else giveaway.owner_tg_id
+                    match = next((one for one in spent if one[:2] == (person, gift["stars"])), None)
+                    if match is None:
+                        continue
+                    spent.remove(match)
+                    await db.record_sent(session, giveaway_id, place, person, gift, match[2])
+                    if place in winners:
+                        await crud.claim_prize(session, giveaway_id, person, delivered=True)
+                        await crud.set_delivery(session, giveaway_id, person, Delivery.YES)
+                    del wanted[place]
+                    found += 1
+            if not wanted:
+                settled.append(giveaway_id)
+        await db.thaw(session, frozen if not spent else settled)
+        return found, await db.frozen_ids(session)
 
 
 async def release_unknown(session: AsyncSession, synced_at: datetime) -> None:

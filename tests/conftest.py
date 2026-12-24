@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,8 @@ os.environ.update(
     PRICE_POST="50",  # тесты не зависят от того, какие цены стоят сейчас
     PRICE_SUBSCRIPTION="150",
     PRICE_BRAND="450",
+    PRICE_YEAR="1200",
+    PRICE_BRAND_YEAR="3600",
     COUNTER_UPDATE_INTERVAL="0",
     DATABASE_URL=os.environ.get("TEST_DATABASE_URL")
     or f"sqlite+aiosqlite:///{tempfile.mkdtemp()}/test.db",
@@ -52,6 +55,8 @@ from aiogram.types import (
     Chat,
     ChatMemberLeft,
     ChatMemberMember,
+    File,
+    FSInputFile,
     Gift,
     Gifts,
     Message,
@@ -86,11 +91,14 @@ class FakeTelegram(BaseSession):
         self._ids = itertools.count(500)
         self.transactions: list[Any] = []  # список операций со звёздами
         self.errors: dict[type, Exception] = {}  # какой метод какой ошибкой ответит
+        self.files: dict[int, list[bytes]] = defaultdict(list)  # присланные файлы по чатам
+        self.stored: dict[str, bytes] = {}  # что бот скачает по file_id
 
     async def close(self) -> None: ...
 
     async def stream_content(self, *args: Any, **kwargs: Any) -> AsyncIterator[bytes]:
-        yield b"JPEG"
+        url = str(kwargs.get("url") or args[0])
+        yield next((data for name, data in self.stored.items() if url.endswith(name)), b"JPEG")
 
     def sent(self, chat_id: int) -> list[str]:
         """Тексты новых сообщений в чат."""
@@ -123,11 +131,15 @@ class FakeTelegram(BaseSession):
         if isinstance(method, methods.GetChatMember):
             user = User(id=method.user_id, is_bot=False, first_name="u")
             return ChatMemberMember(user=user) if user.id in self.subscribers else ChatMemberLeft(user=user)
-        if isinstance(method, (methods.SendPhoto, methods.SendMessage)):
+        if isinstance(method, methods.SendDocument) and isinstance(method.document, FSInputFile):
+            self.files[method.chat_id].append(Path(method.document.path).read_bytes())
+        if isinstance(method, methods.GetFile):
+            return File(file_id=method.file_id, file_unique_id="u", file_path=method.file_id)
+        if isinstance(method, (methods.SendPhoto, methods.SendMessage, methods.SendDocument)):
             chat = Chat(id=method.chat_id, type="private" if method.chat_id > 0 else "channel")
             extra = (
                 {"photo": [PhotoSize(file_id="FILE", file_unique_id="u", width=1, height=1)]}
-                if isinstance(method, methods.SendPhoto) else {"text": method.text}
+                if isinstance(method, methods.SendPhoto) else {"text": getattr(method, "text", None)}
             )
             return Message(message_id=next(self._ids), date=now, chat=chat, **extra)
         return True

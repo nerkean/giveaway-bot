@@ -19,6 +19,7 @@ from bot.config import settings
 from bot.database.models import Channel, Giveaway, GiveawayStatus, Participant
 from bot.i18n import t
 from bot.keyboards.callbacks import (
+    BackupCb,
     BroadcastCb,
     CareCb,
     ChannelCb,
@@ -294,6 +295,28 @@ def care_kb(lang: str, user_id: int, user_lang: str) -> InlineKeyboardMarkup:
     """Ответить человеку, который написал через «Что-то не так?». Язык нужен, чтобы ответ пришёл на его языке."""
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
         text=t(lang, "care.reply"), callback_data=CareCb(user_id=user_id, lang=user_lang).pack())]])
+
+
+def restore_kb(lang: str) -> InlineKeyboardMarkup:
+    """Заменить ли базу присланной копией."""
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.restore"), callback_data=BackupCb(action="restore"))
+    kb.button(text=t(lang, "kb.no_restore"), callback_data=BackupCb(action="cancel"))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def after_restore_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup:
+    """Организатору: итоги перенесённого розыгрыша могли уже выйти."""
+    rows = [[InlineKeyboardButton(text=t(lang, "kb.was"), callback_data=BackupCb(action="was", giveaway_id=giveaway_id).pack())]]
+    if url := app_url(f"?p=g{giveaway_id}"):
+        rows.append([InlineKeyboardButton(text=t(lang, "kb.open_giveaway"), web_app=WebAppInfo(url=url))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def thaw_kb(lang: str, giveaway_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "kb.thaw"), callback_data=BackupCb(action="thaw", giveaway_id=giveaway_id).pack())]])
 
 
 def privacy_kb(lang: str, *, confirm: bool = False) -> InlineKeyboardMarkup:

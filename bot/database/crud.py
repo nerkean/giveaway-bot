@@ -32,6 +32,7 @@ from bot.database.models import (
     GiftSend,
     Giveaway,
     GiveawayStatus,
+    GoldVisit,
     Listing,
     Participant,
     Partner,
@@ -1191,6 +1192,7 @@ async def delete_user_data(session: AsyncSession, tg_id: int) -> list[int]:
         Visit.user_tg_id == tg_id, or_(Visit.giveaway_id.not_in(active), Visit.quiz_wrong == 0)))
     await session.execute(delete(Scratch).where(Scratch.user_tg_id == tg_id, Scratch.giveaway_id.not_in(active)))
     await session.execute(delete(Partner).where(Partner.user_tg_id == tg_id))
+    await session.execute(delete(GoldVisit).where(GoldVisit.user_tg_id == tg_id))
     await session.execute(delete(BonusTicket).where(
         or_(BonusTicket.user_tg_id == tg_id, BonusTicket.friend_tg_id == tg_id)))
     await session.execute(delete(Report).where(Report.user_tg_id == tg_id))
