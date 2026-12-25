@@ -71,14 +71,13 @@ async def on_refunded(message: Message, session: AsyncSession) -> None:
 
 
 @router.subscription()
-async def on_subscription(event: BotSubscriptionUpdated, session: AsyncSession, bot: Bot) -> None:
+async def on_subscription(event: BotSubscriptionUpdated, session: AsyncSession, bot: Bot, lang: str) -> None:
     """Человек сам отключил или вернул продление в настройках Telegram, либо на продление не хватило звёзд."""
     parsed = billing.parse_payload(event.invoice_payload)
     if parsed is None or parsed.user_id != event.user.id:
         return
     await billing.remember_renewal(session, event.user.id, on=event.state == "active", kind=parsed.kind)
     if event.state == "failed":
-        lang = detect_lang(event.user.language_code)
         await mascot.send(bot, event.user.id, "sad", t(lang, "pay.sub_failed"), premium_kb(lang))
 
 

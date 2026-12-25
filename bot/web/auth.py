@@ -6,9 +6,10 @@ from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
 from aiohttp import web
 
 from bot.config import settings
-from bot.i18n import detect_lang
+from bot.i18n import LANGS, detect_lang
 
 HEADER = "X-Telegram-Init-Data"
+LANG_HEADER = "X-Klyaksa-Lang"
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
 
@@ -39,5 +40,6 @@ async def auth_middleware(request: web.Request, handler: Handler) -> web.StreamR
         return json_error(401, "unauthorized")
     assert data.user is not None
     request["user"] = data.user
-    request["lang"] = detect_lang(data.user.language_code)
+    chosen = request.headers.get(LANG_HEADER)  # приложение говорит, на каком языке оно сейчас открыто
+    request["lang"] = chosen if chosen in LANGS else detect_lang(data.user.language_code)
     return await handler(request)

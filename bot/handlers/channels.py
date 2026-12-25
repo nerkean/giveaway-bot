@@ -25,7 +25,7 @@ from aiogram.types import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.database import crud
-from bot.i18n import detect_lang, t
+from bot.i18n import t
 from bot.keyboards.callbacks import ChannelCb, MenuCb
 from bot.keyboards.inline import cancel_add_channel_kb, channels_kb, pick_chat_kb
 from bot.utils import mascot
@@ -217,7 +217,7 @@ async def on_channel_input(
 
 
 @router.my_chat_member(F.chat.type.in_(ALLOWED_CHAT_TYPES))
-async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot) -> None:
+async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot, lang: str) -> None:
     """Бота сделали админом канала/группы (вручную, в настройках канала).
 
     Канал подключается тому, кто выдал права, — если у бота хватает прав и этот человек
@@ -227,7 +227,6 @@ async def on_bot_added(event: ChatMemberUpdated, session: AsyncSession, bot: Bot
     if not isinstance(event.new_chat_member, (ChatMemberAdministrator, ChatMemberOwner)):
         return
     user = event.from_user
-    lang = detect_lang(user.language_code)
     chat = event.chat
     title = chat.title or str(chat.id)
 

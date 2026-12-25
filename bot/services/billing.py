@@ -367,7 +367,7 @@ async def remind_years(bot: Bot) -> None:
         until = user.brand_until if payment.kind == INK_YEAR else user.premium_until
         if until is None or until > payment.until + timedelta(days=1):
             continue
-        lang = "en" if user.menu_url else user.digest_lang or "ru"
+        lang = user.lang or ("en" if user.menu_url else user.digest_lang or "ru")
         try:
             await mascot.send(bot, user.tg_id, "wave", t(
                 lang, f"pay.ending_{payment.kind}", until=fmt_dt(payment.until, user.tz or DEFAULT_TZ, lang)), premium_kb(lang))

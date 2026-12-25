@@ -25,7 +25,7 @@ from bot.database.models import (
     Partner,
     PayStatus,
 )
-from bot.i18n import t
+from bot.i18n import LANGS, t
 from bot.keyboards.inline import pick_channel_button, pick_chat_kb
 from bot.services import afisha, billing, brand, gifts, insight, menu, planner, team
 from bot.services import scheduler as gw_scheduler
@@ -245,6 +245,8 @@ async def me(request: web.Request) -> web.Response:
         "caption_limit": text_limit(True),
         "protection": bool(settings.public_url),
         "tz": (db_user.tz if db_user else None) or DEFAULT_TZ,
+        "tz_set": bool(db_user and db_user.tz),
+        "my_lang": db_user.lang if db_user else None,
         "zones": [[name, *titles] for name, titles in ZONES.items()],
         "afisha": bool(settings.public_url and settings.admin_ids),
         "admin": user.id in settings.admin_ids,
@@ -254,17 +256,22 @@ async def me(request: web.Request) -> web.Response:
 
 @routes.post("/api/me")
 async def update_me(request: web.Request) -> web.Response:
-    """Настройки человека. Пока одна — часовой пояс {tz}."""
+    """Настройки человека: часовой пояс {tz} и язык {lang}."""
     try:
-        tz = (await request.json())["tz"]
-    except (ValueError, KeyError, TypeError):
-        tz = None
-    if tz not in ZONES:
+        body = await request.json()
+        tz, lang = body.get("tz"), body.get("lang")
+    except (ValueError, AttributeError):
+        tz = lang = None
+    if (tz is None and lang is None) or (tz is not None and tz not in ZONES) or (lang is not None and lang not in LANGS):
         return json_error(400, t(request["lang"], "wa.bad_data"))
     user = _user(request)
     async with session_maker() as session:
-        await crud.upsert_user(session, user.id, user.username, user.first_name)
-        await crud.set_tz(session, user.id, tz)
+        db_user = await crud.upsert_user(session, user.id, user.username, user.first_name)
+        if tz:
+            await crud.set_tz(session, user.id, tz)
+        if lang:
+            await crud.set_lang(session, user.id, lang)
+            await menu.fit(_bot(request), session, db_user, lang)
     return web.json_response({"ok": True})
 
 
@@ -376,6 +383,7 @@ async def home(request: web.Request) -> web.Response:
         posters = await crud.list_afisha(session, limit=30) if request.query.get("afisha") else []
         mine = await crud.joined_among(session, user.id, [g.id for g in posters])
         posters = [g for g in posters if g.id not in mine and g.owner_tg_id != user.id]
+        posters.sort(key=lambda g: (g.lang or "ru") != request["lang"])  # сначала на языке человека
         sizes = await crud.count_participants_bulk(session, [g.id for g in posters[:3]])
         shown = [await poster_json(session, g, sizes.get(g.id, 0), None) for g in posters[:3]]
         # Совместные розыгрыши, куда человек вошёл партнёром.

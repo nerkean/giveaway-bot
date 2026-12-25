@@ -140,7 +140,7 @@ window.KlyaksaGames = (x) => {
   const loadShop = async () => (shop = shop || await x.api("GET", "/api/gifts"));
   const giftName = (g) => (g.premium ? T.premium_name(g.premium) : T.gift_name(g.emoji, g.stars));
   const giftShort = (g) => (g.premium ? T.premium_short(g.premium) : T.gift_short);
-  const giftArt = (g) => (g.premium ? `<span class="gift-art premium">${ICON.star}</span>` : `<span class="gift-art">${g.thumb ? `<img src="${esc(g.thumb)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(g.emoji)}'))">` : esc(g.emoji)}</span>`);
+  const giftArt = (g) => (g.premium ? `<span class="gift-art premium">${ICON.star}</span>` : `<span class="gift-art">${g.thumb ? `<img src="${esc(g.thumb)}" alt="" loading="lazy" data-miss="${esc(g.emoji)}">` : esc(g.emoji)}</span>`);
   // Последний приз достаётся всем остальным местам, поэтому и платить за него нужно столько же раз.
   function bill(state) {
     const list = state.gifts.slice(0, listed(state).length), places = list.length;

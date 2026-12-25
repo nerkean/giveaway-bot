@@ -153,11 +153,11 @@ async def send_digest(bot: Bot) -> None:
                 continue
             joined = await crud.joined_among(session, reader.tg_id, [g.id for g in items])
         fresh_after = ensure_utc(reader.digest_at) if reader.digest_at else now - timedelta(days=7)
+        lang, tz = reader.lang or reader.digest_lang or "ru", reader.tz or DEFAULT_TZ
         chosen = sorted((g for g in items if g.id not in joined and g.owner_tg_id != reader.tg_id),
-                        key=lambda g: (ensure_utc(g.created_at) < fresh_after, not g.is_premium, g.end_at))[:DIGEST_ITEMS]
+                        key=lambda g: ((g.lang or "ru") != lang, ensure_utc(g.created_at) < fresh_after, not g.is_premium, g.end_at))[:DIGEST_ITEMS]
         if not chosen:
             continue
-        lang, tz = reader.digest_lang or "ru", reader.tz or DEFAULT_TZ
         lines = [t(lang, "digest.line", title=html.escape(headline(g.text, 70)), channel=html.escape(names[g.id]),
                    end=fmt_dt(g.end_at, tz, lang)) for g in chosen]
         try:

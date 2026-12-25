@@ -103,6 +103,8 @@ async def test_page_headers(api):
         assert headers["X-Content-Type-Options"] == "nosniff" and "aiohttp" not in headers["Server"]
     for page in server.WEBAPP_DIR.glob("*.html"):  # встроенный код эти правила не пропустят
         assert not re.search(r"<script>|<script [^>]*>[^<]|\son\w+=", page.read_text(encoding="utf-8")), page.name
+    for script in server.WEBAPP_DIR.glob("*.js"):
+        assert not re.search(r"""<[^>]*\son[a-z]{4,}=\\?["']""", script.read_text(encoding="utf-8")), script.name
 
 
 # ---------------------------------------------------------------- ключ подписей

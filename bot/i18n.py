@@ -13,6 +13,9 @@ SUPPORTED_LANGS = ("ru", "en")
 _RU_LIKE = {"ru", "uk", "be", "kk"}
 
 
+LANGS = ("ru", "en")
+
+
 def detect_lang(language_code: str | None) -> str:
     if not language_code:
         return DEFAULT_LANG

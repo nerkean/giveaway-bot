@@ -44,7 +44,7 @@ async def poster_json(
         "channel": channel.title if channel else "", "username": channel.username if channel else None,
         "participants": participants, "winners_count": giveaway.winners_count, "golden": giveaway.is_premium,
         "end_at": ensure_utc(giveaway.end_at).isoformat(), "created_at": ensure_utc(giveaway.created_at).isoformat(),
-        "trust": trust, "mode": giveaway.mode, "brand": brand.look_json(giveaway),
+        "lang": giveaway.lang or "ru", "trust": trust, "mode": giveaway.mode, "brand": brand.look_json(giveaway),
     }
 
 

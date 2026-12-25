@@ -923,6 +923,15 @@ async def winners_by_giveaway(session: AsyncSession, giveaway_ids: Sequence[int]
 # ---------------------------------------------------------------- афиша и жалобы
 
 
+async def chosen_lang(session: AsyncSession, tg_id: int) -> str | None:
+    return await session.scalar(select(User.lang).where(User.tg_id == tg_id))
+
+
+async def set_lang(session: AsyncSession, tg_id: int, lang: str) -> None:
+    await session.execute(update(User).where(User.tg_id == tg_id).values(lang=lang))
+    await session.commit()
+
+
 async def set_digest(session: AsyncSession, tg_id: int, *, on: bool, lang: str | None = None) -> None:
     """Письмо с новинками афиши. Первое придёт в ближайшую пятницу, а не сразу."""
     await session.execute(update(User).where(User.tg_id == tg_id).values(digest=on, digest_at=utcnow() if on else None, digest_lang=lang))

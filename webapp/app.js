@@ -30,7 +30,9 @@
   // ---------------------------------------------------------------- язык
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   const tgLang = (tgUser && tgUser.language_code) || navigator.language || "en";
-  const LANG = (legacy && legacy.lg) || (/^(ru|uk|be|kk)/i.test(tgLang) ? "ru" : "en");
+  const LANG_KEY = `kl_lang_${(tgUser && tgUser.id) || 0}`; // у каждого аккаунта на телефоне свой
+  const picked = (() => { try { const v = localStorage.getItem(LANG_KEY); return v === "ru" || v === "en" ? v : ""; } catch (e) { return ""; } })(); // язык, выбранный в профиле
+  const LANG = (legacy && legacy.lg) || picked || (/^(ru|uk|be|kk)/i.test(tgLang) ? "ru" : "en");
   const I18N = {
     ru: {
       brand: "Клякса", channels: "Каналы", back: "Назад",
@@ -45,7 +47,7 @@
       ls_empty_mine: "Ты нигде не участвуешь", ls_empty_mine_t: "Нажми «Участвовать» под постом в канале, и розыгрыш появится здесь.", ls_won: "Ты победил", ls_lost: "Не в этот раз", ls_people: "участников",
       me_free: "Бесплатный тариф", me_pm_t: "Мгновенные призы, конкурсы, расписание и глубокий анализ", me_pm_from: (n) => `от ${n} ⭐`, me_pm_on: "включены", me_tips: "Советы Кляксы", me_total: "Розыгрышей",
       ch_run: "Провести здесь розыгрыш", ch_open: "Открыть в Telegram", ch_private: "закрытый канал", ch_help: "Не получилось?",
-      me_work: "Инструменты", me_set: "Настройки", me_help: "Помощь", me_on: "включены", me_digest: "Письма по пятницам", me_digest_t: "Новые розыгрыши из афиши", me_digest_on: "По пятницам буду писать", me_digest_off: "Больше не присылаю", hm_adv: "Когда публиковать и что разыгрывать, по твоим же розыгрышам", hm_air: "Скорее, началось!",
+      me_work: "Инструменты", me_set: "Настройки", me_theme: "Тема", me_theme_t: "Выбор действует на этом устройстве.", themes: { auto: "Как в Telegram", light: "Светлая", dark: "Тёмная" }, me_lang: "Язык", me_lang_t: "На нём будут приложение, мои сообщения и твои новые посты с розыгрышами.", me_help: "Помощь", me_on: "включены", me_digest: "Письма по пятницам", me_digest_t: "Новые розыгрыши из афиши", me_digest_on: "По пятницам буду писать", me_digest_off: "Больше не присылаю", hm_adv: "Когда публиковать и что разыгрывать, по твоим же розыгрышам", hm_air: "Скорее, началось!",
       inv_hello: "Тебя позвал организатор! После первого розыгрыша вас обоих ждёт золотой пост.", ls_gather: "сбор", ls_air: "в эфире", ls_empty_team: "", ls_empty_team_t: "", air_now: "Начать эфир сейчас", air_ask: "Начать прямой эфир? Приём участников закроется, и победителей увидят все одновременно.",
       j_fair_number: "Победит самый близкий ответ. Если ответы одинаковые, решит публичный маяк случайности.", j_fair_contest: "Победителей выбирают голосованием. При равных голосах решит публичный маяк случайности.",
       me_tour: "Как всё устроено", sounds: "Звуки", sounds_t: "Барабан, печать и мяу",
@@ -182,7 +184,7 @@
       ls_empty_mine: "You haven't joined any", ls_empty_mine_t: "Tap “Join” under a post in a channel and it will show up here.", ls_won: "You won", ls_lost: "Not this time", ls_people: "participants",
       me_free: "Free plan", me_pm_t: "Instant prizes, contests, a schedule and a deep analysis", me_pm_from: (n) => `from ${n} ⭐`, me_pm_on: "active", me_tips: "Klyaksa's tips", me_total: "Giveaways",
       ch_run: "Run a giveaway here", ch_open: "Open in Telegram", ch_private: "private channel", ch_help: "Didn't work?",
-      me_work: "Tools", me_set: "Settings", me_help: "Help", me_on: "on", me_digest: "Friday letters", me_digest_t: "New giveaways from the directory", me_digest_on: "I'll write on Fridays", me_digest_off: "No more letters", hm_adv: "When to post and what to give away, based on your own giveaways", hm_air: "Quick, it's starting!",
+      me_work: "Tools", me_set: "Settings", me_theme: "Theme", me_theme_t: "Applies to this device.", themes: { auto: "Same as Telegram", light: "Light", dark: "Dark" }, me_lang: "Language", me_lang_t: "For the app, my messages and your new giveaway posts.", me_help: "Help", me_on: "on", me_digest: "Friday letters", me_digest_t: "New giveaways from the directory", me_digest_on: "I'll write on Fridays", me_digest_off: "No more letters", hm_adv: "When to post and what to give away, based on your own giveaways", hm_air: "Quick, it's starting!",
       inv_hello: "An organizer invited you! After your first giveaway you both get a golden post.", ls_gather: "gathering", ls_air: "live", ls_empty_team: "", ls_empty_team_t: "", air_now: "Go live now", air_ask: "Start the live show? Entries will close and everyone will see the winners at the same time.",
       j_fair_number: "The closest answer wins. If answers are equal, a public randomness beacon decides.", j_fair_contest: "The winners are chosen by vote. If votes are equal, a public randomness beacon decides.",
       me_tour: "How it works", sounds: "Sounds", sounds_t: "The drum, the stamp and a meow",
@@ -312,7 +314,8 @@
   document.documentElement.lang = LANG;
 
   // ---------------------------------------------------------------- тема
-  const dark = tg && tg.colorScheme === "dark";
+  const theme = (() => { try { const v = localStorage.getItem("kl_theme"); return v === "light" || v === "dark" ? v : "auto"; } catch (e) { return "auto"; } })(); // выбор на этом телефоне
+  const dark = theme === "auto" ? !!(tg && tg.colorScheme === "dark") : theme === "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const BG = dark ? "#0E0E0E" : "#F6F5F1", INK = dark ? "#F2F2F2" : "#111111";
   if (tg) {
@@ -498,8 +501,15 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     drop: svgIcon('<path d="M12 3.500s6.500 6.800 6.500 11a6.500 6.500 0 0 1-13 0c0-4.200 6.500-11 6.500-11ZM8.800 14.800a3.300 3.300 0 0 0 2.700 3"/>'),
     paw: svgIcon('<path d="M12 12.500c-2.500 0-5 2.200-5 4.500 0 1.500 1 2.500 2.500 2.500 1 0 1.500-.500 2.500-.500s1.500.500 2.500.500c1.500 0 2.500-1 2.500-2.500 0-2.300-2.500-4.500-5-4.500ZM5.500 9.500v1M9.500 5.500v1.500M14.500 5.500v1.500M18.500 9.500v1" stroke-width="2.200"/>'),
+    moon: svgIcon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/>'),
     chan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   };
+
+  // Картинка не загрузилась: прячем её блок или ставим вместо неё эмодзи. Обработчики прямо в разметке запрещены правилами страниц.
+  document.addEventListener("error", (e) => {
+    const img = e.target, miss = img && img.dataset && img.dataset.miss;
+    if (miss === "hide") img.closest(".picture").hidden = true; else if (miss) img.replaceWith(document.createTextNode(miss));
+  }, true);
 
   // ---------------------------------------------------------------- API
   const API = { ok: false, me: null };
@@ -509,7 +519,7 @@
     set(v) { try { localStorage.setItem("kl_device", v); } catch (e) {} },
   };
   async function api(method, path, body) {
-    const headers = { "X-Telegram-Init-Data": (tg && tg.initData) || "", "ngrok-skip-browser-warning": "1" };
+    const headers = { "X-Telegram-Init-Data": (tg && tg.initData) || "", "X-Klyaksa-Lang": LANG, "ngrok-skip-browser-warning": "1" };
     const opts = { method, headers };
     const isJoin = path.startsWith("/api/join/");
     if (isJoin && device.get()) headers["X-Klyaksa-Device"] = device.get();
@@ -809,6 +819,20 @@
   }
 
   // ================================================================ ПРОФИЛЬ
+  function remember(key, value) { // тексты и цвета выбраны при загрузке, поэтому страницу открываем заново
+    try { localStorage.setItem(key, value); if (localStorage.getItem(key) !== value) return false; } catch (e) { return false; }
+    location.reload(); return true;
+  }
+  const useLang = (lang) => remember(LANG_KEY, lang);
+  function choiceSheet(title, hint, options, now, pick) {
+    const sh = openSheet(`<h2>${esc(title)}</h2><p class="sheet-hint">${esc(hint)}</p><div class="zones" role="radiogroup">${Object.entries(options).map(([k, n]) => `<button type="button" role="radio" aria-checked="${k === now}" data-pick="${k}"><span>${esc(n)}</span><i class="mark"></i></button>`).join("")}</div>`, title);
+    sh.el.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { haptic("select"); sh.close(); if (b.dataset.pick !== now) pick(b.dataset.pick); }));
+  }
+  const LANGS = { ru: "Русский", en: "English" };
+  const langSheet = () => choiceSheet(L.me_lang, L.me_lang_t, LANGS, LANG, async (lang) => {
+    try { await api("POST", "/api/me", { lang }); useLang(lang); } catch (e) { haptic("error"); failBox(e); }
+  });
+  const themeSheet = () => choiceSheet(L.me_theme, L.me_theme_t, L.themes, theme, (v) => remember("kl_theme", v));
   async function pageProfile() {
     const user = API.me.user || {}, name = user.first_name || L.brand;
     const page = mount(`<div class="who ${API.me.premium ? "golden" : ""}"><div class="avatar big fill">${initial(name)}</div><div><h1>${esc(name)}</h1><span>${esc(API.me.premium ? GOLD.G.name : L.me_free)}</span></div></div>
@@ -821,7 +845,7 @@
         [ICON.bulb, STUDIO.D.adv, () => navigate("#/advice")], [ICON.star, GOLD.G.stats_open, () => navigate("#/stats")],
         [ICON.drop, STUDIO.D.brand, () => navigate("#/brand"), false, API.me.brand ? `<i class="tag gilt">${esc(L.me_on)}</i>` : ""],
         ...(API.me.afisha ? [[ICON.poster, L.hm_afisha, () => navigate("#/afisha")]] : [])]],
-      [L.me_set, [[ICON.globe, L.me_zone, () => SETUP.zoneSheet(API.me.tz, (tz) => { $("#menu .zone-now", page).textContent = SETUP.cityOf(tz); }), false, `<span class="zone-now">${esc(SETUP.cityOf(API.me.tz))}</span>`],
+      [L.me_set, [[ICON.chat, L.me_lang, langSheet, false, LANGS[LANG]], [ICON.moon, L.me_theme, themeSheet, false, esc(L.themes[theme])], [ICON.globe, L.me_zone, () => SETUP.zoneSheet(API.me.tz, (tz) => { $("#menu .zone-now", page).textContent = SETUP.cityOf(tz); }), false, `<span class="zone-now">${esc(SETUP.cityOf(API.me.tz))}</span>`],
         [ICON.sound, L.sounds, flipSound, false, null, sound.on, L.sounds_t], ...(API.me.afisha ? [[ICON.bell, L.me_digest, flipDigest, false, null, API.me.digest, L.me_digest_t]] : [])]],
       [L.me_help, [[ICON.cat, L.me_tour, () => startTour()], [ICON.paw, L.me_tips, showTips], [ICON.chat, CARE.C.title, () => CARE.open()],
         [ICON.lock, L.data_link, () => openPage(new URL("privacy.html", location.href).href)], [ICON.doc, L.pm_terms, () => openPage(new URL("terms.html", location.href).href)],
@@ -2113,6 +2137,11 @@
     if (inTelegram) {
       const guest = /^#\/(j|w|live)\//.test(location.hash) ? "?guest=1" : "";
       try { API.me = await api("GET", "/api/me" + guest); API.ok = true; } catch (e) { API.ok = false; }
+      if (API.ok && !legacy && API.me.my_lang && API.me.my_lang !== LANG && useLang(API.me.my_lang)) return; // язык выбрали на другом устройстве
+      if (API.ok && !guest && LANG === "en" && !API.me.tz_set) { // московское время — привычка русскоязычных каналов, остальным ставим время телефона
+        const tz = SETUP.nearZone();
+        if (tz && tz !== API.me.tz) { API.me.tz = tz; api("POST", "/api/me", { tz }).catch(() => {}); }
+      }
       const host = (startParam().match(/^o_([\w-]+)$/) || [])[1]; // пришёл по ссылке другого организатора
       if (API.ok && host) api("POST", `/api/invites/${host}`).then((res) => { if (res.ok) toast(L.inv_hello); }).catch(() => {});
     }

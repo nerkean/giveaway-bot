@@ -108,6 +108,8 @@ class User(Base):
 
     # Показали ли туториал при первом открытии приложения.
     tour_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Язык, который человек выбрал в приложении; пусто — как в его Telegram.
+    lang: Mapped[str | None] = mapped_column(String(8))
     # Часовой пояс для постов и сообщений; пусто — московский.
     tz: Mapped[str | None] = mapped_column(String(40))
     # Тариф «Свои чернила»: включает всё из золотого месяца (services/brand.py).

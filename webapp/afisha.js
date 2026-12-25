@@ -5,7 +5,7 @@ window.KlyaksaAfisha = (x) => {
   const { $, esc, ICON, decor, LANG, API, api } = x;
   const RU = LANG === "ru", n = (v, a, b, c) => x.plural(v, a, b, c);
   const A = RU ? {
-    title: "Афиша", say: (k) => (k ? `${k} ${n(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")} прямо сейчас` : "Пока пусто, загляни позже"), sorts: { soon: "Скоро итоги", fresh: "Новые", top: "Популярные" },
+    title: "Афиша", other: "На других языках", say: (k) => (k ? `${k} ${n(k, "розыгрыш идёт", "розыгрыша идут", "розыгрышей идут")} прямо сейчас` : "Пока пусто, загляни позже"), sorts: { soon: "Скоро итоги", fresh: "Новые", top: "Популярные" },
     checked: "Каждый розыгрыш здесь посмотрел модератор. За приз отвечает организатор.", empty: "Афиша пока пустая", empty_t: "Стань первым: создай розыгрыш и включи «Показать в афише».", create: "Создать розыгрыш", joined: "ты участвуешь", golden: "золотой", digest_t: "Принесу новинки сама, чтобы не заглядывать", share: "Поделиться афишей", share_text: "Розыгрыши, которые идут прямо сейчас",
     more: "Ещё розыгрыши", more_t: "Загляни в афишу, пока ждёшь итогов", more_done: "Посмотри, что разыгрывают сейчас",
     newbie: "Первый розыгрыш организатора", held: (k) => `Провёл ${k} ${n(k, "розыгрыш", "розыгрыша", "розыгрышей")}`, got: (a, b) => `вручение подтвердили ${a} из ${b}`, none: "подтверждений пока нет",
@@ -16,7 +16,7 @@ window.KlyaksaAfisha = (x) => {
     word: "Кодовое слово", word_ph: "Впиши слово", word_hint: (h) => h || "Ищи его в публикациях канала",
     report: "Пожаловаться на розыгрыш", report_t: "Что не так? Жалобу увидит модератор, организатор о ней не узнает.", reasons: { scam: "Похоже на обман", prize: "Раньше не отдал приз", other: "Другое" },
   } : {
-    title: "Directory", say: (k) => (k ? `${k} giveaway${k === 1 ? "" : "s"} running right now` : "Empty for now, come back later"), sorts: { soon: "Ending soon", fresh: "New", top: "Popular" },
+    title: "Directory", other: "In other languages", say: (k) => (k ? `${k} giveaway${k === 1 ? "" : "s"} running right now` : "Empty for now, come back later"), sorts: { soon: "Ending soon", fresh: "New", top: "Popular" },
     checked: "A moderator has looked at every giveaway here. The organizer is responsible for the prize.", empty: "Nothing here yet", empty_t: "Be the first: create a giveaway and turn on “Show in the directory”.", create: "Create a giveaway", joined: "you're in", golden: "golden", digest_t: "I'll bring the new ones to you", share: "Share the directory", share_text: "Giveaways running right now",
     more: "More giveaways", more_t: "Have a look at the directory while you wait", more_done: "See what's running right now",
     newbie: "The organizer's first giveaway", held: (k) => `Ran ${k} giveaway${k === 1 ? "" : "s"}`, got: (a, b) => `${a} of ${b} winners confirmed the prize`, none: "no confirmations yet",
@@ -48,8 +48,9 @@ window.KlyaksaAfisha = (x) => {
     const order = { soon: (a, b) => new Date(a.end_at) - new Date(b.end_at), fresh: (a, b) => new Date(b.created_at) - new Date(a.created_at), top: (a, b) => b.participants - a.participants };
     function draw() {
       const list = [...items].sort((a, b) => b.golden - a.golden || order[sort](a, b)); // золотые всегда выше и помечены
+      const own = list.filter((g) => g.lang === x.LANG), other = list.filter((g) => g.lang !== x.LANG); // сначала на языке человека
       const sorts = list.length > 3 ? `<div class="chips sorts" role="radiogroup">${Object.entries(A.sorts).map(([k, t]) => `<button type="button" class="chip ${k === sort ? "on" : ""}" role="radio" aria-checked="${k === sort}" data-sort="${k}">${esc(t)}</button>`).join("")}</div>` : "";
-      $("#list", el).innerHTML = list.length ? `${sorts}<div class="posters">${list.map(poster).join("")}</div><div class="opts digest">${x.SETUP.toggle("digest", ICON.bell, x.L.me_digest, A.digest_t, API.me.digest)}</div><p class="hint center">${esc(A.checked)}</p><button type="button" class="btn ghost block" id="share">${esc(A.share)}</button>`
+      $("#list", el).innerHTML = list.length ? `${sorts}${own.length ? `<div class="posters">${own.map(poster).join("")}</div>` : ""}${other.length ? `${own.length ? x.heading(A.other) : ""}<div class="posters">${other.map(poster).join("")}</div>` : ""}<div class="opts digest">${x.SETUP.toggle("digest", ICON.bell, x.L.me_digest, A.digest_t, API.me.digest)}</div><p class="hint center">${esc(A.checked)}</p><button type="button" class="btn ghost block" id="share">${esc(A.share)}</button>`
         : `<div class="nothing">${decor("splat2")}<b>${esc(A.empty)}</b><p>${esc(A.empty_t)}</p><a class="btn" href="#/new">${esc(A.create)}</a></div>`;
       el.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => { sort = b.dataset.sort; x.haptic("select"); draw(); }));
       const share = $("#share", el), digest = $('[data-opt="digest"]', el);
@@ -90,7 +91,7 @@ window.KlyaksaAfisha = (x) => {
   }
 
   // ---------------------------------------------------------------- картинка с итогами
-  const pictureHtml = (card) => `<div class="picture section"><img src="${esc(x.local(card))}/post.jpg" alt="${esc(x.L.pic_text(""))}" loading="lazy" onerror="this.closest('.picture').hidden=true"><div class="pair"><button type="button" id="toStory">${ICON.story}<span>${esc(x.L.pic_story)}</span></button><button type="button" id="toChat">${ICON.send}<span>${esc(x.L.pic_chat)}</span></button></div></div>`;
+  const pictureHtml = (card) => `<div class="picture section"><img src="${esc(x.local(card))}/post.jpg" alt="${esc(x.L.pic_text(""))}" loading="lazy" data-miss="hide"><div class="pair"><button type="button" id="toStory">${ICON.story}<span>${esc(x.L.pic_story)}</span></button><button type="button" id="toChat">${ICON.send}<span>${esc(x.L.pic_chat)}</span></button></div></div>`;
   function toStory(card, text) {
     x.haptic();
     const { tg } = x;

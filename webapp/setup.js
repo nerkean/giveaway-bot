@@ -39,6 +39,13 @@ window.KlyaksaSetup = (x) => {
   // ---------------------------------------------------------------- время в поясе организатора
   const zones = () => API.me && API.me.zones || [];
   const phoneZone = () => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return z === "Europe/Kyiv" ? "Europe/Kiev" : z; } catch (e) { return ""; } };
+  // Пояс телефона из нашего списка. Если его города там нет — город с теми же часами и зимой, и летом.
+  function nearZone() {
+    const mine = phoneZone(), list = zones().map((z) => z[0]);
+    if (!mine || list.includes(mine)) return mine;
+    const year = new Date().getUTCFullYear(), look = (z) => [0, 3, 6, 9].map((m) => { const p = wall(new Date(Date.UTC(year, m, 15, 12)), z); return p.day + p.hour + p.minute; }).join();
+    try { const same = look(mine); return list.find((z) => z !== "UTC" && look(z) === same) || ""; } catch (e) { return ""; }
+  }
   function wall(date, tz) { // цифры на часах в этом поясе
     const parts = {};
     new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -86,7 +93,7 @@ window.KlyaksaSetup = (x) => {
 
   // ---------------------------------------------------------------- часовой пояс
   function zoneSheet(now, pick) {
-    const mine = phoneZone(), clock = (z) => { try { const p = wall(new Date(), z); return `${p.hour}:${p.minute}`; } catch (e) { return ""; } };
+    const mine = nearZone(), clock = (z) => { try { const p = wall(new Date(), z); return `${p.hour}:${p.minute}`; } catch (e) { return ""; } };
     const list = [...zones()].sort((a, b) => (b[0] === mine) - (a[0] === mine));
     const sh = x.openSheet(`<h2>${esc(S.zone)}</h2><p class="sheet-hint">${esc(S.z_hint)}</p><div class="zones" role="radiogroup">${list.map((z) => `<button type="button" role="radio" aria-checked="${z[0] === now}" data-zone="${z[0]}"><span>${esc(z[RU ? 1 : 2])}${z[0] === mine ? `<small>${esc(S.z_mine)}</small>` : ""}</span><b>${clock(z[0])}</b><i class="mark"></i></button>`).join("")}</div>`, S.zone);
     sh.el.querySelectorAll("[data-zone]").forEach((b) => b.addEventListener("click", async () => {
@@ -186,5 +193,5 @@ window.KlyaksaSetup = (x) => {
     on("codes", () => codesSheet(go.cs, state.winners, (codes) => { go.cs = codes; changed(); })); on("instant", () => x.GAMES.instantSheet(go, changed)); on("friends", () => { go.fr = !go.fr; changed(); });
   }
 
-  return { S, row, value, toggle, chips, bindChips, sheet, fmtPost, cityOf, local, tidy, prizeLines, zoneSheet, claimSheet, planSheet, codesSheet, codeList, drawGolden, defaults, letters, MEDALS };
+  return { S, row, value, toggle, chips, bindChips, sheet, fmtPost, cityOf, nearZone, local, tidy, prizeLines, zoneSheet, claimSheet, planSheet, codesSheet, codeList, drawGolden, defaults, letters, MEDALS };
 };
