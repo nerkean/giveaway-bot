@@ -30,6 +30,9 @@ from bot.web.server import WEBHOOK_PATH, start_web, webhook_secret
 
 logger = logging.getLogger("bot")
 
+# Список под кнопкой «/». Команды handlers, которых здесь нет (/cancel, /terms), тоже работают.
+COMMANDS = ("start", "new", "my", "channels", "joined", "afisha", "gold", "settings", "help", "paysupport", "privacy", "cancel")
+
 
 def setup_logging() -> None:
     logging.basicConfig(
@@ -93,16 +96,7 @@ async def main() -> None:
     # Меню команд: английское по умолчанию, русское для русскоязычного интерфейса Telegram.
     for lang_code, lang in ((None, "en"), ("ru", "ru")):
         await bot.set_my_commands(
-            [
-                BotCommand(command="start", description=t(lang, "cmd.start")),
-                BotCommand(command="new", description=t(lang, "cmd.new")),
-                BotCommand(command="my", description=t(lang, "cmd.my")),
-                BotCommand(command="channels", description=t(lang, "cmd.channels")),
-                BotCommand(command="gold", description=t(lang, "cmd.premium")),
-                BotCommand(command="paysupport", description=t(lang, "cmd.paysupport")),
-                BotCommand(command="privacy", description=t(lang, "cmd.privacy")),
-                BotCommand(command="cancel", description=t(lang, "cmd.cancel")),
-            ],
+            [BotCommand(command=name, description=t(lang, f"cmd.{name}")) for name in COMMANDS],
             language_code=lang_code,
         )
 

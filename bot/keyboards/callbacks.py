@@ -3,7 +3,22 @@ from aiogram.filters.callback_data import CallbackData
 
 
 class MenuCb(CallbackData, prefix="m"):
-    action: str  # main | create | my | channels | broadcast
+    action: str  # main | create | my | channels | joined | afisha | gold | settings | help | broadcast | privacy…
+
+
+class GoldCb(CallbackData, prefix="au"):
+    """Золотые чернила: buy (kind), renew_on и renew_off (kind), refund_ask и refund (value — номер оплаты)."""
+
+    action: str
+    kind: str = ""
+    value: int = 0
+
+
+class SetCb(CallbackData, prefix="st"):
+    """Настройки: lang, zones, tz, digest."""
+
+    action: str
+    value: str = ""
 
 
 class ChannelCb(CallbackData, prefix="ch"):

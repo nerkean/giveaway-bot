@@ -35,6 +35,7 @@ from bot.keyboards.inline import (
     webapp_launch_url,
     webapp_reply_kb,
 )
+from bot.services import billing
 from bot.services.giveaway_flow import (
     MAX_DURATION,
     MIN_DURATION,
@@ -198,7 +199,7 @@ async def on_text(message: Message, state: FSMContext, session: AsyncSession, la
             return
         photo_file_id = message.photo[-1].file_id
         limit = CAPTION_MAX_LEN
-    elif message.text:
+    elif message.text and not message.text.startswith("/"):  # опечатка в команде — не текст розыгрыша
         limit = TEXT_MAX_LEN
     else:
         await message.answer(t(lang, "create.need_text"), reply_markup=cancel_create_kb(lang))
@@ -446,12 +447,14 @@ async def _show_preview(
             winners=draft.winners_count,
             end=fmt_dt(draft.end_at, tz, lang),
         ),
-        reply_markup=confirm_publish_kb(lang),
+        reply_markup=confirm_publish_kb(lang, golden=with_signature and bool(await billing.list_credits(session, user.id))),
     )
 
 
 @router.callback_query(CreateGiveaway.confirming, CreateCb.filter(F.action == "publish"))
-async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncSession, bot: Bot, lang: str) -> None:
+async def cb_publish(
+    callback: CallbackQuery, callback_data: CreateCb, state: FSMContext, session: AsyncSession, bot: Bot, lang: str
+) -> None:
     data = await state.get_data()
     # Сразу чистим состояние: повторное нажатие «Опубликовать» не создаст дубль.
     await state.clear()
@@ -465,11 +468,16 @@ async def cb_publish(callback: CallbackQuery, state: FSMContext, session: AsyncS
 
     required = await required_chat_ids(session, owner, data["required"])
     try:
-        giveaway = await publish_giveaway(
-            bot, session,
-            owner_tg_id=owner, lang=lang, channel_chat_id=data["channel_chat_id"], text=data["text"],
-            winners=data["winners_count"], end_at=end_at, required=required, photo=data.get("photo_file_id"),
-        )
+        async with billing.purchase(session, owner, golden=callback_data.value == 1) as hold:
+            giveaway = await publish_giveaway(
+                bot, session,
+                owner_tg_id=owner, lang=lang, channel_chat_id=data["channel_chat_id"], text=data["text"],
+                winners=data["winners_count"], end_at=end_at, required=required, photo=data.get("photo_file_id"), hold=hold,
+            )
+    except billing.BillingError as error:  # золотой пост успели потратить в приложении
+        await callback.answer()
+        await edit_or_send(callback, t(lang, str(error)), back_to_menu_kb(lang))
+        return
     except PublishError as error:
         await callback.answer()
         await edit_or_send(callback, t(lang, "create.publish_failed", error=html.escape(str(error))), back_to_menu_kb(lang))

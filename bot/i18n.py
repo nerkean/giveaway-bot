@@ -38,7 +38,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "cmd.new": {"ru": "Создать розыгрыш", "en": "Create a giveaway"},
     "cmd.my": {"ru": "Мои розыгрыши", "en": "My giveaways"},
     "cmd.channels": {"ru": "Мои каналы", "en": "My channels"},
-    "cmd.premium": {"ru": "Золотые чернила", "en": "Golden Ink"},
+    "cmd.gold": {"ru": "Золотые чернила", "en": "Golden Ink"},
     "cmd.paysupport": {"ru": "Вопросы об оплате", "en": "Payment support"},
     "cmd.privacy": {"ru": "Мои данные", "en": "My data"},
     "cmd.cancel": {"ru": "Отменить действие", "en": "Cancel current action"},
@@ -101,10 +101,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "1. Добавь меня админом в канал.\n"
             "2. Расскажи, что разыгрываем и до какого числа.\n"
             "3. Я опубликую пост, проверю подписки и честно вытяну победителей.\n\n"
-            "/new — новый розыгрыш\n"
-            "/my — мои розыгрыши\n"
-            "/channels — каналы\n"
-            "/cancel — передумать"
+            "Всё, что я умею, есть на кнопках ниже, а список команд: /help"
         ),
         "en": (
             "Meow! I'm Klyaksa 🐾\n"
@@ -113,10 +110,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "1. Make me an admin in your channel.\n"
             "2. Tell me the prize and the deadline.\n"
             "3. I'll publish the post, check subscriptions and fairly draw the winners.\n\n"
-            "/new — new giveaway\n"
-            "/my — my giveaways\n"
-            "/channels — channels\n"
-            "/cancel — change your mind"
+            "Everything I can do is on the buttons below, and the commands are here: /help"
         ),
     },
     "start.cancelled": {"ru": "Ладно, забыли. Я уже свернулась обратно клубком.", "en": "Okay, forgotten. I'm already curled up again."},
@@ -217,11 +211,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "create.open_app": {
         "ru": (
             "🎁 <b>Новый розыгрыш</b>\n\n"
-            "Открывай конструктор: четыре коротких шага, и пост в канале. Я рядом."
+            "<b>В приложении</b> есть всё: конкурс, «Угадай число», викторина, прямой эфир, подарки.\n<b>В чате</b> соберём обычный случайный розыгрыш по шагам."
         ),
         "en": (
             "🎁 <b>New giveaway</b>\n\n"
-            "Open the builder: four short steps and the post is in your channel. I'll be right there."
+            "<b>The app</b> has everything: contests, “Guess the number”, quizzes, a live show, gifts.\n<b>In the chat</b> we'll put together a regular random giveaway step by step."
         ),
     },
     "create.or_in_chat": {"ru": "Или давай по шагам прямо здесь:", "en": "Or let's go step by step right here:"},
@@ -295,12 +289,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": (
             "<b>Шаг 5/6.</b> Когда тянем победителей?\n\n"
             "Пришли дату и время: <code>ДД.ММ.ГГГГ ЧЧ:ММ</code>, например <code>{example}</code>. Или выбери вариант ниже.\n\n"
-            "Сейчас: {now}. Другой часовой пояс можно выбрать в приложении, в профиле."
+            "Сейчас: {now}. Другой часовой пояс: /settings, потом просто пришли дату."
         ),
         "en": (
             "<b>Step 5/6.</b> When do we draw the winners?\n\n"
             "Send the date and time: <code>DD.MM.YYYY HH:MM</code>, e.g. <code>{example}</code>. Or pick an option below.\n\n"
-            "Now: {now}. You can pick another time zone in the app, in your profile."
+            "Now: {now}. Another time zone: /settings, then just send the date."
         ),
     },
     "create.date_invalid": {
@@ -472,13 +466,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "Все розыгрыши золотые, плюс серии по расписанию и общая статистика. Продлевается каждые 30 дней, отключить можно в любой момент.",
         "en": "All your giveaways are golden, plus repeating series and overall statistics. Renews every 30 days, cancel any time.",
     },
-    "pay.menu": {
-        "ru": "✨ <b>Золотые чернила</b>\n\nПревращают обычный розыгрыш в золотой:\n\n🎟 билеты за приглашённых друзей\n🔑 кодовое слово, спрятанное в твоём посте или видео\n🎁 промокоды победителям выдаю сама\n🗓 выход по расписанию и повтор каждую неделю\n🎨 своя надпись и цвет кнопки, напоминание перед итогами\n📢 сколько угодно каналов, без моей подписи\n📈 подробный анализ и выгрузка участников\n\nОдин розыгрыш: <b>{post} ⭐</b>\nВсе розыгрыши месяца: <b>{sub} ⭐</b>",
-        "en": "✨ <b>Golden Ink</b>\n\nTurns a regular giveaway into a golden one:\n\n🎟 tickets for invited friends\n🔑 a code word hidden in your post or video\n🎁 I hand promo codes to the winners myself\n🗓 scheduling and weekly repeats\n🎨 your own button text and colour, a reminder before the results\n📢 any number of channels, no signature of mine\n📈 a deep analysis and participant export\n\nOne giveaway: <b>{post} ⭐</b>\nEvery giveaway for a month: <b>{sub} ⭐</b>",
-    },
     "pay.no_app": {"ru": "«Золотые чернила» пока недоступны: у бота не настроено приложение.", "en": "Golden Ink isn't available yet: the bot has no app configured."},
     "pay.thanks_post": {
-        "ru": "Мур! Золотой пост твой ✨ Он сработает при публикации розыгрыша в приложении. Передумаешь — верни звёзды в разделе «Золотые чернила», пока не потратил.",
+        "ru": "Мур! Золотой пост твой ✨ Он сработает при публикации розыгрыша, в приложении или здесь. Передумаешь — верни звёзды в разделе «Золотые чернила», пока не потратил.",
         "en": "Purr! The golden post is yours ✨ It applies when you publish a giveaway in the app. Changed your mind? Get the stars back in the Golden Ink section while it's unused.",
     },
     "pay.thanks_sub": {

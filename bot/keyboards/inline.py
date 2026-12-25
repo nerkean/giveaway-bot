@@ -24,12 +24,15 @@ from bot.keyboards.callbacks import (
     CareCb,
     ChannelCb,
     CreateCb,
+    GoldCb,
     GotCb,
     JoinCb,
     ManageCb,
     MenuCb,
     ReviewCb,
+    SetCb,
 )
+from bot.utils.time import DEFAULT_TZ, ZONES
 
 QUICK_END_HOURS: tuple[tuple[str, int], ...] = (("kb.plus_1h", 1), ("kb.plus_24h", 24), ("kb.plus_3d", 72))
 
@@ -53,15 +56,120 @@ def app_url(path: str = "") -> str | None:
 
 def main_menu_kb(lang: str, is_admin: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    rows = []
     if url := app_url():
         kb.button(text=t(lang, "kb.open_app"), web_app=WebAppInfo(url=url))
+        rows.append(1)
     kb.button(text=t(lang, "kb.create"), callback_data=MenuCb(action="create"))
     kb.button(text=t(lang, "kb.my_giveaways"), callback_data=MenuCb(action="my"))
     kb.button(text=t(lang, "kb.my_channels"), callback_data=MenuCb(action="channels"))
+    kb.button(text=t(lang, "kb.joined"), callback_data=MenuCb(action="joined"))
+    if settings.public_url and settings.admin_ids:
+        kb.button(text=t(lang, "kb.afisha_menu"), callback_data=MenuCb(action="afisha"))
+        rows += [1, 2, 2]
+    else:
+        rows += [1, 2, 1]
+    kb.button(text=t(lang, "kb.gold"), callback_data=MenuCb(action="gold"))
+    kb.button(text=t(lang, "kb.settings"), callback_data=MenuCb(action="settings"))
+    kb.button(text=t(lang, "kb.help"), callback_data=MenuCb(action="help"))
+    rows += [1, 2]
     if is_admin:
         if url := app_url("?p=admin"):
             kb.button(text=t(lang, "kb.panel"), web_app=WebAppInfo(url=url))
         kb.button(text=t(lang, "kb.broadcast"), callback_data=MenuCb(action="broadcast"))
+    kb.adjust(*rows, 1)
+    return kb.as_markup()
+
+
+# ---------------------------------------------------------------- золотые чернила, настройки, помощь (handlers/hub.py)
+
+
+def _to_menu(kb: InlineKeyboardBuilder, lang: str) -> None:
+    kb.button(text=t(lang, "kb.to_menu"), callback_data=MenuCb(action="main"))
+
+
+def gold_kb(lang: str, offers: Sequence[tuple[str, int]], switch: tuple[str, bool] | None, refundable: int | None) -> InlineKeyboardMarkup:
+    """offers — что можно купить и цена; switch — (тариф, включить ли продление); refundable — номер непотраченного поста."""
+    kb = InlineKeyboardBuilder()
+    for kind, price in offers:
+        kb.button(text=t(lang, f"kb.buy_{kind}", price=price), callback_data=GoldCb(action="buy", kind=kind))
+    if switch:
+        kind, on = switch
+        kb.button(text=t(lang, "kb.renew_on" if on else "kb.renew_off"), callback_data=GoldCb(action="renew_on" if on else "renew_off", kind=kind))
+    if refundable:
+        kb.button(text=t(lang, "kb.refund_post"), callback_data=GoldCb(action="refund_ask", value=refundable))
+    if url := app_url("?p=premium"):
+        kb.button(text=t(lang, "kb.gold_inside"), web_app=WebAppInfo(url=url))
+    _to_menu(kb, lang)
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def gold_pay_kb(lang: str, url: str, price: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.pay", price=price), url=url)
+    if settings.public_url:
+        kb.button(text=t(lang, "kb.terms"), url=settings.public_url.rstrip("/") + "/app/terms.html")
+    kb.button(text=t(lang, "kb.back"), callback_data=MenuCb(action="gold"))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def gold_refund_kb(lang: str, payment_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t(lang, "kb.yes"), callback_data=GoldCb(action="refund", value=payment_id))
+    kb.button(text=t(lang, "kb.no"), callback_data=MenuCb(action="gold"))
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def settings_kb(lang: str, tz: str, digest: bool | None) -> InlineKeyboardMarkup:
+    """digest — включены ли письма; None — афиши нет, и писать не о чем."""
+    kb = InlineKeyboardBuilder()
+    for code, name in (("ru", "Русский"), ("en", "English")):
+        kb.button(text=f"✅ {name}" if code == lang else name, callback_data=SetCb(action="lang", value=code))
+    kb.button(text=t(lang, "kb.zone", city=ZONES.get(tz, ZONES[DEFAULT_TZ])[lang != "ru"]), callback_data=SetCb(action="zones"))
+    if digest is not None:
+        kb.button(text=t(lang, "kb.letters_on" if digest else "kb.letters_off"), callback_data=SetCb(action="digest", value="off" if digest else "on"))
+    kb.button(text=t(lang, "kb.my_data"), callback_data=MenuCb(action="privacy"))
+    _to_menu(kb, lang)
+    kb.adjust(2, 1)
+    return kb.as_markup()
+
+
+def zones_kb(lang: str, now: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for name, titles in ZONES.items():
+        title = titles[lang != "ru"]
+        kb.button(text=f"✅ {title}" if name == now else title, callback_data=SetCb(action="tz", value=name))
+    kb.adjust(3)
+    kb.row(InlineKeyboardButton(text=t(lang, "kb.back"), callback_data=MenuCb(action="settings").pack()))
+    return kb.as_markup()
+
+
+def joined_kb(lang: str, *, afisha: bool) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    if afisha:
+        kb.button(text=t(lang, "kb.afisha_menu"), callback_data=MenuCb(action="afisha"))
+    _to_menu(kb, lang)
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def afisha_menu_kb(lang: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    if url := app_url("?p=afisha"):
+        kb.button(text=t(lang, "kb.afisha"), web_app=WebAppInfo(url=url))
+    _to_menu(kb, lang)
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def help_kb(lang: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    if url := app_url("?p=oops"):
+        kb.button(text=t(lang, "kb.write_us"), web_app=WebAppInfo(url=url))
+    _to_menu(kb, lang)
     kb.adjust(1)
     return kb.as_markup()
 
@@ -251,9 +359,14 @@ def preview_post_kb(lang: str, text: str | None = None, style: str | None = None
         text=caption, style=style, callback_data=CreateCb(action="noop").pack())]])
 
 
-def confirm_publish_kb(lang: str) -> InlineKeyboardMarkup:
+def confirm_publish_kb(lang: str, *, golden: bool = False) -> InlineKeyboardMarkup:
+    """golden — у человека есть непотраченный золотой пост."""
     kb = InlineKeyboardBuilder()
     kb.button(text=t(lang, "kb.publish"), callback_data=CreateCb(action="publish"))
+    if golden:
+        kb.button(text=t(lang, "kb.publish_golden"), callback_data=CreateCb(action="publish", value=1))
+    if url := app_url("?p=new"):
+        kb.button(text=t(lang, "kb.more_kinds"), web_app=WebAppInfo(url=url))
     _cancel_create_button(kb, lang)
     kb.adjust(1)
     return kb.as_markup()
@@ -412,6 +525,8 @@ def giveaway_manage_kb(lang: str, giveaway: Giveaway, has_winners: bool) -> Inli
         kb.button(text=t(lang, "kb.cancel_giveaway"), callback_data=ManageCb(action="cancel_ask", giveaway_id=giveaway.id))
     elif giveaway.status == GiveawayStatus.FINISHED and has_winners:
         kb.button(text=t(lang, "kb.reroll"), callback_data=ManageCb(action="reroll_menu", giveaway_id=giveaway.id))
+    if url := app_url(f"?p=g{giveaway.id}"):
+        kb.button(text=t(lang, "kb.open_giveaway"), web_app=WebAppInfo(url=url))
     kb.button(text=t(lang, "kb.to_list"), callback_data=ManageCb(action="list"))
     kb.adjust(1)
     return kb.as_markup()

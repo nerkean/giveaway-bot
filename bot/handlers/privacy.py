@@ -20,12 +20,22 @@ router = Router(name="privacy")
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 
 
-@router.message(Command("privacy"))
-async def cmd_privacy(message: Message, lang: str) -> None:
+def _about(lang: str) -> str:
     text = t(lang, "privacy.text")
     if settings.support_contact:
         text += t(lang, "privacy.contact", contact=html.escape(settings.support_contact))
-    await message.answer(text, reply_markup=privacy_kb(lang))
+    return text
+
+
+@router.message(Command("privacy"))
+async def cmd_privacy(message: Message, lang: str) -> None:
+    await message.answer(_about(lang), reply_markup=privacy_kb(lang))
+
+
+@router.callback_query(MenuCb.filter(F.action == "privacy"))
+async def cb_privacy(callback: CallbackQuery, lang: str) -> None:
+    await edit_or_send(callback, _about(lang), privacy_kb(lang))
+    await callback.answer()
 
 
 @router.callback_query(MenuCb.filter(F.action == "privacy_ask"))

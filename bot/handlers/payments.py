@@ -1,4 +1,4 @@
-"""«Золотые чернила» в чате: оплата звёздами, /gold (раньше /premium), /paysupport, /terms и возврат командой /refund."""
+"""«Золотые чернила» в чате: оплата звёздами, /paysupport, /terms и возврат командой /refund."""
 import html
 import logging
 
@@ -79,16 +79,6 @@ async def on_subscription(event: BotSubscriptionUpdated, session: AsyncSession, 
     await billing.remember_renewal(session, event.user.id, on=event.state == "active", kind=parsed.kind)
     if event.state == "failed":
         await mascot.send(bot, event.user.id, "sad", t(lang, "pay.sub_failed"), premium_kb(lang))
-
-
-@router.message(Command("gold", "premium"))
-async def cmd_premium(message: Message, bot: Bot, lang: str) -> None:
-    keyboard = premium_kb(lang)
-    if keyboard is None:
-        await message.answer(t(lang, "pay.no_app"))
-        return
-    text = t(lang, "pay.menu", post=settings.price_post, sub=settings.price_subscription)
-    await mascot.send(bot, message.chat.id, "hero", text, keyboard)
 
 
 @router.message(Command("paysupport"))

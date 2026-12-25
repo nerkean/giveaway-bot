@@ -522,7 +522,7 @@ async def test_bad_files_in_the_chat(bot, telegram, copy, tmp_path):
     telegram.stored["FILE1"] = b"PK not a zip"
     await send_file(bot)
     await send_file(bot, name="photo.png")
-    assert len(telegram.sent(ADMIN)) == told  # не наша копия: молчим
+    assert all("/help" in text for text in telegram.sent(ADMIN)[told:])  # не наша копия: обычный ответ на непонятное
     await backup.dump(copy)
     with zipfile.ZipFile(tmp_path / "x.zip", "w") as new, zipfile.ZipFile(copy) as old:
         for name in old.namelist():

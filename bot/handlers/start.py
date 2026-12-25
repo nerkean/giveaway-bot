@@ -1,4 +1,4 @@
-"""/start, /help, /cancel и главное меню."""
+"""/start, /cancel, главное меню и ответ на то, чего бот не понял."""
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -14,6 +14,7 @@ from bot.keyboards.callbacks import MenuCb
 from bot.keyboards.inline import (
     afisha_kb,
     app_url,
+    help_kb,
     join_app_kb,
     main_menu_kb,
     screen_kb,
@@ -91,13 +92,6 @@ async def cmd_start(
     await mascot.send(bot, user.id, "wave", t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(user.id)))
 
 
-@router.message(Command("help"))
-async def cmd_help(message: Message, bot: Bot, lang: str) -> None:
-    await mascot.send(
-        bot, message.chat.id, "wave", t(lang, "start.welcome"), main_menu_kb(lang, _is_admin(message.chat.id))
-    )
-
-
 @router.message(Command("cancel"))
 async def cmd_cancel(message: Message, state: FSMContext, lang: str) -> None:
     await state.clear()
@@ -126,3 +120,9 @@ fallback_router = Router(name="fallback")
 @fallback_router.callback_query()
 async def cb_fallback(callback: CallbackQuery, lang: str) -> None:
     await callback.answer(t(lang, "start.stale_button"), show_alert=True)
+
+
+@fallback_router.message(F.chat.type == ChatType.PRIVATE, F.content_type.in_({"text", "photo", "video", "voice", "video_note", "sticker", "animation", "document", "audio"}))
+async def on_anything_else(message: Message, state: FSMContext, lang: str) -> None:
+    """Раньше бот на такое молчал, и казалось, что он сломан."""
+    await message.answer(t(lang, "start.unclear_busy" if await state.get_state() else "start.unclear"), reply_markup=help_kb(lang))
