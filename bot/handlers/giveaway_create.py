@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import settings
 from bot.database import crud
-from bot.database.models import Giveaway, GiveawayStatus
+from bot.database.models import Giveaway, GiveawayStatus, Mode
 from bot.i18n import t
 from bot.keyboards.callbacks import CreateCb, MenuCb
 from bot.keyboards.inline import (
@@ -402,6 +402,7 @@ def _draft_giveaway(
         winners_count=data["winners_count"],
         end_at=datetime.fromisoformat(data["end_at"]),
         status=GiveawayStatus.ACTIVE,
+        mode=Mode.RANDOM,  # значения по умолчанию появляются только при сохранении, а черновик не сохраняется
         required_channels=required,
         with_signature=with_signature,
         lang=lang,

@@ -20,6 +20,8 @@ from conftest import CHANNEL, OWNER, TOKEN, dispatcher
 
 from bot.database import crud
 from bot.database.engine import session_maker
+from bot.handlers.giveaway_create import CreateGiveaway
+from bot.keyboards.callbacks import CreateCb
 from bot.services import billing
 from bot.services.alerts import MAX_PER_HOUR, setup_alerts
 from bot.services.antifraud import giveaway_code
@@ -116,6 +118,21 @@ async def test_chat(bot, telegram, giveaway):
     good = {"X-Telegram-Bot-Api-Secret-Token": webhook_secret()}
     assert (await client.post(WEBHOOK_PATH, json=update, headers=good)).status == 200
     await client.close()
+
+
+async def test_chat_preview_is_the_same_post(bot, telegram, giveaway):
+    """Предпросмотр в чате собирается из черновика и должен слово в слово совпасть с постом в канале."""
+    dp = dispatcher()
+    async with session_maker() as session:
+        channel = (await crud.list_channels(session, OWNER))[0]
+    state = dp.fsm.get_context(bot, OWNER, OWNER)
+    await state.set_state(CreateGiveaway.waiting_photo)
+    await state.update_data(channel_chat_id=CHANNEL, channel_title="Канал", text="Просто приз", winners_count=2, required=[channel.id],
+                            end_at=(dt.datetime.now(dt.UTC) + dt.timedelta(days=1)).replace(second=0, microsecond=0).isoformat())
+    await dp.feed_update(bot, Update(update_id=1, callback_query=press(OWNER, CreateCb(action="no_photo").pack())))
+    preview = next(text for text in telegram.sent(OWNER) if text.startswith("Просто приз"))
+    await dp.feed_update(bot, Update(update_id=2, callback_query=press(OWNER, CreateCb(action="publish").pack())))
+    assert telegram.sent(CHANNEL)[-1] == preview and "Конкурс" not in preview
 
 
 async def test_alerts(bot, telegram):
